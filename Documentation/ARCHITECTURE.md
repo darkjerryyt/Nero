@@ -87,13 +87,15 @@ Import/Export:
 NeroEdit ist in drei Schichten aufgebaut:
 
 - **Kern (`src/core/*.ts`, framework-frei, vollständig unit-getestet):**
-  `color` (Hex/RGBA, Mischen, Luminanz), `blend` (Compositing mit 12 Blend-Modi, Alpha-Blending,
+  `color` (Hex/RGBA, Mischen, Luminanz), `blend` (Compositing mit 6 Blend-Modi, Alpha-Blending,
   `putPixel` mit Maske), `draw` (Pinsel mit Härte/Deckkraft, Radierer, Linien, Farbeimer,
-  Verlauf, Rechteck/Ellipse/Linie), `selection` (Rechteck-, Ellipsen-, Lasso-, Zauberstabmaske,
+  Verlauf, Rechteck/Ellipse/Linie; Pinselstriche und Linien sammeln die Deckung in einem
+  Puffer und blenden sie einmalig mit der eingestellten Deckkraft ein, statt sie pro Stempel zu
+  addieren), `selection` (Rechteck-, Ellipsen-, Lasso-, Zauberstabmaske,
   Invertieren, Verschieben, Grenzen), `filters` (Helligkeit/Kontrast, Graustufen, Sepia,
   Invertieren, Schwellenwert, Box-Blur, Schärfen, Verpixeln), `transform` (Spiegeln, Drehen 90°/180°,
   bilineares Skalieren, Zuschneiden, Verschieben mit/ohne Auswahl, Ausschneiden), `history`
-  (Undo/Redo-Stapel mit Limit), `project` (`.neroedit` lesen/schreiben über den ZIP-Container).
+  (Undo/Redo-Stapel mit Limit 20), `project` (`.neroedit` lesen/schreiben über den ZIP-Container).
 - **Editor (`src/editor.ts`):** Klasse `Editor` als beobachtbarer Zustand (Version, Abonnenten,
   `useSyncExternalStore`-tauglich) mit Werkzeugen `move`, `marquee`, `ellipse-select`, `lasso`,
   `wand`, `brush`, `pencil`, `eraser`, `bucket`, `gradient`, `eyedropper`, `text`, `rect`, `ellipse`,
@@ -127,10 +129,12 @@ Hauptprozess (`Apps/NeroLauncher/electron/main.cjs`):
   Prozess hat ein sichtbares Hauptfenster). Bei portablen Apps hat der Entpack-Stub zunächst kein
   Fenster; erst der gestartete Electron-Hauptprozess öffnet es (NeroCut entpackt ~315 MB, ca. 45–60 s).
 - Programmverwaltung: Start (getrennt mit `--open/--recent`, ohne interne Testvariablen zu vererben),
-  Schließen (sendet `CloseMainWindow` nur an Prozesse mit Hauptfenster; berücksichtigt alle
+  Schließen (gemeinsamer Helfer `closeProcesses`, auch für Spiele & Programme; sendet
+  `CloseMainWindow` nur an Prozesse mit Hauptfenster; berücksichtigt alle
   zugehörigen Prozessnamen – Produktname, EXE-Name und portable Datei; wartet, versucht es erneut,
   falls das Fenster erst während des Wartens erscheint, und beendet nur dann zwangsweise, wenn kein
-  Fenster existiert, z. B. einen noch entpackenden portablen Stub; optional erzwungen), Installieren/Aktualisieren/
+  Fenster existiert, z. B. einen noch entpackenden portablen Stub; optional erzwungen; Startfehler
+  gestarteter Programme werden abgefangen), Installieren/Aktualisieren/
   Reparieren (NSIS `/S` über PowerShell `Start-Process -Wait`, bei vorhandener Installation zuerst
   sauberer Uninstall und danach frische Installation, Erfolgskontrolle über Rescan), Deinstallieren
   (Uninstaller `/S`, Warten, Reste im Programmordner entfernen). NeroCut (portabel) wird als Kopie
@@ -139,11 +143,14 @@ Hauptprozess (`Apps/NeroLauncher/electron/main.cjs`):
   Umgebungsvariable `NERO_RELEASES_DIR` oder per Dialog wählbar.
 - Pfadwahl (`nero:launcher:select-exe`, `select-release-dir`): Dialog oder – für Automatisierung –
   `payload.path` ohne Dialog (`''` setzt einen eigenen Programm-Pfad zurück). Ungültige Pfade werden
-  abgelehnt.
+  abgelehnt; als Programmdatei werden nur vorhandene `.exe`-Dateien akzeptiert.
 - Backup: ZIP aus `%APPDATA%/NeroEcosystem` nach `Dokumente/NeroEcosystem/Backups` (PowerShell
-  `Compress-Archive`, eindeutiger Zeitstempel im Namen, Erfolgsprüfung über `NERO_OK`), Wiederherstellung
-  per `Expand-Archive`; Backup-Namen werden gegen Pfad-Ausbruch geprüft (`^[a-zA-Z0-9._-]+\.zip$`,
-  kein `..`) und müssen im Backups-Ordner existieren.
+  `Compress-Archive`, eindeutiger Zeitstempel im Namen; Erfolg wird über die entstandene ZIP-Datei
+  geprüft), Wiederherstellung ersetzend: Das Backup wird per `Expand-Archive` in einen Temp-Ordner
+  entpackt, dort über `NERO_OK` und nicht-leeren Inhalt geprüft, danach wird der komplette
+  AppData-Ordner geleert und mit dem Backup-Inhalt gefüllt (dadurch verschwinden auch Einträge,
+  die erst nach dem Backup entstanden sind). Backup-Namen werden gegen Pfad-Ausbruch geprüft
+  (`^[a-zA-Z0-9._-]+\.zip$`, kein `..`) und müssen im Backups-Ordner existieren.
 - Dateisuche: rekursiver Scan von `Dokumente/NeroEcosystem` (bis Tiefe 5, maximal 200 Treffer /
   4000 Einträge) nach bekannten Nero-Endungen; der Ordner `Backups` und versteckte Ordner werden
   übersprungen; Treffer werden dem Programm über die Endung zugeordnet.

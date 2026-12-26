@@ -90,6 +90,108 @@ export function strokeLine(
   }
 }
 
+/** Schreibt die Deckung (0–255) eines Pinselabdrucks in einen Deckungs-Puffer; Overlaps addieren sich nicht. */
+function stampIntoCoverage(
+  coverage: Uint8Array,
+  w: number,
+  h: number,
+  cx: number,
+  cy: number,
+  radius: number,
+  hardness: number,
+): void {
+  if (radius <= 0) return;
+  const x0 = Math.max(0, Math.floor(cx - radius - 1));
+  const x1 = Math.min(w - 1, Math.ceil(cx + radius + 1));
+  const y0 = Math.max(0, Math.floor(cy - radius - 1));
+  const y1 = Math.min(h - 1, Math.ceil(cy + radius + 1));
+  const hard = clamp(hardness, 0, 1);
+  const softEdge = radius * (1 - hard);
+  for (let y = y0; y <= y1; y++) {
+    for (let x = x0; x <= x1; x++) {
+      const dist = Math.hypot(x + 0.5 - cx, y + 0.5 - cy);
+      if (dist > radius) continue;
+      let cov = 1;
+      if (softEdge > 0 && dist > radius - softEdge) {
+        cov = clamp((radius - dist) / softEdge, 0, 1);
+        cov = cov * cov * (3 - 2 * cov);
+      }
+      const v = clampByte(cov * 255);
+      const idx = y * w + x;
+      if (v > coverage[idx]) coverage[idx] = v;
+    }
+  }
+}
+
+/** Deckung eines einzelnen Pinselabdrucks (Pixelmitten bei +0.5). */
+export function stampCoverage(
+  coverage: Uint8Array,
+  w: number,
+  h: number,
+  cx: number,
+  cy: number,
+  size: number,
+  hardness: number,
+): void {
+  stampIntoCoverage(coverage, w, h, cx, cy, Math.max(0.5, size / 2), hardness);
+}
+
+/** Deckung eines Pinselstrichs entlang einer Linie (Stempel in festem Abstand, maximale Deckung je Pixel). */
+export function strokeLineCoverage(
+  coverage: Uint8Array,
+  w: number,
+  h: number,
+  x0: number,
+  y0: number,
+  x1: number,
+  y1: number,
+  size: number,
+  hardness: number,
+): void {
+  const radius = Math.max(0.5, size / 2);
+  const spacing = Math.max(0.4, Math.min(radius, Math.max(1, size * 0.2)));
+  const dx = x1 - x0;
+  const dy = y1 - y0;
+  const len = Math.hypot(dx, dy);
+  const steps = Math.max(1, Math.ceil(len / spacing));
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    stampIntoCoverage(coverage, w, h, x0 + dx * t, y0 + dy * t, radius, hardness);
+  }
+}
+
+/**
+ * Überträgt einen Deckungs-Puffer einmalig auf die Ebene: `out` wird aus `base` erzeugt und
+ * jedes Pixel mit Deckung genau einmal mit `opacity` überblendet (bzw. radiert). So summiert
+ * sich die Deckkraft eines Strichs nicht über die vielen Einzelstempel auf.
+ */
+export function applyCoverage(
+  out: Uint8ClampedArray,
+  base: Uint8ClampedArray,
+  w: number,
+  h: number,
+  coverage: Uint8Array,
+  color: RGBA,
+  opacity: number,
+  erase = false,
+  mask?: Uint8Array | null,
+): void {
+  out.set(base);
+  const op = Math.max(0, Math.min(1, opacity));
+  for (let p = 0; p < w * h; p++) {
+    const c = coverage[p];
+    if (c <= 0) continue;
+    if (mask && !mask[p]) continue;
+    const a = Math.min(1, (c / 255) * op * (color[3] / 255));
+    if (a <= 0) continue;
+    if (erase) {
+      out[p * 4 + 3] = clampByte(base[p * 4 + 3] * (1 - a));
+    } else {
+      putPixel(out, w, p % w, Math.floor(p / w), [color[0], color[1], color[2], clampByte(a * 255)], 'normal', 1, null);
+    }
+  }
+}
+
 export interface FloodFillOptions {
   color: RGBA;
   tolerance: number; // 0..255
@@ -283,7 +385,7 @@ export function drawEllipseShape(
   }
 }
 
-/** Gerade Linie mit runder Kappe. */
+/** Gerade Linie mit runder Kappe (Deckkraft wird einmalig angewendet, kein Aufsummieren). */
 export function drawLineShape(
   data: Uint8ClampedArray,
   w: number,
@@ -294,11 +396,7 @@ export function drawLineShape(
   y1: number,
   opts: { color: RGBA; width: number; opacity?: number; mask?: Uint8Array | null },
 ): void {
-  strokeLine(data, w, h, x0, y0, x1, y1, {
-    size: opts.width,
-    hardness: 1,
-    opacity: opts.opacity ?? 1,
-    color: opts.color,
-    mask: opts.mask,
-  });
+  const cov = new Uint8Array(w * h);
+  strokeLineCoverage(cov, w, h, x0, y0, x1, y1, opts.width, 1);
+  applyCoverage(data, data, w, h, cov, opts.color, opts.opacity ?? 1, false, opts.mask ?? null);
 }

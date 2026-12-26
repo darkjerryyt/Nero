@@ -146,6 +146,9 @@
     const badExe = await invoke('nero:launcher:select-exe', { appId: 'nerotext', path: CFG.missingPath });
     pt.badExe = badExe;
     gcheck('path: ungültige Programmdatei abgelehnt', !badExe.ok, badExe.error);
+    const nonExe = await invoke('nero:launcher:select-exe', { appId: 'nerotext', path: CFG.nonExePath });
+    pt.nonExe = nonExe;
+    gcheck('path: Datei ohne .exe-Endung abgelehnt', !nonExe.ok, nonExe.error);
     const badDir = await invoke('nero:launcher:select-release-dir', { current: '', path: CFG.missingPath });
     pt.badDir = badDir;
     gcheck('path: ungültiger Release-Ordner abgelehnt', !badDir.ok, badDir.error);
@@ -194,6 +197,11 @@
       await invoke('nero:kv-set', { key: markerKey, value: 'nach-backup-geaendert' });
       const changed = await invoke('nero:kv-get', { key: markerKey });
       gcheck('backup: Testwert geändert', changed && changed.value === 'nach-backup-geaendert', changed && changed.value);
+      // Eintrag, den es beim Backup noch nicht gab: muss beim Wiederherstellen wieder verschwinden.
+      const extraKey = 'integration-test-neu';
+      await invoke('nero:kv-set', { key: extraKey, value: 'nach-backup' });
+      const extraBefore = await invoke('nero:kv-get', { key: extraKey });
+      gcheck('backup: neuer Testwert gesetzt', extraBefore && extraBefore.value === 'nach-backup', extraBefore && extraBefore.value);
       const bad = await invoke('nero:launcher:restore-backup', { name: CFG.traversalName });
       gcheck('backup: Pfad-Ausbruch abgelehnt', !bad.ok, bad.error);
       const missing = await invoke('nero:launcher:restore-backup', { name: 'Nero-Backup-gibt-es-nicht.zip' });
@@ -204,6 +212,9 @@
       const restored = await invoke('nero:kv-get', { key: markerKey });
       result.backup.markerAfterRestore = restored && restored.value;
       gcheck('backup: Inhalt zurückgesetzt', restored && restored.value === 'vor-backup', restored && restored.value);
+      const rolledBack = await invoke('nero:kv-get', { key: extraKey });
+      result.backup.newEntryAfterRestore = rolledBack && rolledBack.value;
+      gcheck('backup: nach Backup erstellter Eintrag entfernt', !rolledBack || rolledBack.value === null, rolledBack && rolledBack.value);
     }
     await invoke('nero:kv-del', { key: markerKey });
   }

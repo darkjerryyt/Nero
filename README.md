@@ -64,7 +64,7 @@ Siehe `Documentation/ARCHITECTURE.md`, `Documentation/INSTALLATION.md`, `Documen
 und `Documentation/FEATURE-MATRIX.md`. Kurz zusammengefasst: Es gibt keine Pflicht-Cloud, keine
 Abonnements und keine API-Schlüssel. Alle Daten bleiben lokal.
 
-**Ehrlicher Status:** Logik-Tests (213 Tests), Builds, Signaturprüfungen, unsichtbare Starttests aller
+**Ehrlicher Status:** Logik-Tests (216 Tests), Builds, Signaturprüfungen, unsichtbare Starttests aller
 sechs neuen Windows-Apps und ein automatisierter End-to-End-Test des Launchers liegen vor. Der Test
 prüft Installation, Start, Schließen und Deinstallation von NeroTabelle, NeroNotizen, NeroSlides,
 NeroPrint, NeroCut und NeroEdit über den Launcher sowie Backup/Wiederherstellung, Dateisuche,

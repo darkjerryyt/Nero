@@ -154,8 +154,69 @@ createNeroApp({
       return { names, windowed };
     }
 
-    function runningProcessNames() {
-      return runningProcessInfo().names;
+    /**
+     * Beendet Prozesse mit den angegebenen Namen. Freundliches Schließen sendet `CloseMainWindow`
+     * nur an Prozesse mit sichtbarem Hauptfenster, wartet, versucht es erneut, falls das Fenster
+     * erst während des Wartens erscheint, und beendet nur dann zwangsweise, wenn gar kein Fenster
+     * existiert (z. B. ein noch entpackender portabler Stub). `force` beendet sofort zwangsweise.
+     */
+    async function closeProcesses(names, force = false) {
+      const procNames = [...new Set((names || []).filter((n) => n && /^[a-z0-9_. -]+$/i.test(n)))];
+      if (!procNames.length) return { ok: false, stillRunning: false };
+      const keys = procNames.map((n) => `${n.toLowerCase()}.exe`);
+      const aliveKeys = () => {
+        const info = runningProcessInfo();
+        return keys.filter((k) => info.names.has(k));
+      };
+      const hasWindow = () => {
+        const info = runningProcessInfo();
+        return keys.some((k) => info.windowed.has(k));
+      };
+      const forceKill = () => {
+        let any = false;
+        for (const n of procNames) {
+          const r = spawnSync('taskkill', ['/IM', `${n}.exe`, '/F', '/T'], { windowsHide: true, encoding: 'utf8' });
+          if (r.status === 0) any = true;
+        }
+        return any;
+      };
+      const waitGone = async (ms) => {
+        const end = Date.now() + ms;
+        while (Date.now() < end) {
+          await sleep(300);
+          if (!aliveKeys().length) return true;
+        }
+        return !aliveKeys().length;
+      };
+      if (force) {
+        const killed = forceKill();
+        await waitGone(3000);
+        const still = aliveKeys().length > 0;
+        return { ok: killed || !still, stillRunning: still };
+      }
+      // Freundliches Schließen nur an Prozesse mit sichtbarem Hauptfenster senden.
+      const cond = procNames.map((n) => `$_.ProcessName -ieq ${psQuote(n)}`).join(' -or ');
+      const sendClose = () => {
+        powershell(
+          `Get-Process -ErrorAction SilentlyContinue | Where-Object { (${cond}) -and $_.MainWindowHandle -ne 0 } | ForEach-Object { $_.CloseMainWindow() | Out-Null }`,
+          10000,
+        );
+      };
+      sendClose();
+      let gone = await waitGone(6000);
+      if (!gone && hasWindow()) {
+        // Fenster erschien erst während des Wartens (z. B. portable App noch im Entpacken)?
+        sendClose();
+        gone = await waitGone(5000);
+      }
+      if (!gone && !aliveKeys().length) gone = true;
+      if (!gone && !hasWindow()) {
+        // Kein Fenster vorhanden (z. B. portabler Entpack-Stub oder gerade erst startender Prozess):
+        // beenden, sonst öffnet er später doch ein Fenster.
+        forceKill();
+        await waitGone(2500);
+      }
+      return { ok: true, stillRunning: aliveKeys().length > 0 };
     }
 
     /** Startet einen NSIS-Installer still und wartet auf den Exit-Code (über PowerShell, wie ein manueller Start). */
@@ -447,6 +508,9 @@ createNeroApp({
         if (!fs.existsSync(chosen) || !fs.statSync(chosen).isFile()) {
           return { ok: false, error: 'Programmdatei nicht gefunden.' };
         }
+        if (!/\.exe$/i.test(chosen)) {
+          return { ok: false, error: 'Bitte eine Programmdatei (.exe) wählen.' };
+        }
       } else {
         const res = await dialog.showOpenDialog({
           title: `Programmdatei für ${appDef.name} wählen`,
@@ -486,6 +550,8 @@ createNeroApp({
           stdio: 'ignore',
           env: childEnv,
         });
+        // Fehler beim Start (z. B. beschädigte/keine ausführbare Datei) dürfen den Hauptprozess nicht abstürzen lassen.
+        child.on('error', () => undefined);
         child.unref();
         return { ok: true };
       } catch (e) {
@@ -499,74 +565,21 @@ createNeroApp({
       if (!app.running) return { ok: true, message: `${app.name} läuft nicht.` };
       // Mögliche Prozessnamen sammeln: Programmname, EXE-Name und portable Datei
       // (der Entpack-Stub einer portablen App heißt anders als der spätere App-Prozess).
-      const names = new Set([app.productName, `${app.productName}.exe`]);
-      if (app.exePath) names.add(path.basename(app.exePath).replace(/\.exe$/i, ''));
-      if (app.portable && app.portableExe) names.add(path.basename(app.portableExe).replace(/\.exe$/i, ''));
-      const procNames = [...names].filter((n) => n && /^[a-z0-9_. -]+$/i.test(n));
-      const keys = procNames.map((n) => `${n.toLowerCase()}.exe`);
-      const aliveKeys = () => {
-        const info = runningProcessInfo();
-        return keys.filter((k) => info.names.has(k));
-      };
-      const hasWindow = () => {
-        const info = runningProcessInfo();
-        return keys.some((k) => info.windowed.has(k));
-      };
-      const forceKill = () => {
-        let any = false;
-        for (const n of procNames) {
-          const r = spawnSync('taskkill', ['/IM', `${n}.exe`, '/F', '/T'], { windowsHide: true, encoding: 'utf8' });
-          if (r.status === 0) any = true;
-        }
-        return any;
-      };
-      const waitGone = async (ms) => {
-        const end = Date.now() + ms;
-        while (Date.now() < end) {
-          await sleep(300);
-          if (!aliveKeys().length) return true;
-        }
-        return !aliveKeys().length;
-      };
-      if (payload && payload.force) {
-        const k = forceKill();
-        await waitGone(3000);
-        invalidate();
-        const after = findApp(app.id);
-        const still = !!(after && after.running);
+      const names = [app.productName, `${app.productName}.exe`];
+      if (app.exePath) names.push(path.basename(app.exePath).replace(/\.exe$/i, ''));
+      if (app.portable && app.portableExe) names.push(path.basename(app.portableExe).replace(/\.exe$/i, ''));
+      const forced = !!(payload && payload.force);
+      const res = await closeProcesses(names, forced);
+      invalidate();
+      const after = findApp(app.id);
+      const still = !!(after && after.running);
+      if (forced) {
         return {
-          ok: k || !still,
+          ok: res.ok || !still,
           stillRunning: still,
           message: still ? `${app.name} konnte nicht beendet werden.` : `${app.name} wurde beendet.`,
         };
       }
-      // Freundliches Schließen nur an Prozesse mit sichtbarem Hauptfenster senden.
-      const cond = procNames.map((n) => `$_.ProcessName -ieq ${psQuote(n)}`).join(' -or ');
-      const sendClose = () => {
-        powershell(
-          `Get-Process -ErrorAction SilentlyContinue | Where-Object { (${cond}) -and $_.MainWindowHandle -ne 0 } | ForEach-Object { $_.CloseMainWindow() | Out-Null }`,
-          10000,
-        );
-      };
-      sendClose();
-      let gone = await waitGone(6000);
-      if (!gone) {
-        // Fenster erschien erst während des Wartens (z. B. portable App noch im Entpacken)?
-        if (hasWindow()) {
-          sendClose();
-          gone = await waitGone(5000);
-        }
-      }
-      if (!gone && !aliveKeys().length) gone = true;
-      if (!gone && !hasWindow()) {
-        // Kein Fenster vorhanden (z. B. portabler Entpack-Stub, der noch kein Fenster geöffnet hat,
-        // oder ein Prozess, der gerade erst startet): beenden, sonst öffnet er später doch ein Fenster.
-        forceKill();
-        gone = await waitGone(2500);
-      }
-      invalidate();
-      const after = findApp(app.id);
-      const still = !!(after && after.running);
       return {
         ok: true,
         stillRunning: still,
@@ -782,19 +795,42 @@ createNeroApp({
       }
       const zip = path.join(backupDir(), name);
       if (!fs.existsSync(zip)) return { ok: false, error: 'Backup nicht gefunden.' };
-      ensureDir(dataDir());
-      const script =
-        "$ErrorActionPreference='Stop'; try { Expand-Archive -Path " +
-        psQuote(zip) +
-        ' -DestinationPath ' +
-        psQuote(dataDir()) +
-        " -Force; Write-Output 'NERO_OK' } catch { Write-Output ('NERO_ERR=' + $_.Exception.Message) }";
-      const r = powershellFull(script, 120000);
-      invalidate();
-      if (r.stdout.includes('NERO_OK')) {
+      // Erst in einen Temp-Ordner entpacken, prüfen, dann den kompletten Datenordner ersetzen.
+      // So verschwinden auch Einträge, die erst nach dem Backup erstellt wurden.
+      const tmp = path.join(app.getPath('temp'), `nero-restore-${Date.now()}`);
+      try {
+        ensureDir(tmp);
+        const script =
+          "$ErrorActionPreference='Stop'; try { Expand-Archive -Path " +
+          psQuote(zip) +
+          ' -DestinationPath ' +
+          psQuote(tmp) +
+          " -Force; Write-Output 'NERO_OK' } catch { Write-Output ('NERO_ERR=' + $_.Exception.Message) }";
+        const r = powershellFull(script, 120000);
+        if (!r.stdout.includes('NERO_OK')) {
+          return { ok: false, error: `Wiederherstellung fehlgeschlagen. ${r.stdout || r.stderr}`.trim() };
+        }
+        const entries = fs.readdirSync(tmp);
+        if (!entries.length) return { ok: false, error: 'Das Backup ist leer.' };
+        const target = dataDir();
+        ensureDir(target);
+        for (const e of fs.readdirSync(target)) {
+          fs.rmSync(path.join(target, e), { recursive: true, force: true });
+        }
+        for (const e of entries) {
+          fs.cpSync(path.join(tmp, e), path.join(target, e), { recursive: true, force: true });
+        }
+        invalidate();
         return { ok: true, message: `Backup ${name} wurde wiederhergestellt. Bitte Apps neu starten.` };
+      } catch (e) {
+        return { ok: false, error: `Wiederherstellung fehlgeschlagen: ${String((e && e.message) || e)}` };
+      } finally {
+        try {
+          fs.rmSync(tmp, { recursive: true, force: true });
+        } catch {
+          /* Temp-Reste dürfen bleiben */
+        }
       }
-      return { ok: false, error: `Wiederherstellung fehlgeschlagen. ${r.stdout || r.stderr}`.trim() };
     });
 
     /* ---------------- Spiele & Programme (frei hinzufügbare Starts) ---------------- */
@@ -973,8 +1009,9 @@ createNeroApp({
       if (p.kind === 'game' || p.kind === 'program') it.kind = p.kind;
       if (typeof p.favorite === 'boolean') it.favorite = p.favorite;
       if (typeof p.path === 'string' && p.path.trim() && p.path.trim() !== it.path) {
-        if (!fs.existsSync(p.path.trim())) return { ok: false, error: 'Neue Datei nicht gefunden.' };
-        it.path = p.path.trim();
+        const np = p.path.trim();
+        if (!fs.existsSync(np) || !fs.statSync(np).isFile()) return { ok: false, error: 'Neue Datei nicht gefunden.' };
+        it.path = np;
       }
       saveExtras(items);
       return { ok: true };
@@ -1008,6 +1045,7 @@ createNeroApp({
             stdio: 'ignore',
             env: childEnv,
           });
+          child.on('error', () => undefined);
           child.unref();
         } else {
           // .lnk/.bat/.cmd über die Windows-Shell öffnen (Argumente gelten nur für .exe).
@@ -1036,28 +1074,17 @@ createNeroApp({
       if (!runningNamesOf([procName]).has(procName.toLowerCase())) {
         return { ok: true, stillRunning: false, message: `${it.name} läuft nicht.` };
       }
-      if (payload && payload.force) {
-        const r = spawnSync('taskkill', ['/IM', `${procName}.exe`, '/F', '/T'], { windowsHide: true, encoding: 'utf8' });
-        return {
-          ok: r.status === 0,
-          stillRunning: r.status !== 0,
-          message: r.status === 0 ? `${it.name} wurde beendet.` : 'Beenden fehlgeschlagen.',
-        };
-      }
-      powershell(`Get-Process -Name ${psQuote(procName)} -ErrorAction SilentlyContinue | ForEach-Object { $_.CloseMainWindow() | Out-Null }`, 10000);
-      let still = true;
-      const deadline = Date.now() + 5000;
-      while (Date.now() < deadline) {
-        await sleep(300);
-        if (!runningNamesOf([procName]).has(procName.toLowerCase())) {
-          still = false;
-          break;
-        }
-      }
+      const forced = !!(payload && payload.force);
+      const res = await closeProcesses([procName], forced);
+      const still = res.stillRunning;
       return {
-        ok: true,
+        ok: res.ok || !still,
         stillRunning: still,
-        message: still ? `${it.name} reagiert nicht auf Schließen – Fenster ist noch offen.` : `${it.name} wurde geschlossen.`,
+        message: still
+          ? forced
+            ? `${it.name} konnte nicht beendet werden.`
+            : `${it.name} reagiert nicht auf Schließen – Fenster ist noch offen.`
+          : `${it.name} wurde beendet.`,
       };
     });
 

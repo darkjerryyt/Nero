@@ -105,13 +105,13 @@ Legende:
 
 | Funktion | Status |
 | --- | --- |
-| Kernmodule (Farben, Blend-Modi, Zeichnen, Auswahl, Filter, Transformationen, Verlauf, Projektformat) | A (64 Tests in 3 Dateien) |
-| Ebenen: hinzufügen, duplizieren, umordnen, löschen, Sichtbarkeit, Deckkraft, 12 Blend-Modi, zusammenführen, reduzieren, umbenennen | A (Logik), B (Ebenenpanel) |
-| Werkzeuge: Verschieben, Rechteck-/Ellipsenauswahl, Lasso, Zauberstab, Pinsel (Größe/Härte/Deckkraft), Bleistift, Radierer, Farbeimer (Toleranz, zusammenhängend), Verlauf, Pipette, Text, Rechteck, Ellipse, Linie, Zuschneiden, Hand | A (Kern-/Editor-Tests; Smoke-Test: Werkzeugwechsel, Pinselstrich, Undo, Dialog öffnen/schließen), B (Oberfläche) |
+| Kernmodule (Farben, Blend-Modi, Zeichnen, Auswahl, Filter, Transformationen, Verlauf, Projektformat) | A (67 Tests in 3 Dateien) |
+| Ebenen: hinzufügen, duplizieren, umordnen, löschen, Sichtbarkeit, Deckkraft, 6 Blend-Modi, zusammenführen, reduzieren, umbenennen | A (Logik), B (Ebenenpanel) |
+| Werkzeuge: Verschieben, Rechteck-/Ellipsenauswahl, Lasso, Zauberstab, Pinsel (Größe/Härte/Deckkraft, Deckung einmalig je Strich), Bleistift, Radierer, Farbeimer (Toleranz, zusammenhängend), Verlauf, Pipette, Text, Rechteck, Ellipse, Linie, Zuschneiden, Hand | A (Kern-/Editor-Tests; Smoke-Test: Werkzeugwechsel, Pinselstrich, Undo, Dialog öffnen/schließen), B (Oberfläche) |
 | Auswahl: alles, aufheben, umkehren, löschen, kopieren, ausschneiden, einfügen (neue Ebene), Verschieben innerhalb/mit Auswahl | A |
 | Filter: Helligkeit/Kontrast, Graustufen, Sepia, Invertieren, Schwellenwert, Box-Blur, Schärfen, Verpixeln (mit Auswahlmaske) | A |
 | Bildoperationen: horizontal/vertikal spiegeln, 90°/180° drehen, Größe ändern (bilinear), zuschneiden | A |
-| Undo/Redo (30 Schritte), Verlauf mit Auswahl und Ebenen | A |
+| Undo/Redo (20 Schritte), Verlauf mit Auswahl und Ebenen | A |
 | `.neroedit`-Format (ZIP-Container mit Ebenen-Metadaten und RGBA-Rohdaten), Roundtrip, Fehlerfälle | A |
 | Import PNG/JPG/WebP/BMP/GIF als neues Dokument, Export PNG/JPG/PDF | B (Canvas-Kodierung/-Dekodierung und Plattform-Export nicht automatisiert getestet) |
 | Textwerkzeug: Canvas-Rasterung, Schrift/Größe/Fett/Kursiv, als Pixel in aktive Ebene | A (mit Test-Rasterizer), B (Canvas-Rasterung) |

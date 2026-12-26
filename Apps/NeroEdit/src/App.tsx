@@ -376,14 +376,19 @@ export default function App() {
 
   async function restoreAutosave() {
     if (!recovery) return;
-    const data = await readAutosave(APP_ID, recovery.docId);
+    const oldId = recovery.docId;
+    const data = await readAutosave(APP_ID, oldId);
     setRecovery(null);
+    // Die Sicherung ist verbraucht: Eintrag entfernen, damit der Dialog nicht bei jedem Start erscheint.
+    await clearAutosave(APP_ID, oldId).catch(() => undefined);
     if (!data) {
       toast('Die Sicherung konnte nicht gelesen werden.', 'err');
       return;
     }
     const ok = await loadBytes(data.data, data.name, null);
     if (ok) {
+      // Unter derselben Kennung weitersichern; Speichern räumt sie wieder auf.
+      docKeyRef.current = oldId;
       editor.markDirty();
       toast(`„${data.name}“ wiederhergestellt. Bitte speichern.`);
     }

@@ -6,20 +6,22 @@ Format angelehnt an „Keep a Changelog“. Die neuen Anwendungen folgen SemVer 
 
 ### Hinzugefügt
 - Neues Bildbearbeitungsprogramm (Photoshop-Klon) als Windows-Installer und Android-APK, dunkles Design mit Neon-Grün, offline.
-- Ebenen: hinzufügen, duplizieren, umordnen, löschen, Sichtbarkeit, Deckkraft, 12 Blend-Modi, zusammenführen, reduzieren, umbenennen, Miniaturen.
+- Ebenen: hinzufügen, duplizieren, umordnen, löschen, Sichtbarkeit, Deckkraft, 6 Blend-Modi (Normal, Multiplizieren, Negativ multiplizieren, Überlagern, Abdunkeln, Aufhellen), zusammenführen, reduzieren, umbenennen, Miniaturen.
 - Werkzeuge: Verschieben, Rechteck-/Ellipsenauswahl, Lasso, Zauberstab, Pinsel (Größe/Härte/Deckkraft), Bleistift, Radierer, Farbeimer (Toleranz, zusammenhängend), Verlauf, Pipette, Text, Rechteck, Ellipse, Linie, Zuschneiden, Hand.
 - Auswahloperationen (alles, aufheben, umkehren, löschen, kopieren, ausschneiden, einfügen als neue Ebene); Verschieben mit Auswahl verschiebt Inhalt und Auswahl gemeinsam.
 - Filter: Helligkeit/Kontrast, Graustufen, Sepia, Invertieren, Schwellenwert, Box-Blur, Schärfen, Verpixeln – auf Wunsch nur im ausgewählten Bereich.
 - Bildoperationen: horizontal/vertikal spiegeln, 90°/180° drehen, Größe ändern (bilinear), zuschneiden.
-- Undo/Redo (30 Schritte), Verlaufsverwaltung, Autosave mit Wiederherstellungsdialog, Verlauf, Einstellungen, Startargumente `--open`/`--recent`.
+- Undo/Redo (20 Schritte), Verlaufsverwaltung, Autosave mit Wiederherstellungsdialog, Verlauf, Einstellungen, Startargumente `--open`/`--recent`.
 - Eigenes Projektformat `.neroedit` (ZIP-Container mit Ebenen-Metadaten und RGBA-Rohdaten); Import PNG/JPG/WebP/BMP/GIF, Export PNG/JPG/PDF.
-- 64 automatisierte Tests (Kern, Projektformat, Editor), Smoke-Test der Oberfläche, Installer und APK.
+- 67 automatisierte Tests (Kern, Projektformat, Editor), Smoke-Test der Oberfläche, Installer und APK.
 
 ### Behoben (während der Tests gefunden)
 - Schärfen-Filter hatte das Vorzeichen der Unscharfmaskierung vertauscht (Abdunkeln statt Kantenbetonung).
 - Pinsel mit Härte 100 % erzeugte trotzdem einen weichen Rand; jetzt knallharte Kante.
 - Verschieben mit aktiver Auswahl ließ Inhalte nur innerhalb der Auswahl zu und löschte die Quelle nicht sauber; jetzt wird die Auswahl mitverschoben.
 - „Auswahl umkehren“ bei komplett ausgewählter Fläche hinterließ eine leere Maske statt „keine Auswahl“.
+- Pinsel, Radierer und Linien summierten ihre Deckkraft über die vielen Einzelstempel eines Strichs (50 % Deckkraft ergab fast volle Deckung); jetzt wird die Deckung je Geste in einem Puffer gesammelt und einmalig geblendet – die Deckkraft bleibt über den ganzen Strich konstant.
+- Nach „Autosave wiederherstellen“ blieb die Sicherung liegen und der Dialog erschien bei jedem Start erneut; der Eintrag wird jetzt nach dem Wiederherstellen entfernt.
 
 ### Bekannte Einschränkungen
 - Keine Frei-Transformation ganzer Ebenen (nur Pixelverschieben), kein Magnetisch-Lasso/Klonstempel/Textur; Text wird als Pixel gerastert und ist nicht nachträglich editierbar; Filter ohne Live-Vorschau; Oberfläche nicht visuell geprüft, Android-APK nicht auf Gerät gestartet.
@@ -38,7 +40,12 @@ Format angelehnt an „Keep a Changelog“. Die neuen Anwendungen folgen SemVer 
 - **NeroCut ließ sich über den Launcher nicht schließen:** Bei portablen Apps heißt der Entpack-Stub anders als der App-Prozess und hat zunächst kein Fenster. „Schließen“ spricht jetzt alle zugehörigen Prozessnamen an, sendet `CloseMainWindow` nur an Prozesse mit Fenster, wartet, versucht es erneut, wenn das Fenster erst während des Wartens erscheint, und beendet nur ohne Fenster (z. B. einen noch entpackenden Stub) zwangsweise.
 - **Deinstallation der portablen NeroCut-Kopie schlug fehl** (`app.getPath is not a function`): lokale Variable überdeckte das Electron-`app`-Modul; Desktop-Verknüpfung wird jetzt korrekt entfernt.
 - Test-Orchestrator blieb nach dem Testlauf hängen, weil gestartete Programme die geerbten Ausgabe-Pipes offen hielten (`stdio: 'ignore'`).
-- Test-Orchestrator entfernt Desktop-Verknüpfungen und Reste von Testprogrammen jetzt unabhängig davon, ob der Programmordner noch existiert.
+- Test-Orchestrator entfernt Desktop-Verknüpfungen und Reste von Testprogrammen jetzt unabhängig davon, ob der Programmordner noch existiert; vor dem Test vorhandene Verknüpfungen (z. B. eine eigene portable NeroCut-Verknüpfung) werden gesichert und danach wiederhergestellt.
+- **Backup-Wiederherstellung war additiv statt ersetzend:** Nach dem Backup erstellte Einträge (KV-Werte, `extras.json`) blieben erhalten. Jetzt wird das Backup in einen Temp-Ordner entpackt, geprüft und der AppData-Ordner vollständig ersetzt; der Test prüft das mit einem nach dem Backup gesetzten Wert.
+- **Pfadwahl akzeptierte beliebige Dateien als Programm:** `select-exe` prüft jetzt die Endung `.exe`; der Test versucht eine `.txt`-Datei.
+- **Startfehler** gestarteter Programme (Launcher und Spiele & Programme) werden abgefangen (`child.on('error')`), statt den Hauptprozess zu beenden.
+- **Schließen in Spiele & Programme** nutzt jetzt denselben Ablauf wie das Schließen installierter Programme (nur Fenster ansprechen, warten, bei Bedarf erneut versuchen, nur ohne Fenster zwangsweise beenden); toter Code entfernt.
+- **Doku korrigiert:** Blend-Modi (6 statt 12), Undo-Schritte (20 statt 30), Testzahlen und Beschreibung des Backups/der Testoptionen.
 
 ### Bekannte Einschränkungen
 - Reparatur/Aktualisieren sind in der aktuellen Suite nicht enthalten (früherer Test mit NeroText).

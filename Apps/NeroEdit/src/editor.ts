@@ -1,14 +1,14 @@
 import { compositeLayers, getPixel, putPixel } from './core/blend';
 import { hexToRgba, rgbaToHex } from './core/color';
 import {
+  applyCoverage,
   drawEllipseShape,
   drawLineShape,
   drawRectShape,
   floodFill,
   linearGradient,
-  stampBrush,
-  strokeLine,
-  type BrushOptions,
+  stampCoverage,
+  strokeLineCoverage,
 } from './core/draw';
 import { applyFilter, type FilterId, type FilterParams } from './core/filters';
 import { canRedo, canUndo, createHistory, popRedo, popUndo, pushHistory, type HistoryState } from './core/history';
@@ -91,6 +91,8 @@ export interface PendingOp {
   lastX: number;
   lastY: number;
   base: Uint8ClampedArray | null;
+  /** Deckungspuffer eines Pinselstrichs (0–255 je Pixel); wird einmalig auf die Ebene übertragen. */
+  coverage: Uint8Array | null;
   baseSnapshot: Snapshot | null;
   points: Array<[number, number]>;
   moved: boolean;
@@ -686,17 +688,34 @@ export class Editor {
     return getPixel(this.composite(), this.width, x, y);
   }
 
-  private brushOptions(): BrushOptions {
+  private strokeParams(tool: ToolId): { size: number; hardness: number; opacity: number; color: RGBA; erase: boolean } {
     const t = this.tool;
-    const pencil = t.tool === 'pencil';
+    const pencil = tool === 'pencil';
     return {
       size: pencil ? Math.max(1, Math.round(t.size / 4)) : t.size,
       hardness: pencil ? 1 : t.hardness,
       opacity: pencil ? 1 : t.opacity,
       color: hexToRgba(t.fg),
-      erase: t.tool === 'eraser',
-      mask: this.selection,
+      erase: tool === 'eraser',
     };
+  }
+
+  /** Überträgt den Deckungspuffer des laufenden Pinselstrichs einmalig (mit fester Deckkraft) auf die Ebene. */
+  private applyStroke(): void {
+    const p = this.pending;
+    if (!p || !p.base || !p.coverage) return;
+    const prm = this.strokeParams(p.tool);
+    applyCoverage(
+      this.activeLayer.data,
+      p.base,
+      this.width,
+      this.height,
+      p.coverage,
+      prm.color,
+      prm.opacity,
+      prm.erase,
+      this.selection,
+    );
   }
 
   pointerDown(x: number, y: number): void {
@@ -751,8 +770,22 @@ export class Editor {
 
     if (t === 'brush' || t === 'pencil' || t === 'eraser') {
       this.pushUndo();
-      stampBrush(this.activeLayer.data, this.width, this.height, x, y, this.brushOptions());
-      this.pending = { tool: t, startX: x, startY: y, lastX: x, lastY: y, base: null, baseSnapshot: null, points: [], moved: false };
+      const prm = this.strokeParams(t);
+      const coverage = new Uint8Array(this.width * this.height);
+      stampCoverage(coverage, this.width, this.height, x, y, prm.size, prm.hardness);
+      this.pending = {
+        tool: t,
+        startX: x,
+        startY: y,
+        lastX: x,
+        lastY: y,
+        base: new Uint8ClampedArray(this.activeLayer.data),
+        coverage,
+        baseSnapshot: null,
+        points: [],
+        moved: false,
+      };
+      this.applyStroke();
       this.changed();
       return;
     }
@@ -766,6 +799,7 @@ export class Editor {
         lastX: x,
         lastY: y,
         base: new Uint8ClampedArray(layer.data),
+        coverage: null,
         baseSnapshot: this.snapshot(),
         points: [],
         moved: false,
@@ -774,21 +808,21 @@ export class Editor {
     }
 
     if (t === 'rect' || t === 'ellipse' || t === 'line' || t === 'gradient') {
-      this.pending = { tool: t, startX: x, startY: y, lastX: x, lastY: y, base: null, baseSnapshot: this.snapshot(), points: [], moved: false };
+      this.pending = { tool: t, startX: x, startY: y, lastX: x, lastY: y, base: null, coverage: null, baseSnapshot: this.snapshot(), points: [], moved: false };
       this.preview = { kind: t === 'gradient' ? 'gradient' : 'shape', tool: t, x0: x, y0: y, x1: x, y1: y };
       this.changed(false);
       return;
     }
 
     if (t === 'marquee' || t === 'ellipse-select' || t === 'crop') {
-      this.pending = { tool: t, startX: x, startY: y, lastX: x, lastY: y, base: null, baseSnapshot: null, points: [], moved: false };
+      this.pending = { tool: t, startX: x, startY: y, lastX: x, lastY: y, base: null, coverage: null, baseSnapshot: null, points: [], moved: false };
       this.preview = { kind: t === 'crop' ? 'crop' : t === 'ellipse-select' ? 'ellipse-select' : 'marquee', x0: x, y0: y, x1: x, y1: y };
       this.changed(false);
       return;
     }
 
     if (t === 'lasso') {
-      this.pending = { tool: t, startX: x, startY: y, lastX: x, lastY: y, base: null, baseSnapshot: null, points: [[x, y]], moved: false };
+      this.pending = { tool: t, startX: x, startY: y, lastX: x, lastY: y, base: null, coverage: null, baseSnapshot: null, points: [[x, y]], moved: false };
       this.preview = { kind: 'lasso', x0: x, y0: y, x1: x, y1: y, points: [[x, y]] };
       this.changed(false);
     }
@@ -800,10 +834,13 @@ export class Editor {
     const t = p.tool;
 
     if (t === 'brush' || t === 'pencil' || t === 'eraser') {
-      strokeLine(this.activeLayer.data, this.width, this.height, p.lastX, p.lastY, x, y, this.brushOptions());
+      if (!p.coverage) return;
+      const prm = this.strokeParams(t);
+      strokeLineCoverage(p.coverage, this.width, this.height, p.lastX, p.lastY, x, y, prm.size, prm.hardness);
       p.lastX = x;
       p.lastY = y;
       p.moved = true;
+      this.applyStroke();
       this.changed();
       return;
     }

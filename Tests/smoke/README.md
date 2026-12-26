@@ -13,14 +13,15 @@ node Tests/smoke/run-launcher-suite.mjs [--exe <NeroLauncher.exe>] [--apps a,b,c
 
 - `--exe`: anderer Launcher-Pfad (Standard: `Apps/NeroLauncher/release/win-unpacked/NeroLauncher.exe`)
 - `--apps`: kommagetrennte App-IDs statt der Standardauswahl
-- `--keep`: Fixture-Ordner (`%TEMP%/nero-launcher-suite`) und Test-Suchordner nicht löschen (zur Fehlersuche)
+- `--keep`: Fixture-Ordner (`%TEMP%/nero-launcher-suite`) mit Eval-Skript und Testprogramm-Kopie behalten (zur Fehlersuche); die Abschlussprüfung meldet diese behaltenen Dateien dann nicht als Rest. Test-Suchordner und Backup-Ausschlussdatei in `Dokumente/NeroEcosystem` werden trotzdem immer entfernt, ebenso AppData- und Backup-Zustand wiederhergestellt.
 
 Ohne `--apps` werden alle Programme getestet, für die in `Releases/Windows` ein Paket liegt:
 `nerotabelle`, `neronotizen`, `neroslides`, `neroprint`, `nerocut`, `neroedit`
-(NeroText liegt nicht mehr im Release-Ordner und gehört nicht zur Standardauswahl).
+(NeroText liegt zwar weiterhin in `Releases/Windows`, gehört aber nicht zur Standardauswahl, weil
+sein Launcher-Integrationstest bereits in der ersten Runde lief).
 
 Voraussetzungen: gebaute Releases in `Releases/Windows`, Node 20+, Windows mit PowerShell.
-Der Lauf dauert ca. 6–8 Minuten (davon ca. 2 × 50 s für das Entpacken von NeroCut).
+Der Lauf dauert ca. 5–8 Minuten (davon ca. 2 × 50 s für das Entpacken von NeroCut).
 
 ## Ablauf
 
@@ -32,15 +33,20 @@ Der Lauf dauert ca. 6–8 Minuten (davon ca. 2 × 50 s für das Entpacken von Ne
    - Ausschlussdatei `Dokumente/NeroEcosystem/Backups/Suchtest-bk9z2versteckt.nerotext`
    - Testprogramm: Kopie von `mstsc.exe` als `%TEMP%/nero-launcher-suite/extras/NeroTestSpiel.exe`
    - Eval-Skript aus `launcher-suite.template.js` mit eingesetzter Konfiguration
+   - Nicht-EXE-Testdatei `%TEMP%/nero-launcher-suite/keine-exe.txt` für die Pfadprüfung
+   - Vorhandene Desktop-Verknüpfungen der Testprogramme (z. B. eine eigene portable
+     `NeroCut.lnk`) werden in den Temp-Ordner gesichert und nach dem Test wiederhergestellt
 3. **Launcher unsichtbar starten** (`NERO_SMOKE_OUT`, `NERO_SMOKE_EVAL_FILE`); das Skript prüft:
    - **Pro Programm** (NeroTabelle, NeroNotizen, NeroSlides, NeroPrint, NeroCut, NeroEdit):
      installieren → Status/Installationsordner (bei NeroCut portable Kopie + Desktop-Verknüpfung) →
      starten → Prozess läuft → sichtbares Hauptfenster (`windowOpen`) → schließen → deinstallieren →
      nicht mehr installiert (bei NeroCut: Verknüpfung entfernt).
-   - **Pfadwahl:** ungültige Programmdatei/Ordner abgelehnt; eigener Programm-Pfad (NeroCut-Release)
-     gesetzt, gestartet, Fenster geprüft, geschlossen, zurückgesetzt; Release-Ordner gesetzt.
-   - **Backup:** Backup erstellen, in der Liste sichtbar, KV-Testwert ändern, Pfad-Ausbruch und
-     unbekanntes Backup abgelehnt, Backup wiederherstellen (Testwert zurückgesetzt).
+   - **Pfadwahl:** ungültige Programmdatei/Ordner und eine Datei ohne `.exe`-Endung abgelehnt; eigener
+     Programm-Pfad (NeroCut-Release) gesetzt, gestartet, Fenster geprüft, geschlossen,
+     zurückgesetzt; Release-Ordner gesetzt.
+   - **Backup:** Backup erstellen, in der Liste sichtbar, KV-Testwert ändern und einen neuen
+     KV-Wert anlegen, Pfad-Ausbruch und unbekanntes Backup abgelehnt, Backup wiederherstellen
+     (Testwert zurückgesetzt, nach dem Backup angelegter Wert wieder verschwunden).
    - **Dateisuche:** findet alle Testdateien inkl. Unterordner und ordnet sie den Programmen zu;
      keine Treffer für unbekannten Begriff; `Backups`-Ordner wird übersprungen.
    - **Spiele & Programme:** fehlende Datei abgelehnt; Testprogramm mit Argumenten hinzufügen;
@@ -48,12 +54,15 @@ Der Lauf dauert ca. 6–8 Minuten (davon ca. 2 × 50 s für das Entpacken von Ne
      Start gezählt; schließen; entfernen; unbekannte ID abgelehnt.
 4. **Aufräumen (immer, auch bei Fehlern):** Testprozesse beenden; Programme ohne Vorinstallation
    restlos entfernen (Deinstaller, Ordner, Registry, Desktop-Verknüpfungen); vorher installierte
-   Programme (hier NeroPrint) per Installer `/S` wiederherstellen; Test-Suchordner und
-   Backup-Ausschlussdatei löschen; neu erzeugte Backup-ZIPs löschen; AppData-Schnappschuss
+   Programme (hier NeroPrint) per Installer `/S` wiederherstellen; gesicherte Desktop-Verknüpfungen
+   zurückschreiben; Test-Suchordner und
+   Backup-Ausschlussdatei löschen; leere Dokumentordner entfernen, die erst durch den Teststart
+   angelegt wurden (z. B. `Dokumente/NeroEcosystem/NeroEdit`); neu erzeugte Backup-ZIPs löschen; AppData-Schnappschuss
    zurücklesen (entfernt Test-KV-Einträge, `extras.json`, geänderte `launcher.json`); Temp-Ordner
    löschen.
 5. **Abschlussprüfung:** keine Testinstallation, keine Verknüpfung, kein Test-Backup, kein
-   Test-Ordner, keine laufenden Testprozesse; Ergebnis nach `Tests/smoke/launcher-suite-result.json`.
+   Test-Ordner, kein neu angelegter leerer Dokumentordner, keine laufenden Testprozesse; Ergebnis
+   nach `Tests/smoke/launcher-suite-result.json`.
 
 ## Ergebnis
 

@@ -111,6 +111,49 @@ describe('Editor: Werkzeuge', () => {
     expect(pixelAt(e, 5, 1)).toEqual([255, 0, 0, 255]);
   });
 
+  it('hält die Deckkraft eines Pinselstrichs konstant (kein Aufsummieren über Stempel)', () => {
+    const e = makeEditor(16, 16);
+    e.setTool({ tool: 'brush', fg: '#FF0000', size: 2, hardness: 1, opacity: 0.5 });
+    e.pointerDown(1, 1);
+    e.pointerMove(8, 1);
+    e.pointerUp(8, 1);
+    const start = pixelAt(e, 1, 1);
+    const middle = pixelAt(e, 5, 1);
+    expect(start[0]).toBe(255);
+    expect(start[3]).toBe(255);
+    // 50 % Rot über Weiß → etwa [255, 128, 128, 255], an jedem Punkt des Strichs gleich
+    expect(start[1]).toBeGreaterThanOrEqual(120);
+    expect(start[1]).toBeLessThanOrEqual(135);
+    expect(middle).toEqual(start);
+    expect(e.undo()).toBe(true);
+    expect(pixelAt(e, 5, 1)).toEqual([255, 255, 255, 255]);
+  });
+
+  it('radiert mit der eingestellten Deckkraft (kein Aufsummieren)', () => {
+    const e = makeEditor(16, 16);
+    e.setTool({ tool: 'eraser', size: 2, hardness: 1, opacity: 0.2 });
+    e.pointerDown(1, 1);
+    e.pointerMove(8, 1);
+    e.pointerUp(8, 1);
+    const start = pixelAt(e, 1, 1);
+    const middle = pixelAt(e, 5, 1);
+    // 20 % Radieren auf Deckkraft 255 → Alpha ca. 204
+    expect(Math.abs(start[3] - 204)).toBeLessThanOrEqual(1);
+    expect(middle[3]).toBe(start[3]);
+  });
+
+  it('zeichnet Linien mit Deckkraft einmalig (kein Aufsummieren)', () => {
+    const e = makeEditor(20, 3);
+    e.setTool({ tool: 'line', fg: '#0000FF', shapeStroke: 4, opacity: 0.5 });
+    e.pointerDown(1, 1.5);
+    e.pointerMove(18, 1.5);
+    e.pointerUp(18, 1.5);
+    const p = pixelAt(e, 9, 1);
+    expect(p[0]).toBeGreaterThanOrEqual(120);
+    expect(p[0]).toBeLessThanOrEqual(135);
+    expect(p[2]).toBeGreaterThanOrEqual(250);
+  });
+
   it('zeugt mit dem Radierer transparente Stellen', () => {
     const e = makeEditor(8, 8);
     e.setTool({ tool: 'eraser', size: 3, hardness: 1, opacity: 1 });

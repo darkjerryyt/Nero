@@ -13,8 +13,8 @@ Dieser Bericht trennt klar zwischen **automatisiert geprüft**, **gebaut**, **ni
 | NeroNotizen | 2 | 38 | bestanden |
 | NeroSlides | 5 | 33 | bestanden |
 | NeroLauncher | 1 | 5 | bestanden |
-| NeroEdit | 3 | 64 | bestanden |
-| **Summe** | **18** | **213** | **alle bestanden** |
+| NeroEdit | 3 | 67 | bestanden |
+| **Summe** | **18** | **216** | **alle bestanden** |
 
 Abgedeckt (Auszug): Format-Roundtrips und Fehlerfälle, Formel-Engine (alle Funktionen, Fehler,
 Zyklus), CSV/XLSX-Roundtrip, Pivot, Validierung, Sortieren/Filtern, DOCX-Export/Import,
@@ -22,7 +22,7 @@ Suchen/Ersetzen, Kommentare, Änderungsverfolgung, TOC, Druckvorlage, Notizbüch
 Folien-/Elementoperationen, PPTX-Roundtrip, `outlineFromHtml`, Diagramm-JSON, Launcher-Manifest
 (Renderer ↔ Hauptprozess, 7 Programme), NeroEdit-Kern (Farben, Blend-Modi, Zeichnen, Auswahl,
 Filter, Transformationen, Verlauf, Projektformat) und NeroEdit-Editor (Ebenen, Werkzeuge, Auswahl,
-Bildoperationen, Speichern/Laden, Projekt-Import).
+Bildoperationen, Speichern/Laden, Projekt-Import, Deckkraft von Pinsel/Radierer/Linie ohne Aufsummieren).
 
 Typprüfung (`npm run typecheck`): für alle sechs neuen Anwendungen (inkl. NeroEdit) fehlerfrei.
 
@@ -33,6 +33,8 @@ Typprüfung (`npm run typecheck`): für alle sechs neuen Anwendungen (inkl. Nero
 3. Verschieben mit Auswahl: Inhalt ließ sich nur innerhalb der Auswahl bewegen, Quelle wurde nicht geleert → Auswahl wandert jetzt mit dem Inhalt mit.
 4. „Auswahl umkehren“ bei komplett ausgewählter Fläche hinterließ eine leere Maske → jetzt „keine Auswahl“.
 5. Vier Test-Erwartungen waren fehlerhaft (Vorzeichen beachten, Rotationsrichtung, Undo-Zustand, Maskenauswahl) und wurden korrigiert; die Implementierung blieb dabei jeweils maßgeblich.
+6. Pinsel, Radierer und Linien summierten die Deckkraft über die Einzelstempel eines Strichs (50 % ergab fast volle Deckung, 20 % Radieren fast vollständiges Löschen). Jetzt wird die Deckung je Geste in einem Puffer gesammelt (Maximum) und einmalig geblendet; drei neue Tests prüfen 50 %-Pinsel, 20 %-Radierer und 50 %-Linie über die ganze Strichlänge.
+7. Nach „Autosave wiederherstellen“ blieb der Sicherungseintrag bestehen, sodass der Dialog bei jedem Start erneut erschien; er wird jetzt nach dem Lesen entfernt und die Kennung für die weitere Sicherung übernommen.
 
 ## 2. Builds und Signaturprüfung
 
@@ -97,8 +99,9 @@ fand **nicht** statt.
 
 Durchgeführt mit `Apps/NeroLauncher/release/win-unpacked/NeroLauncher.exe` über die echte IPC
 (`Tests/smoke/run-launcher-suite.mjs`, Details in `Tests/smoke/README.md`).
-Letzter Lauf: **bestanden**, 511 s, 95 Prüfungen (56 je Programm + 39 Querschnitt), keine
-Fehlschläge, Exit-Code 0. Ergebnis: `Tests/smoke/launcher-suite-result.json`.
+Letzter Lauf (Commit-Stand nach den Audit-Korrekturen): **bestanden**, 313 s, 98 Prüfungen
+(56 Programmprüfungen, 9–11 je Programm, + 42 Querschnittsprüfungen), keine Fehlschläge,
+Exit-Code 0, `leftovers: []`. Ergebnis: `Tests/smoke/launcher-suite-result.json`.
 
 Ausgangszustand: nur NeroPrint 1.1.0 installiert, `%APPDATA%/NeroEcosystem` mit `kv/` und `logs/`,
 keine Backups, kein Test-Programm im Release-Ordner.
@@ -107,12 +110,12 @@ keine Backups, kein Test-Programm im Release-Ordner.
 
 | Programm | Installieren | Status/Ordner | Start (Prozess + Fenster) | Schließen | Deinstallation | danach weg |
 | --- | --- | --- | --- | --- | --- | --- |
-| NeroTabelle | ok, 17 s | ok (`%LOCALAPPDATA%\Programs\NeroTabelle`) | ok, Fenster erkannt | ok | ok, 6 s | ok |
-| NeroNotizen | ok, 20 s | ok | ok, Fenster erkannt | ok | ok, 6 s | ok |
-| NeroSlides | ok, 18 s | ok | ok, Fenster erkannt | ok | ok, 7 s | ok |
-| NeroPrint | ok, 32 s | ok | ok, Fenster erkannt | ok | ok, 7 s | ok |
-| NeroCut (portabel) | ok, 3 s (Kopie + Desktop-Verknüpfung) | ok (`%LOCALAPPDATA%\Programs\NeroCut\NeroCut.exe`) | ok, Fenster nach Entpacken erkannt | ok | ok, 2 s (Verknüpfung entfernt) | ok (nur portable Release bleibt) |
-| NeroEdit | ok, 28 s | ok (`%LOCALAPPDATA%\Programs\NeroEdit`) | ok, Fenster erkannt | ok | ok, 8 s | ok |
+| NeroTabelle | ok, 13 s | ok (`%LOCALAPPDATA%\Programs\nerotabelle\NeroTabelle.exe`) | ok, Fenster erkannt | ok | ok, 7 s | ok |
+| NeroNotizen | ok, 11 s | ok | ok, Fenster erkannt | ok | ok, 6 s | ok |
+| NeroSlides | ok, 10 s | ok | ok, Fenster erkannt | ok | ok, 6 s | ok |
+| NeroPrint | ok, 23 s | ok | ok, Fenster erkannt | ok | ok, 8 s | ok |
+| NeroCut (portabel) | ok, 2 s (Kopie + Desktop-Verknüpfung) | ok (`%LOCALAPPDATA%\Programs\NeroCut\NeroCut.exe`) | ok, Fenster nach Entpacken erkannt | ok | ok, 1 s (Verknüpfung entfernt) | ok (nur portable Release bleibt) |
+| NeroEdit | ok, 10 s | ok (`%LOCALAPPDATA%\Programs\neroedit\NeroEdit.exe`) | ok, Fenster erkannt | ok | ok, 6 s | ok |
 
 Je Programm 9 Prüfungen (NeroCut 11 inkl. portabler Kopie, Verknüpfung und Entfernung).
 
@@ -120,8 +123,8 @@ Je Programm 9 Prüfungen (NeroCut 11 inkl. portabler Kopie, Verknüpfung und Ent
 
 | Bereich | Prüfungen | Inhalt |
 | --- | --- | --- |
-| Pfad wählen | 8/8 ok | ungültige Programmdatei und ungültiger Ordner abgelehnt; eigener Programm-Pfad für NeroCut (portable Release) gesetzt, Quelle `custom`; Start, Fenster erkannt, Schließen; Pfad zurückgesetzt (Quelle wieder `portable-release`, nicht installiert); Release-Ordner gesetzt und aktiv |
-| Backup | 7/7 ok | Backup erstellt (`Nero-Backup-2026-12-26-22-53-54-469.zip`), in der Liste sichtbar; KV-Testwert geändert; Pfad-Ausbruch (`../ausbruch.zip`) abgelehnt; unbekanntes Backup abgelehnt; wiederhergestellt; Testwert wieder `vor-backup` |
+| Pfad wählen | 9/9 ok | ungültige Programmdatei, Datei ohne `.exe`-Endung (`keine-exe.txt`) und ungültiger Ordner abgelehnt; eigener Programm-Pfad für NeroCut (portable Release) gesetzt, Quelle `custom`; Start, Fenster erkannt, Schließen; Pfad zurückgesetzt (Quelle wieder `portable-release`, nicht installiert); Release-Ordner gesetzt und aktiv |
+| Backup | 9/9 ok | Backup erstellt (`Nero-Backup-2026-12-26-23-33-41-836.zip`), in der Liste sichtbar; KV-Testwert geändert und neuer KV-Wert angelegt; Pfad-Ausbruch (`../ausbruch.zip`) abgelehnt; unbekanntes Backup abgelehnt; wiederhergestellt; Testwert wieder `vor-backup`, der nach dem Backup angelegte Wert ist wieder `null` (ersetzende Wiederherstellung) |
 | Dateisuche | 10/10 ok | findet 8 Testdateien (`.nerotext`, `.xlsx`, `.neronotizen`, `.pptx`, `.neroedit`, `.stl`, `.nerocut`, Unterordner-Datei) und ordnet sie den richtigen Programmen zu; keine Treffer bei unbekanntem Begriff; Datei im `Backups`-Ordner wird nicht gefunden |
 | Spiele & Programme | 14/14 ok | fehlende Datei abgelehnt; Testprogramm (`mstsc.exe`-Kopie als `NeroTestSpiel.exe`) mit Argumenten `"Zwei Worte" --demo` hinzugefügt und gelistet; bearbeitet (Name, Art, Favorit, Argumente leer); Favorit steht vorn; gestartet, läuft, Start gezählt (`launchCount=1`); geschlossen (`stillRunning=false`), läuft nicht mehr; entfernt, nicht mehr gelistet; unbekannte ID abgelehnt |
 
@@ -130,7 +133,8 @@ Je Programm 9 Prüfungen (NeroCut 11 inkl. portabler Kopie, Verknüpfung und Ent
 Nach dem Lauf automatisch geprüft und bestätigt (Abschnitt `leftovers`: leer):
 
 - kein Testprogramm mehr installiert (nur NeroPrint 1.1.0, zuvor vorhandene Installation per Installer `/S` wiederhergestellt),
-- NeroPrint-Desktop-Verknüpfung vorhanden, keine Verknüpfungen der Testprogramme (auch nicht `NeroCut.lnk`),
+- NeroPrint-Desktop-Verknüpfung vorhanden, keine Verknüpfungen der Testprogramme (auch nicht `NeroCut.lnk`); vor dem Test vorhandene Verknüpfungen werden gesichert und danach wiederhergestellt,
+- leerer Dokumentordner `Dokumente/NeroEcosystem/NeroEdit`, der erst beim Teststart entsteht, wurde entfernt,
 - keine laufenden Nero-Prozesse, kein `NeroTestSpiel`,
 - Test-Suchordner `Dokumente/NeroEcosystem/Integrationstest-Suche` und Backup-Ausschlussdatei gelöscht,
 - Test-Backup-ZIP gelöscht, `Backups` wieder leer,
@@ -144,6 +148,12 @@ Nach dem Lauf automatisch geprüft und bestätigt (Abschnitt `leftovers`: leer):
 3. **Test-Orchestrator blieb nach dem Testlauf hängen:** Der Launcher vererbte seine Ausgabe-Pipes an gestartete Programme; `spawnSync` wartete auf deren Schließen. Auf `stdio: 'ignore'` umgestellt.
 4. **Aufräumen von Verknüpfungen** erfolgte nur, wenn der Programmordner noch existierte; jetzt werden Verknüpfungen, Registry-Reste und Testprozesse für alle nicht vorinstallierten Testprogramme immer entfernt.
 5. **Vorlagenfehler im Testskript:** Der Konfigurationsplatzhalter kam auch in einem Kommentar vor und erzeugte nach dem Ersetzen ungültiges JSON/JS. Kommentar geändert, Ersetzen auf `replaceAll` umgestellt.
+6. **Backup-Wiederherstellung war additiv statt ersetzend:** Nach dem Backup erstellte Einträge (KV-Werte, `extras.json`) blieben erhalten. Jetzt wird das Backup in einen Temp-Ordner entpackt, über `NERO_OK` und nicht-leeren Inhalt geprüft und der AppData-Ordner vollständig durch den Backup-Inhalt ersetzt; der Test legt dafür einen neuen KV-Wert an und prüft nach der Wiederherstellung `{value: null}`.
+7. **Pfadwahl akzeptierte beliebige Dateien als Programm:** `select-exe` prüft jetzt `.exe`; der Test versucht eine `.txt`-Datei.
+8. **Startfehler** gestarteter Programme (Launcher und Spiele & Programme) werden mit `child.on('error')` abgefangen, statt den Hauptprozess zu beenden.
+9. **Schließen in Spiele & Programme** nutzt jetzt denselben Ablauf wie das Schließen installierter Programme (gemeinsamer Helfer `closeProcesses`: nur Fenster ansprechen, warten, bei Bedarf erneut, nur ohne Fenster zwangsweise beenden); toter Code entfernt.
+10. **`--keep` ließ die Abschlussprüfung fehlschlagen:** Die behaltenen Fixtures (Testprogramm-Kopie) wurden als Rest gemeldet. Bei `--keep` zählen sie jetzt nicht als Rest; das Verhalten wurde in einem Lauf mit `--keep` geprüft (bestanden, 313 s, `leftovers: []`), danach lief die Suite ohne `--keep` für das versionierte Ergebnis.
+11. **Leerer Dokumentordner als Testrest:** Der Start von NeroEdit legt `Dokumente/NeroEcosystem/NeroEdit` an. Der Orchestrator entfernt jetzt leere Dokumentordner, die erst durch den Teststart entstanden sind, und prüft in der Abschlussprüfung darauf.
 
 Hinweise: Frühere Runde (Commit `6358ee6`) hatte bereits Reparatur/Aktualisieren von NeroText über den Launcher getestet; diese beiden Aktionen sind nicht Teil der aktuellen Suite (gleicher Mechanismus wie Installation). „Beenden erzwingen“ und „Im Ordner zeigen“ sind implementiert, aber nicht automatisiert geprüft.
 
@@ -171,7 +181,9 @@ Hinweise: Frühere Runde (Commit `6358ee6`) hatte bereits Reparatur/Aktualisiere
   Entpack-Stub zwangsweise (das Programm war noch nicht sichtbar).
 - **NeroEdit:** keine Frei-Transformation ganzer Ebenen, kein Magnetisch-Lasso/Klonstempel/Textur,
   Text nicht nachträglich editierbar, Filter ohne Live-Vorschau; Import/Export über Canvas
-  (PNG/JPG/WebP/BMP/GIF) und PDF-Export nicht automatisiert getestet.
+  (PNG/JPG/WebP/BMP/GIF) und PDF-Export nicht automatisiert getestet. Undo speichert bis zu
+  20 vollständige Ebenen-Schnappschüsse; bei Dokumenten mit Maximalgröße (8192 × 8192) kann das
+  viel Arbeitsspeicher belegen, und die Ebenen-Vorschau ist nicht für große Dokumente optimiert.
 - **Performance großer Dateien:** nur im Rahmen der Logiktests, keine Last-/Benchmark-Messungen.
 - **Netzwerk-Synchronisation in NeroNotizen:** nicht implementiert.
 

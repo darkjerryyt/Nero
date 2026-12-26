@@ -867,8 +867,8 @@ export default function App() {
               <div>
                 <h1>Projekte</h1>
                 <p className="n-muted">
-                  Alle zuletzt verwendeten Projekte aus NeroText, NeroTabelle, NeroNotizen, NeroSlides, NeroCut und NeroPrint an
-                  einem Ort. Klicke auf ein Projekt, um es in der passenden Anwendung zu öffnen.
+                  Alle zuletzt verwendeten Projekte aus NeroEdit, NeroText, NeroTabelle, NeroNotizen, NeroSlides, NeroCut und
+                  NeroPrint an einem Ort. Klicke auf ein Projekt, um es in der passenden Anwendung zu öffnen.
                 </p>
               </div>
               {recents.length > 0 && (

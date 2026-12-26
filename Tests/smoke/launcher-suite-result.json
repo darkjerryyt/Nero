@@ -1,5 +1,5 @@
 {
-  "timestamp": "2026-12-26T22:54:37.872Z",
+  "timestamp": "2026-12-26T23:34:22.486Z",
   "launcherExe": "C:\\Users\\darkj\\.config\\freebuff-desktop\\local-projects\\70d3ac5f-10b3-446b-817f-8d6c9d87ead5\\NeroEcosystem\\Apps\\NeroLauncher\\release\\win-unpacked\\NeroLauncher.exe",
   "testedApps": [
     "nerotabelle",
@@ -12,30 +12,48 @@
   "preState": {
     "nerotabelle": {
       "installed": false,
-      "installedDir": false
+      "installedDir": false,
+      "docsExisted": {
+        "NeroTabelle": true
+      }
     },
     "neronotizen": {
       "installed": false,
-      "installedDir": false
+      "installedDir": false,
+      "docsExisted": {
+        "NeroNotizen": true
+      }
     },
     "neroslides": {
       "installed": false,
-      "installedDir": false
+      "installedDir": false,
+      "docsExisted": {
+        "NeroSlides": true
+      }
     },
     "neroprint": {
       "installed": true,
-      "installedDir": true
+      "installedDir": true,
+      "docsExisted": {
+        "NeroPrint": false
+      }
     },
     "nerocut": {
       "installed": false,
-      "installedDir": false
+      "installedDir": false,
+      "docsExisted": {
+        "NeroCut": false
+      }
     },
     "neroedit": {
       "installed": false,
-      "installedDir": false
+      "installedDir": false,
+      "docsExisted": {
+        "NeroEdit": false
+      }
     }
   },
-  "durationSeconds": 511,
+  "durationSeconds": 313,
   "evalError": null,
   "smokeOk": true,
   "ok": true,
@@ -117,7 +135,7 @@
             "ok": true,
             "message": "Installation von NeroTabelle abgeschlossen."
           },
-          "ms": 17251
+          "ms": 13406
         },
         "afterInstall": {
           "installed": true,
@@ -144,7 +162,7 @@
             "ok": true,
             "message": "NeroTabelle wurde deinstalliert."
           },
-          "ms": 6219
+          "ms": 7136
         },
         "afterUninstall": {
           "installed": false,
@@ -227,7 +245,7 @@
             "ok": true,
             "message": "Installation von NeroNotizen abgeschlossen."
           },
-          "ms": 19787
+          "ms": 11491
         },
         "afterInstall": {
           "installed": true,
@@ -254,7 +272,7 @@
             "ok": true,
             "message": "NeroNotizen wurde deinstalliert."
           },
-          "ms": 6227
+          "ms": 6267
         },
         "afterUninstall": {
           "installed": false,
@@ -337,7 +355,7 @@
             "ok": true,
             "message": "Installation von NeroSlides abgeschlossen."
           },
-          "ms": 18227
+          "ms": 10295
         },
         "afterInstall": {
           "installed": true,
@@ -364,7 +382,7 @@
             "ok": true,
             "message": "NeroSlides wurde deinstalliert."
           },
-          "ms": 7059
+          "ms": 6235
         },
         "afterUninstall": {
           "installed": false,
@@ -447,7 +465,7 @@
             "ok": true,
             "message": "Installation von NeroPrint abgeschlossen."
           },
-          "ms": 32460
+          "ms": 23358
         },
         "afterInstall": {
           "installed": true,
@@ -474,7 +492,7 @@
             "ok": true,
             "message": "NeroPrint wurde deinstalliert."
           },
-          "ms": 7263
+          "ms": 8147
         },
         "afterUninstall": {
           "installed": false,
@@ -567,7 +585,7 @@
             "ok": true,
             "message": "NeroCut wurde installiert (Kopie + Desktop-Verknüpfung)."
           },
-          "ms": 3402
+          "ms": 1599
         },
         "afterInstall": {
           "installed": true,
@@ -595,7 +613,7 @@
             "ok": true,
             "message": "NeroCut wurde deinstalliert. Die portable Release-Datei bleibt erhalten."
           },
-          "ms": 2380
+          "ms": 1065
         },
         "afterUninstall": {
           "installed": false,
@@ -679,7 +697,7 @@
             "ok": true,
             "message": "Installation von NeroEdit abgeschlossen."
           },
-          "ms": 28367
+          "ms": 10190
         },
         "afterInstall": {
           "installed": true,
@@ -706,7 +724,7 @@
             "ok": true,
             "message": "NeroEdit wurde deinstalliert."
           },
-          "ms": 7735
+          "ms": 6241
         },
         "afterUninstall": {
           "installed": false,
@@ -720,6 +738,10 @@
       "badExe": {
         "ok": false,
         "error": "Programmdatei nicht gefunden."
+      },
+      "nonExe": {
+        "ok": false,
+        "error": "Bitte eine Programmdatei (.exe) wählen."
       },
       "badDir": {
         "ok": false,
@@ -758,14 +780,15 @@
     "backup": {
       "create": {
         "ok": true,
-        "name": "Nero-Backup-2026-12-26-22-53-54-469.zip",
-        "message": "Backup erstellt: Nero-Backup-2026-12-26-22-53-54-469.zip"
+        "name": "Nero-Backup-2026-12-26-23-33-41-836.zip",
+        "message": "Backup erstellt: Nero-Backup-2026-12-26-23-33-41-836.zip"
       },
       "restore": {
         "ok": true,
-        "message": "Backup Nero-Backup-2026-12-26-22-53-54-469.zip wurde wiederhergestellt. Bitte Apps neu starten."
+        "message": "Backup Nero-Backup-2026-12-26-23-33-41-836.zip wurde wiederhergestellt. Bitte Apps neu starten."
       },
-      "markerAfterRestore": "vor-backup"
+      "markerAfterRestore": "vor-backup",
+      "newEntryAfterRestore": null
     },
     "search": {
       "count": 8,
@@ -785,13 +808,13 @@
       "add": {
         "ok": true,
         "item": {
-          "id": "extra-my50ni3i-vqyop",
+          "id": "extra-my522o4i-tys49",
           "name": "Testspiel",
           "path": "C:\\Users\\darkj\\AppData\\Local\\Temp\\nero-launcher-suite\\extras\\NeroTestSpiel.exe",
           "args": "\"Zwei Worte\" --demo",
           "kind": "game",
           "favorite": false,
-          "addedAt": 1798325636958,
+          "addedAt": 1798328024226,
           "lastLaunchedAt": null,
           "launchCount": 0,
           "icon": "data:image/png;base64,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"
@@ -819,12 +842,16 @@
       "close": {
         "ok": true,
         "stillRunning": false,
-        "message": "Testspiel Deluxe wurde geschlossen."
+        "message": "Testspiel Deluxe wurde beendet."
       }
     },
     "checks": [
       {
         "name": "path: ungültige Programmdatei abgelehnt",
+        "ok": true
+      },
+      {
+        "name": "path: Datei ohne .exe-Endung abgelehnt",
         "ok": true
       },
       {
@@ -868,6 +895,10 @@
         "ok": true
       },
       {
+        "name": "backup: neuer Testwert gesetzt",
+        "ok": true
+      },
+      {
         "name": "backup: Pfad-Ausbruch abgelehnt",
         "ok": true
       },
@@ -881,6 +912,10 @@
       },
       {
         "name": "backup: Inhalt zurückgesetzt",
+        "ok": true
+      },
+      {
+        "name": "backup: nach Backup erstellter Eintrag entfernt",
         "ok": true
       },
       {

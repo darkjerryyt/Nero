@@ -74,6 +74,10 @@ const BACKUP_DIR = path.join(DOCS_ROOT, 'Backups');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const log = (...a) => console.log(...a);
 
+// Desktop-Verknüpfungen, die schon vor dem Test existierten (z. B. eigene portable NeroCut-Verknüpfung):
+// Dateiname → Sicherungskopie. Sie werden vor dem Test gesichert und danach wiederhergestellt.
+const preDesktopLinks = new Map();
+
 function runWait(exePath, argList = [], timeout = 300000) {
   const argStr = argList.length ? ` -ArgumentList ${argList.map((a) => `'${a}'`).join(',')}` : '';
   const script = `$p = Start-Process -FilePath ${psQuote(exePath)}${argStr} -WindowStyle Hidden -PassThru -Wait; Write-Output ('NERO_EXIT=' + $p.ExitCode)`;
@@ -154,6 +158,7 @@ function forceCleanApp(app) {
     `if ($p.DisplayName -like ${psQuote(app.name + '*')}) { Remove-Item $_.PSPath -Recurse -Force } }`;
   runPowerShell(script, 30000);
   for (const lnk of [`${app.productName}.lnk`, `${app.name}.lnk`]) {
+    if (preDesktopLinks.has(lnk)) continue; // bestand schon vor dem Test → nicht anfassen
     try {
       fs.rmSync(path.join(DESKTOP, lnk), { force: true });
     } catch {
@@ -194,9 +199,25 @@ if (!testedApps.length) {
 log(`[suite] Launcher: ${launcherExe}`);
 log(`[suite] Testprogramme: ${testedApps.map((a) => a.name).join(', ')}`);
 
+/** Prüft, ob ein Ordner leer ist (auch verschachtelt nur leere Unterordner). */
+function isDirEmptyRecursive(dir) {
+  let entries;
+  try {
+    entries = fs.readdirSync(dir, { withFileTypes: true });
+  } catch {
+    return false;
+  }
+  for (const e of entries) {
+    if (!e.isDirectory() || !isDirEmptyRecursive(path.join(dir, e.name))) return false;
+  }
+  return true;
+}
+
 const preState = {};
 for (const app of testedApps) {
-  preState[app.id] = { installed: isInstalled(app), installedDir: fs.existsSync(installDirOf(app)) };
+  const docsExisted = {};
+  for (const n of [app.productName, app.name]) docsExisted[n] = fs.existsSync(path.join(DOCS_ROOT, n));
+  preState[app.id] = { installed: isInstalled(app), installedDir: fs.existsSync(installDirOf(app)), docsExisted };
 }
 const preBackups = listDirSafe(BACKUP_DIR).filter((f) => f.toLowerCase().endsWith('.zip'));
 const appDataExisted = fs.existsSync(APPDATA_DIR);
@@ -209,6 +230,21 @@ for (const app of testedApps) log(`[suite]   ${app.name}: ${preState[app.id].ins
 fs.rmSync(TMP_ROOT, { recursive: true, force: true });
 fs.mkdirSync(TMP_ROOT, { recursive: true });
 if (appDataExisted) fs.cpSync(APPDATA_DIR, DATA_SNAPSHOT, { recursive: true });
+
+// Vorhandene Desktop-Verknüpfungen der Testprogramme sichern, bevor Testinstallationen sie überschreiben.
+for (const app of testedApps) {
+  for (const lnk of [`${app.productName}.lnk`, `${app.name}.lnk`]) {
+    const full = path.join(DESKTOP, lnk);
+    if (preDesktopLinks.has(lnk) || !fs.existsSync(full)) continue;
+    try {
+      const dst = path.join(TMP_ROOT, `desktop-${lnk}`);
+      fs.copyFileSync(full, dst);
+      preDesktopLinks.set(lnk, dst);
+    } catch {
+      /* Sicherung ist optional */
+    }
+  }
+}
 
 // Testreste vorheriger Läufe entfernen (nur Programme, die vorher nicht installiert waren)
 for (const app of testedApps) {
@@ -238,6 +274,8 @@ const activeSearch = searchSpec.filter((f) => manifestExt(f.app));
 for (const f of activeSearch) {
   fs.writeFileSync(path.join(SEARCH_DIR, f.sub, f.file), 'Nero Integrationstest', 'utf8');
 }
+const nonExePath = path.join(TMP_ROOT, 'keine-exe.txt');
+fs.writeFileSync(nonExePath, 'Das ist kein Programm.', 'utf8');
 fs.mkdirSync(BACKUP_DIR, { recursive: true });
 const backupProbeFile = path.join(BACKUP_DIR, `Suchtest-${backupToken}.nerotext`);
 fs.writeFileSync(backupProbeFile, 'darf nicht gefunden werden', 'utf8');
@@ -265,6 +303,7 @@ const config = {
   desktopNeroCutLnk: path.join(DESKTOP, 'NeroCut.lnk'),
   releaseDir: RELEASES_WIN,
   missingPath: path.join(TMP_ROOT, 'gibt-es-nicht.exe'),
+  nonExePath,
   traversalName: '../ausbruch.zip',
   searchToken: token,
   backupSearchToken: backupToken,
@@ -341,9 +380,34 @@ try {
     }
   }
 
+  // Desktop-Verknüpfungen wiederherstellen, die schon vor dem Test existierten
+  for (const [lnk, backup] of preDesktopLinks) {
+    try {
+      fs.copyFileSync(backup, path.join(DESKTOP, lnk));
+    } catch {
+      /* ignore */
+    }
+  }
+
   // Testdateien und Fixtures entfernen
   fs.rmSync(SEARCH_DIR, { recursive: true, force: true });
   fs.rmSync(backupProbeFile, { force: true });
+
+  // Leere Dokumentordner entfernen, die erst durch den Teststart angelegt wurden (z. B. NeroEdit).
+  for (const app of testedApps) {
+    if (preState[app.id].installed) continue;
+    for (const n of [app.productName, app.name]) {
+      if (preState[app.id].docsExisted[n]) continue;
+      const dir = path.join(DOCS_ROOT, n);
+      if (fs.existsSync(dir) && isDirEmptyRecursive(dir)) {
+        try {
+          fs.rmSync(dir, { recursive: true, force: true });
+        } catch {
+          /* ignore */
+        }
+      }
+    }
+  }
 
   // Neu erzeugte Backup-ZIPs aus dem Test entfernen (nur Dateien, die es vorher nicht gab)
   const createdBackups = listDirSafe(BACKUP_DIR)
@@ -384,17 +448,25 @@ for (const app of testedApps) {
   if (!preState[app.id].installed && (installedNow || fs.existsSync(installDirOf(app)))) leftovers.push(`${app.name}: Testinstallation noch vorhanden`);
   if (!preState[app.id].installed) {
     for (const lnk of [`${app.productName}.lnk`, `${app.name}.lnk`]) {
-      if (fs.existsSync(path.join(DESKTOP, lnk))) leftovers.push(`${lnk} noch auf dem Desktop`);
+      if (!preDesktopLinks.has(lnk) && fs.existsSync(path.join(DESKTOP, lnk))) leftovers.push(`${lnk} noch auf dem Desktop`);
     }
   }
   if (preState[app.id].installed && !fs.existsSync(path.join(DESKTOP, `${app.productName}.lnk`))) {
     leftovers.push(`${app.name}: Desktop-Verknüpfung fehlt nach Wiederherstellung`);
   }
+  if (!preState[app.id].installed) {
+    for (const n of [app.productName, app.name]) {
+      if (preState[app.id].docsExisted[n]) continue;
+      const dir = path.join(DOCS_ROOT, n);
+      if (fs.existsSync(dir) && isDirEmptyRecursive(dir)) leftovers.push(`Leerer Dokumentordner ${n} noch vorhanden`);
+    }
+  }
 }
 if (fs.existsSync(SEARCH_DIR)) leftovers.push('Such-Testordner noch vorhanden');
 const backupsNow = listDirSafe(BACKUP_DIR).filter((f) => f.toLowerCase().endsWith('.zip'));
 if (backupsNow.some((f) => !preBackups.includes(f))) leftovers.push('Test-Backup-ZIP noch vorhanden');
-if (fs.existsSync(extraExe) || fs.existsSync(extrasDir)) leftovers.push('Test-Programm noch vorhanden');
+// Bei --keep bleiben die Fixtures absichtlich liegen (Fehlersuche) und zählen nicht als Rest.
+if (!keepFixtures && (fs.existsSync(extraExe) || fs.existsSync(extrasDir))) leftovers.push('Test-Programm noch vorhanden');
 const runningCheck = runPowerShell(
   "Get-Process | Where-Object { $_.ProcessName -like 'Nero*' -or $_.ProcessName -eq 'NeroTestSpiel' } | Select-Object -ExpandProperty ProcessName",
   15000,
