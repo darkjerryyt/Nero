@@ -1,0 +1,29 @@
+appId: app.nero.notizen
+productName: NeroNotizen
+copyright: Nero Ecosystem
+directories:
+  output: release
+  buildResources: build
+files:
+  - dist/**/*
+  - electron/**/*
+  - package.json
+asar: true
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+  icon: build/icon.ico
+nsis:
+  oneClick: true
+  perMachine: false
+  runAfterFinish: false
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: NeroNotizen
+  artifactName: NeroNotizen-Setup-${version}.${ext}
+fileAssociations:
+  - ext: neronotizen
+    name: NeroNotizen-Notizbuch
+    description: NeroNotizen-Notizbuch

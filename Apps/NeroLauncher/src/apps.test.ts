@@ -1,0 +1,58 @@
+import { createRequire } from 'node:module';
+import { describe, expect, it } from 'vitest';
+import { APPS, APP_BY_ID, appForExtension } from './apps';
+
+const require = createRequire(import.meta.url);
+const electronManifest = require('../electron/apps.cjs') as Array<Record<string, unknown>>;
+
+describe('Launcher-Manifest', () => {
+  it('enthält genau die sechs Programme', () => {
+    expect(APPS.map((a) => a.id)).toEqual([
+      'nerotext',
+      'nerotabelle',
+      'neronotizen',
+      'neroslides',
+      'nerocut',
+      'neroprint',
+    ]);
+  });
+
+  it('Renderer- und Main-Manifest stimmen überein', () => {
+    expect(electronManifest.length).toBe(APPS.length);
+    for (const app of APPS) {
+      const main = electronManifest.find((m) => m.id === app.id);
+      expect(main, `Eintrag für ${app.id}`).toBeTruthy();
+      expect(main!.name).toBe(app.name);
+      expect(main!.productName).toBe(app.productName);
+      expect(main!.packageName).toBe(app.packageName);
+      expect(main!.version).toBe(app.version);
+      expect(main!.androidVersion).toBe(app.androidVersion);
+      expect(main!.installer).toBe(app.installer);
+      expect(main!.apk).toBe(app.apk);
+      expect(main!.extensions).toEqual(app.extensions);
+      expect(main!.portable).toBe(app.portable);
+      expect(main!.description).toBe(app.description);
+    }
+  });
+
+  it('hat eindeutige IDs, Paketnamen und APK-Dateien', () => {
+    expect(new Set(APPS.map((a) => a.id)).size).toBe(APPS.length);
+    expect(new Set(APPS.map((a) => a.packageName)).size).toBe(APPS.length);
+    expect(new Set(APPS.map((a) => a.apk)).size).toBe(APPS.length);
+  });
+
+  it('ordnet Dateiendungen der richtigen App zu', () => {
+    expect(appForExtension('nerotext')?.id).toBe('nerotext');
+    expect(appForExtension('XLSX')?.id).toBe('nerotabelle');
+    expect(appForExtension('csv')?.id).toBe('nerotabelle');
+    expect(appForExtension('neronotizen')?.id).toBe('neronotizen');
+    expect(appForExtension('pptx')?.id).toBe('neroslides');
+    expect(appForExtension('nerocut')?.id).toBe('nerocut');
+    expect(appForExtension('3mf')?.id).toBe('neroprint');
+    expect(appForExtension('unbekannt')).toBeUndefined();
+  });
+
+  it('findet jede App über die ID', () => {
+    for (const app of APPS) expect(APP_BY_ID[app.id]).toBe(app);
+  });
+});

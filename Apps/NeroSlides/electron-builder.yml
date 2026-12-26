@@ -1,0 +1,32 @@
+appId: app.nero.slides
+productName: NeroSlides
+copyright: Nero Ecosystem
+directories:
+  output: release
+  buildResources: build
+files:
+  - dist/**/*
+  - electron/**/*
+  - package.json
+asar: true
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+  icon: build/icon.ico
+nsis:
+  oneClick: true
+  perMachine: false
+  runAfterFinish: false
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: NeroSlides
+  artifactName: NeroSlides-Setup-${version}.${ext}
+fileAssociations:
+  - ext: neroslides
+    name: NeroSlides-Präsentation
+    description: NeroSlides-Präsentation
+  - ext: pptx
+    name: PowerPoint-Präsentation
+    description: PowerPoint-Präsentation

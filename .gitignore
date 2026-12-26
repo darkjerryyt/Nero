@@ -1,0 +1,29 @@
+# Abhängigkeiten und Build-Ausgaben
+node_modules/
+Apps/*/node_modules/
+Apps/*/dist/
+Apps/*/dist-mobile/
+Apps/*/release/
+Apps/*/build-installer.log
+Apps/*/build-renderer.log
+
+# Android-SDK-Verknüpfung und Build-Zwischendateien
+Tools/.android-sdk
+Tools/.apk-build/
+Tools/keys/
+
+# Lokale, maschinenspezifische Build-Vorgabe des Launchers
+Apps/NeroLauncher/launcher-defaults.json
+
+# Große Binärartefakte (liegen lokal in Releases/, Prüfsummen in Releases/SHA256SUMS.txt)
+Releases/Windows/*.exe
+Releases/Android/*.apk
+Backups/*.tar.gz
+
+# Temporäre Testausgaben
+Tests/smoke/steps/out*.json
+Tests/smoke/steps/repair-exit.txt
+
+# APK-Zwischenstände in den App-Ordnern
+Apps/*/.apk-build/
+**/.apk-build/

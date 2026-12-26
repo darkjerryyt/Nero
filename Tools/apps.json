@@ -1,0 +1,92 @@
+{
+  "apps": [
+    {
+      "id": "nerolauncher",
+      "name": "Nero Launcher",
+      "productName": "NeroLauncher",
+      "dir": "NeroLauncher",
+      "package": "app.nero.launcher",
+      "version": "1.0.0",
+      "versionCode": 100,
+      "apk": "NeroLauncher-1.0.0-android.apk",
+      "icon": "launcher",
+      "extensions": [],
+      "description": "Zentrale Verwaltung für das gesamte Nero-Ökosystem."
+    },
+    {
+      "id": "nerotext",
+      "name": "NeroText",
+      "productName": "NeroText",
+      "dir": "NeroText",
+      "package": "app.nero.text",
+      "version": "1.0.0",
+      "versionCode": 100,
+      "apk": "NeroText-1.0.0-android.apk",
+      "icon": "text",
+      "extensions": ["nerotext", "docx"],
+      "description": "Textverarbeitung – Dokumente, Formatvorlagen, Tabellen, PDF/DOCX."
+    },
+    {
+      "id": "nerotabelle",
+      "name": "NeroTabelle",
+      "productName": "NeroTabelle",
+      "dir": "NeroTabelle",
+      "package": "app.nero.tabelle",
+      "version": "1.0.0",
+      "versionCode": 100,
+      "apk": "NeroTabelle-1.0.0-android.apk",
+      "icon": "table",
+      "extensions": ["nerotabelle", "xlsx", "csv"],
+      "description": "Tabellenkalkulation – Formeln, Diagramme, XLSX/CSV."
+    },
+    {
+      "id": "neronotizen",
+      "name": "NeroNotizen",
+      "productName": "NeroNotizen",
+      "dir": "NeroNotizen",
+      "package": "app.nero.notizen",
+      "version": "1.0.0",
+      "versionCode": 100,
+      "apk": "NeroNotizen-1.0.0-android.apk",
+      "icon": "notes",
+      "extensions": ["neronotizen"],
+      "description": "Digitales Notizbuch – Notizbücher, Zeichnen, Suche, Anhänge."
+    },
+    {
+      "id": "neroslides",
+      "name": "NeroSlides",
+      "productName": "NeroSlides",
+      "dir": "NeroSlides",
+      "package": "app.nero.slides",
+      "version": "1.0.0",
+      "versionCode": 100,
+      "apk": "NeroSlides-1.0.0-android.apk",
+      "icon": "slides",
+      "extensions": ["neroslides", "pptx"],
+      "description": "Präsentationen – Folien, Designs, Animationen, PDF/PPTX."
+    }
+  ],
+  "existing": [
+    {
+      "id": "nerocut",
+      "name": "NeroCut",
+      "package": "studio.nerocut.app",
+      "version": "0.3.1",
+      "androidVersion": "0.1.1",
+      "winExe": "NeroCut-0.3.1-win-x64.exe",
+      "apk": "NeroCut-0.1.1-android.apk",
+      "extensions": ["nerocut"],
+      "portable": true
+    },
+    {
+      "id": "neroprint",
+      "name": "NeroPrint",
+      "package": "app.neroprint.mobile",
+      "version": "1.1.0",
+      "androidVersion": "1.1.0",
+      "winExe": "NeroPrint-Setup-1.1.0.exe",
+      "apk": "NeroPrint-1.1.0-android-debug.apk",
+      "extensions": ["neroprint-project", "stl", "3mf", "obj", "glb"]
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+appId: app.nero.neroapp
+productName: NeroApp
+copyright: Nero Ecosystem
+directories:
+  output: release
+  buildResources: build
+files:
+  - dist/**/*
+  - electron/**/*
+  - package.json
+asar: true
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+  icon: build/icon.ico
+nsis:
+  oneClick: true
+  perMachine: false
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: NeroApp
+  artifactName: NeroApp-Setup-${version}.${ext}

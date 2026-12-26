@@ -1,0 +1,119 @@
+export interface AppDefinition {
+  id: string;
+  name: string;
+  productName: string;
+  packageName: string;
+  version: string;
+  androidVersion?: string;
+  installer: string | null;
+  portableExe?: string;
+  apk: string;
+  extensions: string[];
+  portable: boolean;
+  description: string;
+  iconKey: 'text' | 'table' | 'notes' | 'slides' | 'cut' | 'print';
+  accent: string;
+}
+
+/** Muss mit electron/apps.cjs übereinstimmen. */
+export const APPS: AppDefinition[] = [
+  {
+    id: 'nerotext',
+    name: 'NeroText',
+    productName: 'NeroText',
+    packageName: 'app.nero.text',
+    version: '1.0.0',
+    androidVersion: '1.0.0',
+    installer: 'NeroText-Setup-1.0.0.exe',
+    apk: 'NeroText-1.0.0-android.apk',
+    extensions: ['nerotext', 'docx'],
+    portable: false,
+    description: 'Textverarbeitung – Dokumente, Formatvorlagen, Tabellen, PDF/DOCX.',
+    iconKey: 'text',
+    accent: '#00FF00',
+  },
+  {
+    id: 'nerotabelle',
+    name: 'NeroTabelle',
+    productName: 'NeroTabelle',
+    packageName: 'app.nero.tabelle',
+    version: '1.0.0',
+    androidVersion: '1.0.0',
+    installer: 'NeroTabelle-Setup-1.0.0.exe',
+    apk: 'NeroTabelle-1.0.0-android.apk',
+    extensions: ['nerotabelle', 'xlsx', 'csv'],
+    portable: false,
+    description: 'Tabellenkalkulation – Formeln, Diagramme, XLSX/CSV.',
+    iconKey: 'table',
+    accent: '#00C8FF',
+  },
+  {
+    id: 'neronotizen',
+    name: 'NeroNotizen',
+    productName: 'NeroNotizen',
+    packageName: 'app.nero.notizen',
+    version: '1.0.0',
+    androidVersion: '1.0.0',
+    installer: 'NeroNotizen-Setup-1.0.0.exe',
+    apk: 'NeroNotizen-1.0.0-android.apk',
+    extensions: ['neronotizen'],
+    portable: false,
+    description: 'Digitales Notizbuch – Notizbücher, Zeichnen, Suche, Anhänge.',
+    iconKey: 'notes',
+    accent: '#FFB020',
+  },
+  {
+    id: 'neroslides',
+    name: 'NeroSlides',
+    productName: 'NeroSlides',
+    packageName: 'app.nero.slides',
+    version: '1.0.0',
+    androidVersion: '1.0.0',
+    installer: 'NeroSlides-Setup-1.0.0.exe',
+    apk: 'NeroSlides-1.0.0-android.apk',
+    extensions: ['neroslides', 'pptx'],
+    portable: false,
+    description: 'Präsentationen – Folien, Designs, Animationen, PDF/PPTX.',
+    iconKey: 'slides',
+    accent: '#FF7AD9',
+  },
+  {
+    id: 'nerocut',
+    name: 'NeroCut',
+    productName: 'NeroCut',
+    packageName: 'studio.nerocut.app',
+    version: '0.3.1',
+    androidVersion: '0.1.1',
+    installer: null,
+    portableExe: 'NeroCut-0.3.1-win-x64.exe',
+    apk: 'NeroCut-0.1.1-android.apk',
+    extensions: ['nerocut'],
+    portable: true,
+    description: 'KI-Videoschnitt – Multi-Track-Editor, Autopilot, lokale Analyse.',
+    iconKey: 'cut',
+    accent: '#FF5C35',
+  },
+  {
+    id: 'neroprint',
+    name: 'NeroPrint',
+    productName: 'NeroPrint',
+    packageName: 'app.neroprint.mobile',
+    version: '1.1.0',
+    androidVersion: '1.1.0',
+    installer: 'NeroPrint-Setup-1.1.0.exe',
+    apk: 'NeroPrint-1.1.0-android-debug.apk',
+    extensions: ['neroprint-project', 'stl', '3mf', 'obj', 'glb'],
+    portable: false,
+    description: 'Foto zu 3D – Modellbearbeitung und 3D-Druckoptimierung, lokal und offline.',
+    iconKey: 'print',
+    accent: '#7CFF4D',
+  },
+];
+
+export const APP_BY_ID: Record<string, AppDefinition> = Object.fromEntries(APPS.map((a) => [a.id, a]));
+
+/** Dateiendungen, die aus einer App heraus geöffnet werden können. */
+export function appForExtension(ext: string): AppDefinition | undefined {
+  const e = ext.toLowerCase();
+  return APPS.find((a) => a.extensions.includes(e));
+}

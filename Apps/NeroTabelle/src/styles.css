@@ -1,0 +1,643 @@
+/* NeroTabelle – App-spezifische Styles (Basis: @nero/platform/theme.css) */
+
+:root {
+  --border-strong: #3a5246;
+  --grid-line: #1c2a24;
+  --grid-line-strong: #27392f;
+}
+
+:root[data-theme='light'] {
+  --border-strong: #8fa79a;
+  --grid-line: #d5e2da;
+  --grid-line-strong: #bdd0c5;
+}
+
+.doc-title-input {
+  flex: 1;
+  max-width: 360px;
+  margin: 0 auto;
+  height: 30px;
+  padding: 0 10px;
+  text-align: center;
+  font: inherit;
+  font-weight: 600;
+  font-size: 13px;
+  color: var(--text);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  outline: none;
+}
+.doc-title-input:hover {
+  border-color: var(--line2);
+}
+.doc-title-input:focus {
+  background: var(--bg2);
+  border-color: var(--accent);
+  box-shadow: var(--accent-glow);
+}
+
+.file-menu-wrap {
+  position: relative;
+}
+.file-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  min-width: 250px;
+}
+.menu-key {
+  margin-left: auto;
+  color: var(--faint);
+  font-size: 11px;
+  padding-left: 14px;
+}
+
+/* Werkzeugleiste */
+.table-toolbar {
+  gap: 4px;
+  padding: 6px 10px;
+  row-gap: 5px;
+}
+.table-toolbar .n-btn.sm {
+  height: 28px;
+  padding: 0 8px;
+  gap: 4px;
+}
+.table-toolbar .n-btn.icon.sm {
+  width: 28px;
+}
+.table-toolbar .n-select.sm {
+  height: 28px;
+  padding: 0 6px;
+  font-size: 12px;
+  border-radius: 7px;
+}
+
+.file-menu .n-menu-item svg {
+  flex: none;
+}
+
+.color-btn {
+  position: relative;
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--line2);
+  border-radius: 8px;
+  background: var(--panel2);
+  cursor: pointer;
+  flex: none;
+  overflow: hidden;
+}
+.color-btn:hover {
+  border-color: var(--faint);
+}
+.color-btn input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+  padding: 0;
+  border: none;
+}
+.color-btn-a {
+  font-weight: 700;
+  font-size: 13px;
+  line-height: 1;
+  border-bottom: 3px solid var(--accent);
+  color: var(--text);
+}
+.fill-color-btn .color-btn-a {
+  border-bottom-color: var(--info);
+}
+.color-input {
+  width: 48px;
+  height: 32px;
+  padding: 2px;
+  background: var(--bg2);
+  border: 1px solid var(--line2);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+/* Formelleiste */
+.formula-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 12px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+}
+.formula-ref {
+  width: 62px;
+  height: 28px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  font-size: 12.5px;
+  font-weight: 700;
+  background: var(--bg2);
+  border: 1px solid var(--line2);
+  border-radius: 8px;
+  color: var(--text);
+}
+.formula-fx {
+  color: var(--accent-strong);
+  font-style: italic;
+  font-weight: 700;
+  font-size: 13px;
+  flex: none;
+}
+.formula-input {
+  flex: 1;
+  min-width: 0;
+  height: 28px;
+  padding: 0 10px;
+  background: var(--bg2);
+  border: 1px solid var(--line2);
+  border-radius: 8px;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  outline: none;
+}
+.formula-input:focus {
+  border-color: var(--accent);
+  box-shadow: var(--accent-glow);
+}
+.formula-result {
+  flex: none;
+  max-width: 200px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Tabellenbereich */
+.table-area {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  outline: none;
+  background: var(--bg2);
+  position: relative;
+}
+.grid-wrap {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  position: relative;
+  overflow: hidden;
+}
+.grid-scroll {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  background: var(--bg2);
+}
+.grid-canvas {
+  position: relative;
+  min-width: 100%;
+}
+.grid-col-headers {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  width: 100%;
+  background: var(--panel2);
+  border-bottom: 1px solid var(--grid-line-strong);
+  box-sizing: border-box;
+}
+.grid-col-header {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--muted);
+  border-right: 1px solid var(--grid-line);
+  user-select: none;
+  cursor: pointer;
+  box-sizing: border-box;
+}
+.grid-col-header.hl {
+  color: var(--text);
+  background: var(--accent-dim);
+}
+.col-resize {
+  position: absolute;
+  right: -3px;
+  top: 0;
+  width: 7px;
+  height: 100%;
+  cursor: col-resize;
+  z-index: 3;
+}
+.col-resize:hover {
+  background: var(--accent);
+  opacity: 0.6;
+}
+.grid-cells {
+  position: relative;
+}
+.grid-cell {
+  position: absolute;
+  display: flex;
+  align-items: flex-end;
+  padding: 0 7px 3px;
+  overflow: hidden;
+  white-space: nowrap;
+  border-right: 1px solid var(--grid-line);
+  border-bottom: 1px solid var(--grid-line);
+  background: var(--bg2);
+  color: var(--text);
+  font-size: 13.5px;
+  line-height: 1.25;
+  user-select: none;
+  cursor: cell;
+  box-sizing: border-box;
+}
+.grid-cell.merged {
+  z-index: 1;
+  background: var(--bg2);
+}
+.grid-cell.cell-num {
+  font-variant-numeric: tabular-nums;
+}
+.grid-cell.cell-error {
+  color: var(--err);
+  font-weight: 600;
+}
+.grid-cell.in-sel {
+  background-image: linear-gradient(var(--accent-dim), var(--accent-dim));
+}
+.grid-cell.active-cell {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+  z-index: 3;
+  overflow: visible;
+  background-color: var(--bg2);
+}
+.cell-input {
+  position: absolute;
+  inset: -1px;
+  width: calc(100% + 2px);
+  height: calc(100% + 2px);
+  padding: 0 6px;
+  background: var(--panel);
+  color: var(--text);
+  border: 2px solid var(--accent);
+  border-radius: 2px;
+  font: inherit;
+  font-size: 13.5px;
+  outline: none;
+  box-shadow: var(--shadow-sm);
+  z-index: 5;
+  user-select: text;
+}
+
+.grid-row-headers {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  overflow: hidden;
+  background: var(--panel2);
+  border-right: 1px solid var(--grid-line-strong);
+  z-index: 4;
+}
+.grid-row-header {
+  position: absolute;
+  left: 0;
+  display: grid;
+  place-items: center;
+  font-size: 11.5px;
+  color: var(--muted);
+  border-bottom: 1px solid var(--grid-line);
+  box-sizing: border-box;
+  user-select: none;
+  cursor: pointer;
+}
+.grid-row-header.hl {
+  color: var(--text);
+  background: var(--accent-dim);
+}
+.row-resize {
+  position: absolute;
+  left: 0;
+  bottom: -3px;
+  width: 100%;
+  height: 7px;
+  cursor: row-resize;
+  z-index: 3;
+}
+.row-resize:hover {
+  background: var(--accent);
+  opacity: 0.6;
+}
+.grid-corner {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 6;
+  background: var(--panel2);
+  border-right: 1px solid var(--grid-line-strong);
+  border-bottom: 1px solid var(--grid-line-strong);
+}
+.grid-resize-hint {
+  position: absolute;
+  right: 14px;
+  bottom: 12px;
+  z-index: 20;
+  padding: 5px 10px;
+  border-radius: 8px;
+  background: var(--panel2);
+  border: 1px solid var(--accent);
+  box-shadow: var(--accent-glow);
+  font-size: 12px;
+  pointer-events: none;
+}
+
+/* Diagramm-Overlay */
+.chart-box {
+  position: absolute;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  background: var(--panel);
+  border: 1px solid var(--line2);
+  border-radius: 12px;
+  box-shadow: var(--shadow);
+  overflow: hidden;
+  cursor: default;
+}
+.chart-box:hover {
+  border-color: var(--accent);
+  box-shadow: var(--shadow), var(--accent-glow);
+}
+.chart-box-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 8px 0 10px;
+  background: var(--panel2);
+  border-bottom: 1px solid var(--line);
+  cursor: move;
+  flex: none;
+  user-select: none;
+}
+.chart-box-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1;
+}
+.chart-box-actions {
+  display: flex;
+  gap: 3px;
+  flex: none;
+}
+.chart-mini {
+  height: 20px;
+  padding: 0 6px;
+  border: 1px solid var(--line2);
+  border-radius: 6px;
+  background: var(--bg2);
+  color: var(--muted);
+  font: inherit;
+  font-size: 10.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.chart-mini:hover {
+  color: var(--text);
+  border-color: var(--accent);
+}
+.chart-mini.danger:hover {
+  color: var(--err);
+  border-color: var(--err);
+}
+.chart-box-body {
+  flex: 1;
+  min-height: 0;
+  padding: 6px 8px 8px;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.chart-box-body svg {
+  width: 100%;
+  height: 100%;
+  max-height: 100%;
+  display: block;
+}
+.chart-resize {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 16px;
+  height: 16px;
+  cursor: nwse-resize;
+  background: linear-gradient(135deg, transparent 50%, var(--accent) 50%, var(--accent) 62%, transparent 62%, transparent 74%, var(--accent) 74%, var(--accent) 86%, transparent 86%);
+  opacity: 0.75;
+}
+
+/* Blattregister */
+.sheet-tabs {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding: 4px 10px 0;
+  background: var(--panel);
+  border-top: 1px solid var(--line);
+  overflow-x: auto;
+  overflow-y: hidden;
+  flex: none;
+}
+.sheet-add {
+  width: 30px;
+  height: 28px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--accent-strong);
+  cursor: pointer;
+}
+.sheet-add:hover {
+  background: var(--accent-dim);
+  border-color: var(--accent);
+}
+.sheet-tab {
+  height: 29px;
+  padding: 0 14px;
+  flex: none;
+  border: 1px solid transparent;
+  border-bottom: none;
+  border-radius: 8px 8px 0 0;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.sheet-tab:hover {
+  color: var(--text);
+  background: var(--panel2);
+}
+.sheet-tab.active {
+  color: var(--text);
+  background: var(--bg2);
+  border-color: var(--line2);
+  box-shadow: inset 0 2px 0 var(--accent);
+}
+.sheet-tabs-right {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-bottom: 4px;
+  flex: none;
+}
+
+.mono-cell {
+  font-family: var(--mono);
+  font-weight: 600;
+  color: var(--text);
+  min-width: 34px;
+}
+
+/* Dialog-Hilfen */
+.check-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  cursor: pointer;
+  user-select: none;
+}
+.check-row input {
+  accent-color: var(--accent);
+  width: 15px;
+  height: 15px;
+}
+.rule-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  max-height: 160px;
+  overflow: auto;
+}
+.rule-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg2);
+}
+.color-dot {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  border-radius: 5px;
+  border: 2px solid #fff;
+  box-shadow: 0 0 0 1px var(--line2);
+}
+.chart-dialog-grid {
+  display: grid;
+  grid-template-columns: minmax(220px, 1fr) minmax(0, 1.25fr);
+  gap: 16px;
+  align-items: start;
+}
+.chart-preview {
+  background: var(--bg2);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 8px;
+  min-height: 200px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+.chart-preview svg {
+  width: 100%;
+  height: auto;
+  max-height: 300px;
+}
+.print-preview {
+  height: min(60vh, 520px);
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid var(--line2);
+  background: #fff;
+}
+.print-preview iframe {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  display: block;
+}
+
+/* Mobile / Touch */
+@media (max-width: 820px) {
+  .n-brand-sub {
+    display: none;
+  }
+  .doc-title-input {
+    max-width: 180px;
+  }
+  .formula-result {
+    display: none;
+  }
+  .chart-dialog-grid {
+    grid-template-columns: 1fr;
+  }
+  .n-statusbar span:nth-child(n + 4) {
+    display: none;
+  }
+  .grid-cell {
+    font-size: 14px;
+  }
+  .table-toolbar .n-btn.sm {
+    height: 34px;
+    padding: 0 9px;
+  }
+  .table-toolbar .n-btn.icon.sm {
+    width: 34px;
+  }
+  .table-toolbar .n-select.sm {
+    height: 34px;
+  }
+  .color-btn {
+    width: 34px;
+    height: 34px;
+  }
+  .cell-input {
+    font-size: 16px;
+  }
+  .formula-input {
+    font-size: 16px;
+    height: 34px;
+  }
+  .sheet-tab {
+    height: 36px;
+  }
+}

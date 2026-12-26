@@ -1,0 +1,32 @@
+appId: app.nero.text
+productName: NeroText
+copyright: Nero Ecosystem
+directories:
+  output: release
+  buildResources: build
+files:
+  - dist/**/*
+  - electron/**/*
+  - package.json
+asar: true
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+  icon: build/icon.ico
+nsis:
+  oneClick: true
+  perMachine: false
+  runAfterFinish: false
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: NeroText
+  artifactName: NeroText-Setup-${version}.${ext}
+fileAssociations:
+  - ext: nerotext
+    name: NeroText-Dokument
+    description: NeroText-Dokument
+  - ext: docx
+    name: Word-Dokument
+    description: Word-Dokument (NeroText)

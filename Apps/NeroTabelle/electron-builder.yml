@@ -1,0 +1,35 @@
+appId: app.nero.tabelle
+productName: NeroTabelle
+copyright: Nero Ecosystem
+directories:
+  output: release
+  buildResources: build
+files:
+  - dist/**/*
+  - electron/**/*
+  - package.json
+asar: true
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+  icon: build/icon.ico
+nsis:
+  oneClick: true
+  perMachine: false
+  runAfterFinish: false
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: NeroTabelle
+  artifactName: NeroTabelle-Setup-${version}.${ext}
+fileAssociations:
+  - ext: nerotabelle
+    name: NeroTabelle-Arbeitsmappe
+    description: NeroTabelle-Arbeitsmappe
+  - ext: xlsx
+    name: Excel-Arbeitsmappe
+    description: Excel-Arbeitsmappe
+  - ext: csv
+    name: CSV-Tabelle
+    description: CSV-Tabelle

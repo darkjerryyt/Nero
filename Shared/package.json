@@ -1,0 +1,12 @@
+{
+  "name": "@nero/platform",
+  "version": "1.0.0",
+  "description": "Gemeinsame Plattform für alle Nero-Anwendungen: Einstellungen, Verlauf, Dateiaustausch, Design, Formate, Diagramme.",
+  "private": true,
+  "type": "module",
+  "main": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./theme.css": "./src/theme.css"
+  }
+}
