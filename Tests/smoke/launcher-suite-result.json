@@ -1,0 +1,993 @@
+{
+  "timestamp": "2026-12-26T22:54:37.872Z",
+  "launcherExe": "C:\\Users\\darkj\\.config\\freebuff-desktop\\local-projects\\70d3ac5f-10b3-446b-817f-8d6c9d87ead5\\NeroEcosystem\\Apps\\NeroLauncher\\release\\win-unpacked\\NeroLauncher.exe",
+  "testedApps": [
+    "nerotabelle",
+    "neronotizen",
+    "neroslides",
+    "neroprint",
+    "nerocut",
+    "neroedit"
+  ],
+  "preState": {
+    "nerotabelle": {
+      "installed": false,
+      "installedDir": false
+    },
+    "neronotizen": {
+      "installed": false,
+      "installedDir": false
+    },
+    "neroslides": {
+      "installed": false,
+      "installedDir": false
+    },
+    "neroprint": {
+      "installed": true,
+      "installedDir": true
+    },
+    "nerocut": {
+      "installed": false,
+      "installedDir": false
+    },
+    "neroedit": {
+      "installed": false,
+      "installedDir": false
+    }
+  },
+  "durationSeconds": 511,
+  "evalError": null,
+  "smokeOk": true,
+  "ok": true,
+  "failures": [],
+  "leftovers": [],
+  "result": {
+    "apps": {
+      "nerotabelle": {
+        "checks": [
+          {
+            "name": "install",
+            "ok": true,
+            "detail": "Installation von NeroTabelle abgeschlossen."
+          },
+          {
+            "name": "status-installed",
+            "ok": true,
+            "detail": {
+              "installed": true,
+              "runnable": true,
+              "exePath": "C:\\Users\\darkj\\AppData\\Local\\Programs\\nerotabelle\\NeroTabelle.exe",
+              "installDir": "C:\\Users\\darkj\\AppData\\Local\\Programs\\nerotabelle",
+              "installedVersion": "1.0.0",
+              "sizeBytes": 339993327,
+              "source": "installer"
+            }
+          },
+          {
+            "name": "install-dir-localappdata",
+            "ok": true,
+            "detail": "C:\\Users\\darkj\\AppData\\Local\\Programs\\nerotabelle\\NeroTabelle.exe"
+          },
+          {
+            "name": "launch",
+            "ok": true
+          },
+          {
+            "name": "running-after-launch",
+            "ok": true,
+            "detail": null
+          },
+          {
+            "name": "window-after-launch",
+            "ok": true,
+            "detail": {
+              "running": true,
+              "windowOpen": true
+            }
+          },
+          {
+            "name": "close",
+            "ok": true,
+            "detail": "NeroTabelle wurde geschlossen."
+          },
+          {
+            "name": "uninstall",
+            "ok": true,
+            "detail": "NeroTabelle wurde deinstalliert."
+          },
+          {
+            "name": "gone-after-uninstall",
+            "ok": true,
+            "detail": {
+              "installed": false,
+              "runnable": false,
+              "source": "none",
+              "exePath": null
+            }
+          }
+        ],
+        "before": {
+          "installed": false,
+          "runnable": false,
+          "source": "none",
+          "exePath": null
+        },
+        "install": {
+          "res": {
+            "ok": true,
+            "message": "Installation von NeroTabelle abgeschlossen."
+          },
+          "ms": 17251
+        },
+        "afterInstall": {
+          "installed": true,
+          "runnable": true,
+          "exePath": "C:\\Users\\darkj\\AppData\\Local\\Programs\\nerotabelle\\NeroTabelle.exe",
+          "installDir": "C:\\Users\\darkj\\AppData\\Local\\Programs\\nerotabelle",
+          "installedVersion": "1.0.0",
+          "sizeBytes": 339993327,
+          "source": "installer"
+        },
+        "launch": {
+          "ok": true
+        },
+        "runningAfterLaunch": true,
+        "windowAfterLaunch": true,
+        "close": {
+          "ok": true,
+          "stillRunning": false,
+          "message": "NeroTabelle wurde geschlossen."
+        },
+        "runningAfterClose": false,
+        "uninstall": {
+          "res": {
+            "ok": true,
+            "message": "NeroTabelle wurde deinstalliert."
+          },
+          "ms": 6219
+        },
+        "afterUninstall": {
+          "installed": false,
+          "runnable": false,
+          "source": "none",
+          "exePath": null
+        }
+      },
+      "neronotizen": {
+        "checks": [
+          {
+            "name": "install",
+            "ok": true,
+            "detail": "Installation von NeroNotizen abgeschlossen."
+          },
+          {
+            "name": "status-installed",
+            "ok": true,
+            "detail": {
+              "installed": true,
+              "runnable": true,
+              "exePath": "C:\\Users\\darkj\\AppData\\Local\\Programs\\neronotizen\\NeroNotizen.exe",
+              "installDir": "C:\\Users\\darkj\\AppData\\Local\\Programs\\neronotizen",
+              "installedVersion": "1.0.0",
+              "sizeBytes": 339993246,
+              "source": "installer"
+            }
+          },
+          {
+            "name": "install-dir-localappdata",
+            "ok": true,
+            "detail": "C:\\Users\\darkj\\AppData\\Local\\Programs\\neronotizen\\NeroNotizen.exe"
+          },
+          {
+            "name": "launch",
+            "ok": true
+          },
+          {
+            "name": "running-after-launch",
+            "ok": true,
+            "detail": null
+          },
+          {
+            "name": "window-after-launch",
+            "ok": true,
+            "detail": {
+              "running": true,
+              "windowOpen": true
+            }
+          },
+          {
+            "name": "close",
+            "ok": true,
+            "detail": "NeroNotizen wurde geschlossen."
+          },
+          {
+            "name": "uninstall",
+            "ok": true,
+            "detail": "NeroNotizen wurde deinstalliert."
+          },
+          {
+            "name": "gone-after-uninstall",
+            "ok": true,
+            "detail": {
+              "installed": false,
+              "runnable": false,
+              "source": "none",
+              "exePath": null
+            }
+          }
+        ],
+        "before": {
+          "installed": false,
+          "runnable": false,
+          "source": "none",
+          "exePath": null
+        },
+        "install": {
+          "res": {
+            "ok": true,
+            "message": "Installation von NeroNotizen abgeschlossen."
+          },
+          "ms": 19787
+        },
+        "afterInstall": {
+          "installed": true,
+          "runnable": true,
+          "exePath": "C:\\Users\\darkj\\AppData\\Local\\Programs\\neronotizen\\NeroNotizen.exe",
+          "installDir": "C:\\Users\\darkj\\AppData\\Local\\Programs\\neronotizen",
+          "installedVersion": "1.0.0",
+          "sizeBytes": 339993246,
+          "source": "installer"
+        },
+        "launch": {
+          "ok": true
+        },
+        "runningAfterLaunch": true,
+        "windowAfterLaunch": true,
+        "close": {
+          "ok": true,
+          "stillRunning": false,
+          "message": "NeroNotizen wurde geschlossen."
+        },
+        "runningAfterClose": false,
+        "uninstall": {
+          "res": {
+            "ok": true,
+            "message": "NeroNotizen wurde deinstalliert."
+          },
+          "ms": 6227
+        },
+        "afterUninstall": {
+          "installed": false,
+          "runnable": false,
+          "source": "none",
+          "exePath": null
+        }
+      },
+      "neroslides": {
+        "checks": [
+          {
+            "name": "install",
+            "ok": true,
+            "detail": "Installation von NeroSlides abgeschlossen."
+          },
+          {
+            "name": "status-installed",
+            "ok": true,
+            "detail": {
+              "installed": true,
+              "runnable": true,
+              "exePath": "C:\\Users\\darkj\\AppData\\Local\\Programs\\neroslides\\NeroSlides.exe",
+              "installDir": "C:\\Users\\darkj\\AppData\\Local\\Programs\\neroslides",
+              "installedVersion": "1.0.0",
+              "sizeBytes": 339993296,
+              "source": "installer"
+            }
+          },
+          {
+            "name": "install-dir-localappdata",
+            "ok": true,
+            "detail": "C:\\Users\\darkj\\AppData\\Local\\Programs\\neroslides\\NeroSlides.exe"
+          },
+          {
+            "name": "launch",
+            "ok": true
+          },
+          {
+            "name": "running-after-launch",
+            "ok": true,
+            "detail": null
+          },
+          {
+            "name": "window-after-launch",
+            "ok": true,
+            "detail": {
+              "running": true,
+              "windowOpen": true
+            }
+          },
+          {
+            "name": "close",
+            "ok": true,
+            "detail": "NeroSlides wurde geschlossen."
+          },
+          {
+            "name": "uninstall",
+            "ok": true,
+            "detail": "NeroSlides wurde deinstalliert."
+          },
+          {
+            "name": "gone-after-uninstall",
+            "ok": true,
+            "detail": {
+              "installed": false,
+              "runnable": false,
+              "source": "none",
+              "exePath": null
+            }
+          }
+        ],
+        "before": {
+          "installed": false,
+          "runnable": false,
+          "source": "none",
+          "exePath": null
+        },
+        "install": {
+          "res": {
+            "ok": true,
+            "message": "Installation von NeroSlides abgeschlossen."
+          },
+          "ms": 18227
+        },
+        "afterInstall": {
+          "installed": true,
+          "runnable": true,
+          "exePath": "C:\\Users\\darkj\\AppData\\Local\\Programs\\neroslides\\NeroSlides.exe",
+          "installDir": "C:\\Users\\darkj\\AppData\\Local\\Programs\\neroslides",
+          "installedVersion": "1.0.0",
+          "sizeBytes": 339993296,
+          "source": "installer"
+        },
+        "launch": {
+          "ok": true
+        },
+        "runningAfterLaunch": true,
+        "windowAfterLaunch": true,
+        "close": {
+          "ok": true,
+          "stillRunning": false,
+          "message": "NeroSlides wurde geschlossen."
+        },
+        "runningAfterClose": false,
+        "uninstall": {
+          "res": {
+            "ok": true,
+            "message": "NeroSlides wurde deinstalliert."
+          },
+          "ms": 7059
+        },
+        "afterUninstall": {
+          "installed": false,
+          "runnable": false,
+          "source": "none",
+          "exePath": null
+        }
+      },
+      "neroprint": {
+        "checks": [
+          {
+            "name": "install",
+            "ok": true,
+            "detail": "Installation von NeroPrint abgeschlossen."
+          },
+          {
+            "name": "status-installed",
+            "ok": true,
+            "detail": {
+              "installed": true,
+              "runnable": true,
+              "exePath": "C:\\Users\\darkj\\AppData\\Local\\Programs\\NeroPrint\\NeroPrint.exe",
+              "installDir": "C:\\Users\\darkj\\AppData\\Local\\Programs\\NeroPrint",
+              "installedVersion": "1.1.0",
+              "sizeBytes": 342749236,
+              "source": "installer"
+            }
+          },
+          {
+            "name": "install-dir-localappdata",
+            "ok": true,
+            "detail": "C:\\Users\\darkj\\AppData\\Local\\Programs\\NeroPrint\\NeroPrint.exe"
+          },
+          {
+            "name": "launch",
+            "ok": true
+          },
+          {
+            "name": "running-after-launch",
+            "ok": true,
+            "detail": null
+          },
+          {
+            "name": "window-after-launch",
+            "ok": true,
+            "detail": {
+              "running": true,
+              "windowOpen": true
+            }
+          },
+          {
+            "name": "close",
+            "ok": true,
+            "detail": "NeroPrint wurde geschlossen."
+          },
+          {
+            "name": "uninstall",
+            "ok": true,
+            "detail": "NeroPrint wurde deinstalliert."
+          },
+          {
+            "name": "gone-after-uninstall",
+            "ok": true,
+            "detail": {
+              "installed": false,
+              "runnable": false,
+              "source": "none",
+              "exePath": null
+            }
+          }
+        ],
+        "before": {
+          "installed": true,
+          "runnable": true,
+          "source": "installer",
+          "exePath": "C:\\Users\\darkj\\AppData\\Local\\Programs\\NeroPrint\\NeroPrint.exe"
+        },
+        "install": {
+          "res": {
+            "ok": true,
+            "message": "Installation von NeroPrint abgeschlossen."
+          },
+          "ms": 32460
+        },
+        "afterInstall": {
+          "installed": true,
+          "runnable": true,
+          "exePath": "C:\\Users\\darkj\\AppData\\Local\\Programs\\NeroPrint\\NeroPrint.exe",
+          "installDir": "C:\\Users\\darkj\\AppData\\Local\\Programs\\NeroPrint",
+          "installedVersion": "1.1.0",
+          "sizeBytes": 342749236,
+          "source": "installer"
+        },
+        "launch": {
+          "ok": true
+        },
+        "runningAfterLaunch": true,
+        "windowAfterLaunch": true,
+        "close": {
+          "ok": true,
+          "stillRunning": false,
+          "message": "NeroPrint wurde geschlossen."
+        },
+        "runningAfterClose": false,
+        "uninstall": {
+          "res": {
+            "ok": true,
+            "message": "NeroPrint wurde deinstalliert."
+          },
+          "ms": 7263
+        },
+        "afterUninstall": {
+          "installed": false,
+          "runnable": false,
+          "source": "none",
+          "exePath": null
+        }
+      },
+      "nerocut": {
+        "checks": [
+          {
+            "name": "install",
+            "ok": true,
+            "detail": "NeroCut wurde installiert (Kopie + Desktop-Verknüpfung)."
+          },
+          {
+            "name": "status-installed",
+            "ok": true,
+            "detail": {
+              "installed": true,
+              "runnable": true,
+              "exePath": "C:\\Users\\darkj\\AppData\\Local\\Programs\\NeroCut\\NeroCut.exe",
+              "installDir": "C:\\Users\\darkj\\AppData\\Local\\Programs\\NeroCut",
+              "installedVersion": "0.3.1",
+              "sizeBytes": 315647310,
+              "source": "installer"
+            }
+          },
+          {
+            "name": "portable-copy-in-programs",
+            "ok": true,
+            "detail": "C:\\Users\\darkj\\AppData\\Local\\Programs\\NeroCut\\NeroCut.exe"
+          },
+          {
+            "name": "portable-desktop-shortcut",
+            "ok": true,
+            "detail": "vorhanden"
+          },
+          {
+            "name": "launch",
+            "ok": true
+          },
+          {
+            "name": "running-after-launch",
+            "ok": true,
+            "detail": null
+          },
+          {
+            "name": "window-after-launch",
+            "ok": true,
+            "detail": {
+              "running": true,
+              "windowOpen": true
+            }
+          },
+          {
+            "name": "close",
+            "ok": true,
+            "detail": "NeroCut wurde geschlossen."
+          },
+          {
+            "name": "uninstall",
+            "ok": true,
+            "detail": "NeroCut wurde deinstalliert. Die portable Release-Datei bleibt erhalten."
+          },
+          {
+            "name": "gone-after-uninstall",
+            "ok": true,
+            "detail": {
+              "installed": false,
+              "runnable": true,
+              "source": "portable-release",
+              "exePath": "C:\\Users\\darkj\\.config\\freebuff-desktop\\local-projects\\70d3ac5f-10b3-446b-817f-8d6c9d87ead5\\NeroEcosystem\\Releases\\Windows\\NeroCut-0.3.1-win-x64.exe"
+            }
+          },
+          {
+            "name": "portable-shortcut-removed",
+            "ok": true,
+            "detail": "entfernt"
+          }
+        ],
+        "before": {
+          "installed": false,
+          "runnable": true,
+          "source": "portable-release",
+          "exePath": "C:\\Users\\darkj\\.config\\freebuff-desktop\\local-projects\\70d3ac5f-10b3-446b-817f-8d6c9d87ead5\\NeroEcosystem\\Releases\\Windows\\NeroCut-0.3.1-win-x64.exe"
+        },
+        "install": {
+          "res": {
+            "ok": true,
+            "message": "NeroCut wurde installiert (Kopie + Desktop-Verknüpfung)."
+          },
+          "ms": 3402
+        },
+        "afterInstall": {
+          "installed": true,
+          "runnable": true,
+          "exePath": "C:\\Users\\darkj\\AppData\\Local\\Programs\\NeroCut\\NeroCut.exe",
+          "installDir": "C:\\Users\\darkj\\AppData\\Local\\Programs\\NeroCut",
+          "installedVersion": "0.3.1",
+          "sizeBytes": 315647310,
+          "source": "installer"
+        },
+        "shortcutAfterInstall": true,
+        "launch": {
+          "ok": true
+        },
+        "runningAfterLaunch": true,
+        "windowAfterLaunch": true,
+        "close": {
+          "ok": true,
+          "stillRunning": false,
+          "message": "NeroCut wurde geschlossen."
+        },
+        "runningAfterClose": false,
+        "uninstall": {
+          "res": {
+            "ok": true,
+            "message": "NeroCut wurde deinstalliert. Die portable Release-Datei bleibt erhalten."
+          },
+          "ms": 2380
+        },
+        "afterUninstall": {
+          "installed": false,
+          "runnable": true,
+          "source": "portable-release",
+          "exePath": "C:\\Users\\darkj\\.config\\freebuff-desktop\\local-projects\\70d3ac5f-10b3-446b-817f-8d6c9d87ead5\\NeroEcosystem\\Releases\\Windows\\NeroCut-0.3.1-win-x64.exe"
+        },
+        "shortcutAfterUninstall": false
+      },
+      "neroedit": {
+        "checks": [
+          {
+            "name": "install",
+            "ok": true,
+            "detail": "Installation von NeroEdit abgeschlossen."
+          },
+          {
+            "name": "status-installed",
+            "ok": true,
+            "detail": {
+              "installed": true,
+              "runnable": true,
+              "exePath": "C:\\Users\\darkj\\AppData\\Local\\Programs\\neroedit\\NeroEdit.exe",
+              "installDir": "C:\\Users\\darkj\\AppData\\Local\\Programs\\neroedit",
+              "installedVersion": "1.0.0",
+              "sizeBytes": 339993193,
+              "source": "installer"
+            }
+          },
+          {
+            "name": "install-dir-localappdata",
+            "ok": true,
+            "detail": "C:\\Users\\darkj\\AppData\\Local\\Programs\\neroedit\\NeroEdit.exe"
+          },
+          {
+            "name": "launch",
+            "ok": true
+          },
+          {
+            "name": "running-after-launch",
+            "ok": true,
+            "detail": null
+          },
+          {
+            "name": "window-after-launch",
+            "ok": true,
+            "detail": {
+              "running": true,
+              "windowOpen": true
+            }
+          },
+          {
+            "name": "close",
+            "ok": true,
+            "detail": "NeroEdit wurde geschlossen."
+          },
+          {
+            "name": "uninstall",
+            "ok": true,
+            "detail": "NeroEdit wurde deinstalliert."
+          },
+          {
+            "name": "gone-after-uninstall",
+            "ok": true,
+            "detail": {
+              "installed": false,
+              "runnable": false,
+              "source": "none",
+              "exePath": null
+            }
+          }
+        ],
+        "before": {
+          "installed": false,
+          "runnable": false,
+          "source": "none",
+          "exePath": null
+        },
+        "install": {
+          "res": {
+            "ok": true,
+            "message": "Installation von NeroEdit abgeschlossen."
+          },
+          "ms": 28367
+        },
+        "afterInstall": {
+          "installed": true,
+          "runnable": true,
+          "exePath": "C:\\Users\\darkj\\AppData\\Local\\Programs\\neroedit\\NeroEdit.exe",
+          "installDir": "C:\\Users\\darkj\\AppData\\Local\\Programs\\neroedit",
+          "installedVersion": "1.0.0",
+          "sizeBytes": 339993193,
+          "source": "installer"
+        },
+        "launch": {
+          "ok": true
+        },
+        "runningAfterLaunch": true,
+        "windowAfterLaunch": true,
+        "close": {
+          "ok": true,
+          "stillRunning": false,
+          "message": "NeroEdit wurde geschlossen."
+        },
+        "runningAfterClose": false,
+        "uninstall": {
+          "res": {
+            "ok": true,
+            "message": "NeroEdit wurde deinstalliert."
+          },
+          "ms": 7735
+        },
+        "afterUninstall": {
+          "installed": false,
+          "runnable": false,
+          "source": "none",
+          "exePath": null
+        }
+      }
+    },
+    "path": {
+      "badExe": {
+        "ok": false,
+        "error": "Programmdatei nicht gefunden."
+      },
+      "badDir": {
+        "ok": false,
+        "error": "Ordner nicht gefunden."
+      },
+      "setCustom": {
+        "ok": true,
+        "exePath": "C:\\Users\\darkj\\.config\\freebuff-desktop\\local-projects\\70d3ac5f-10b3-446b-817f-8d6c9d87ead5\\NeroEcosystem\\Releases\\Windows\\NeroCut-0.3.1-win-x64.exe"
+      },
+      "statusCustom": {
+        "installed": true,
+        "runnable": true,
+        "source": "custom",
+        "exePath": "C:\\Users\\darkj\\.config\\freebuff-desktop\\local-projects\\70d3ac5f-10b3-446b-817f-8d6c9d87ead5\\NeroEcosystem\\Releases\\Windows\\NeroCut-0.3.1-win-x64.exe"
+      },
+      "launchCustom": {
+        "ok": true
+      },
+      "closeCustom": {
+        "ok": true,
+        "stillRunning": false,
+        "message": "NeroCut wurde geschlossen."
+      },
+      "windowCustom": true,
+      "statusCleared": {
+        "installed": false,
+        "runnable": true,
+        "source": "portable-release",
+        "exePath": "C:\\Users\\darkj\\.config\\freebuff-desktop\\local-projects\\70d3ac5f-10b3-446b-817f-8d6c9d87ead5\\NeroEcosystem\\Releases\\Windows\\NeroCut-0.3.1-win-x64.exe"
+      },
+      "setReleaseDir": {
+        "ok": true,
+        "releaseDir": "C:\\Users\\darkj\\.config\\freebuff-desktop\\local-projects\\70d3ac5f-10b3-446b-817f-8d6c9d87ead5\\NeroEcosystem\\Releases\\Windows"
+      }
+    },
+    "backup": {
+      "create": {
+        "ok": true,
+        "name": "Nero-Backup-2026-12-26-22-53-54-469.zip",
+        "message": "Backup erstellt: Nero-Backup-2026-12-26-22-53-54-469.zip"
+      },
+      "restore": {
+        "ok": true,
+        "message": "Backup Nero-Backup-2026-12-26-22-53-54-469.zip wurde wiederhergestellt. Bitte Apps neu starten."
+      },
+      "markerAfterRestore": "vor-backup"
+    },
+    "search": {
+      "count": 8,
+      "names": [
+        "Suchtest-q7x3findbar-tief.nerotext",
+        "Suchtest-q7x3findbar.nerocut",
+        "Suchtest-q7x3findbar.neroedit",
+        "Suchtest-q7x3findbar.neronotizen",
+        "Suchtest-q7x3findbar.nerotext",
+        "Suchtest-q7x3findbar.pptx",
+        "Suchtest-q7x3findbar.stl",
+        "Suchtest-q7x3findbar.xlsx"
+      ],
+      "excludedCount": 0
+    },
+    "extras": {
+      "add": {
+        "ok": true,
+        "item": {
+          "id": "extra-my50ni3i-vqyop",
+          "name": "Testspiel",
+          "path": "C:\\Users\\darkj\\AppData\\Local\\Temp\\nero-launcher-suite\\extras\\NeroTestSpiel.exe",
+          "args": "\"Zwei Worte\" --demo",
+          "kind": "game",
+          "favorite": false,
+          "addedAt": 1798325636958,
+          "lastLaunchedAt": null,
+          "launchCount": 0,
+          "icon": "data:image/png;base64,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"
+        }
+      },
+      "afterAdd": {
+        "name": "Testspiel",
+        "kind": "game",
+        "args": "\"Zwei Worte\" --demo",
+        "runnable": true,
+        "running": false,
+        "exists": true
+      },
+      "afterUpdate": {
+        "name": "Testspiel Deluxe",
+        "kind": "program",
+        "favorite": true,
+        "args": ""
+      },
+      "launch": {
+        "ok": true,
+        "message": "Testspiel Deluxe wird gestartet …"
+      },
+      "runningAfterLaunch": true,
+      "close": {
+        "ok": true,
+        "stillRunning": false,
+        "message": "Testspiel Deluxe wurde geschlossen."
+      }
+    },
+    "checks": [
+      {
+        "name": "path: ungültige Programmdatei abgelehnt",
+        "ok": true
+      },
+      {
+        "name": "path: ungültiger Release-Ordner abgelehnt",
+        "ok": true
+      },
+      {
+        "name": "path: eigener Pfad gesetzt",
+        "ok": true
+      },
+      {
+        "name": "path: Start über eigenen Pfad",
+        "ok": true
+      },
+      {
+        "name": "path: Fenster über eigenen Pfad offen",
+        "ok": true
+      },
+      {
+        "name": "path: Schließen über eigenen Pfad",
+        "ok": true
+      },
+      {
+        "name": "path: eigener Pfad zurückgesetzt",
+        "ok": true
+      },
+      {
+        "name": "path: Release-Ordner gesetzt",
+        "ok": true
+      },
+      {
+        "name": "backup: erstellt",
+        "ok": true
+      },
+      {
+        "name": "backup: in Liste sichtbar",
+        "ok": true
+      },
+      {
+        "name": "backup: Testwert geändert",
+        "ok": true
+      },
+      {
+        "name": "backup: Pfad-Ausbruch abgelehnt",
+        "ok": true
+      },
+      {
+        "name": "backup: unbekanntes Backup abgelehnt",
+        "ok": true
+      },
+      {
+        "name": "backup: wiederhergestellt",
+        "ok": true
+      },
+      {
+        "name": "backup: Inhalt zurückgesetzt",
+        "ok": true
+      },
+      {
+        "name": "suche: findet Suchtest-q7x3findbar.nerotext",
+        "ok": true
+      },
+      {
+        "name": "suche: findet Suchtest-q7x3findbar.xlsx",
+        "ok": true
+      },
+      {
+        "name": "suche: findet Suchtest-q7x3findbar.neronotizen",
+        "ok": true
+      },
+      {
+        "name": "suche: findet Suchtest-q7x3findbar.pptx",
+        "ok": true
+      },
+      {
+        "name": "suche: findet Suchtest-q7x3findbar.neroedit",
+        "ok": true
+      },
+      {
+        "name": "suche: findet Suchtest-q7x3findbar.stl",
+        "ok": true
+      },
+      {
+        "name": "suche: findet Suchtest-q7x3findbar.nerocut",
+        "ok": true
+      },
+      {
+        "name": "suche: findet Suchtest-q7x3findbar-tief.nerotext",
+        "ok": true
+      },
+      {
+        "name": "suche: keine Treffer bei unbekanntem Begriff",
+        "ok": true
+      },
+      {
+        "name": "suche: Backups-Ordner übersprungen",
+        "ok": true
+      },
+      {
+        "name": "extras: fehlende Datei abgelehnt",
+        "ok": true
+      },
+      {
+        "name": "extras: hinzugefügt",
+        "ok": true
+      },
+      {
+        "name": "extras: gelistet",
+        "ok": true
+      },
+      {
+        "name": "extras: bearbeitet",
+        "ok": true
+      },
+      {
+        "name": "extras: Änderungen gespeichert",
+        "ok": true
+      },
+      {
+        "name": "extras: Favorit steht vorn",
+        "ok": true
+      },
+      {
+        "name": "extras: gestartet",
+        "ok": true
+      },
+      {
+        "name": "extras: läuft nach Start",
+        "ok": true
+      },
+      {
+        "name": "extras: Start gezählt",
+        "ok": true
+      },
+      {
+        "name": "extras: geschlossen",
+        "ok": true
+      },
+      {
+        "name": "extras: läuft nicht mehr",
+        "ok": true
+      },
+      {
+        "name": "extras: entfernt",
+        "ok": true
+      },
+      {
+        "name": "extras: nicht mehr gelistet",
+        "ok": true
+      },
+      {
+        "name": "extras: unbekannte ID abgelehnt",
+        "ok": true
+      }
+    ],
+    "failures": [],
+    "releaseDir": "C:\\Users\\darkj\\.config\\freebuff-desktop\\local-projects\\70d3ac5f-10b3-446b-817f-8d6c9d87ead5\\NeroEcosystem\\Releases\\Windows",
+    "releaseDirExists": true,
+    "initialBackups": [],
+    "docsDir": "C:\\Users\\darkj\\Documents\\NeroEcosystem",
+    "backupDir": "C:\\Users\\darkj\\Documents\\NeroEcosystem\\Backups",
+    "dataDir": "C:\\Users\\darkj\\AppData\\Roaming\\NeroEcosystem",
+    "initialExtras": [],
+    "ok": true
+  }
+}

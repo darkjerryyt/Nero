@@ -168,6 +168,13 @@ function renderIcon(size, motif) {
         let c = 0;
         for (const [ax, ay, bx, by] of lines) c = Math.max(c, covLine(sdSegment(u, v, ax, ay, bx, by)));
         if (c > 0) over(x, y, accent[0], accent[1], accent[2], c);
+      } else if (motif === 'edit') {
+        // Pinsel: Griff, Zwinge und runde Spitze
+        const handle = covLine(sdSegment(u, v, 0.43, 0.57, 0.69, 0.31));
+        const ferrule = covLine(sdSegment(u, v, 0.37, 0.63, 0.43, 0.57));
+        const tip = clamp01(0.5 - (Math.hypot(u - 0.345, v - 0.655) - 0.06) / aa);
+        const c = Math.max(handle, ferrule, tip);
+        if (c > 0) over(x, y, accent[0], accent[1], accent[2], c);
       } else if (motif === 'slides') {
         const outerD = sdRoundRect(u, v, 0.5, 0.485, 0.215, 0.155, 0.03);
         const c1 = clamp01(0.5 - (Math.abs(outerD) - thick * 0.55) / aa);

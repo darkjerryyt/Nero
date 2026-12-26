@@ -6,12 +6,13 @@ const require = createRequire(import.meta.url);
 const electronManifest = require('../electron/apps.cjs') as Array<Record<string, unknown>>;
 
 describe('Launcher-Manifest', () => {
-  it('enthält genau die sechs Programme', () => {
+  it('enthält genau die sieben Programme', () => {
     expect(APPS.map((a) => a.id)).toEqual([
       'nerotext',
       'nerotabelle',
       'neronotizen',
       'neroslides',
+      'neroedit',
       'nerocut',
       'neroprint',
     ]);
@@ -47,6 +48,7 @@ describe('Launcher-Manifest', () => {
     expect(appForExtension('csv')?.id).toBe('nerotabelle');
     expect(appForExtension('neronotizen')?.id).toBe('neronotizen');
     expect(appForExtension('pptx')?.id).toBe('neroslides');
+    expect(appForExtension('neroedit')?.id).toBe('neroedit');
     expect(appForExtension('nerocut')?.id).toBe('nerocut');
     expect(appForExtension('3mf')?.id).toBe('neroprint');
     expect(appForExtension('unbekannt')).toBeUndefined();

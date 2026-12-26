@@ -782,3 +782,122 @@
     padding: 0 8px;
   }
 }
+
+/* ---------------- Spiele & Programme ---------------- */
+
+.extra-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
+  gap: 16px;
+}
+
+.extra-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px;
+  border-radius: 16px;
+  min-width: 0;
+}
+
+.extra-card.running {
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 25%, transparent), 0 10px 30px rgba(0, 0, 0, 0.35);
+}
+
+.extra-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.extra-icon {
+  width: 46px;
+  height: 46px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 13px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  color: var(--accent);
+  overflow: hidden;
+}
+
+.extra-icon.game {
+  color: #ffb020;
+}
+
+.extra-icon img {
+  width: 32px;
+  height: 32px;
+  object-fit: contain;
+}
+
+.extra-title {
+  flex: 1;
+  min-width: 0;
+}
+
+.extra-name {
+  font-weight: 650;
+  font-size: 16px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.extra-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.extra-badges .n-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.extra-path {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  direction: rtl;
+  text-align: left;
+}
+
+.extra-args {
+  overflow-wrap: anywhere;
+}
+
+.extra-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.extra-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 6px;
+}
+
+.extra-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: min(520px, 78vw);
+}
+
+.extra-form .n-row {
+  gap: 8px;
+}
+
+.extra-form .n-input {
+  flex: 1;
+  min-width: 0;
+}

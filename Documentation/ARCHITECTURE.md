@@ -57,7 +57,7 @@ WebView und stellt `window.NeroAndroid` bereit:
 - `printHtml()` (WebView-Druckadapter + System-Druckdialog)
 
 Spezielle App-Pakete: `app.nero.launcher`, `app.nero.text`, `app.nero.tabelle`,
-`app.nero.notizen`, `app.nero.slides`; Bestandsapps `studio.nerocut.app` (NeroCut) und
+`app.nero.notizen`, `app.nero.slides`, `app.nero.edit`; Bestandsapps `studio.nerocut.app` (NeroCut) und
 `app.neroprint.mobile` (NeroPrint). Das Manifest listet diese Pakete im `<queries>`-Block, damit
 der Launcher ihren Installationsstatus unter Android 11+ abfragen darf.
 
@@ -71,6 +71,7 @@ Alle sind ZIP-Container (`packNeroFile`) mit `nero.json` und optionalen `assets/
 | `.nerotabelle` | NeroTabelle | `{title, activeSheet, sheets:[{name, cells, colWidths, rowHeights, merged, validations, conditional}]}` |
 | `.neronotizen` | NeroNotizen | `{title, sections:[{name, parentId, pages:[{blocks, strokes, tags, …}]}]}` + Assets |
 | `.neroslides` | NeroSlides | `{title, theme, slides:[{layout, elements, notes, transition, …}]}` + Bilder |
+| `.neroedit` | NeroEdit | `{width, height, activeLayerId, layers:[{id, name, visible, opacity, blend, asset}]}` + `layers/*.rgba` (RGBA-Pixelrohdaten je Ebene) |
 
 Import/Export:
 
@@ -78,35 +79,89 @@ Import/Export:
 - NeroTabelle: `.nerotabelle`, XLSX (OOXML), CSV, `.nerochart.json` (ChartSpec), SVG/PNG für Diagramme, PDF.
 - NeroNotizen: `.neronotizen`, PDF, HTML.
 - NeroSlides: `.neroslides`, PPTX (OOXML), PDF, Import aus `.nerotext` und `.nerochart.json`.
+- NeroEdit: `.neroedit`; Export als PNG/JPG (Canvas, bei JPG weißer Hintergrund) und PDF; Import
+  von PNG/JPG/WebP/BMP/GIF als neues Dokument (eine Ebene).
 
-## 5. Nero Launcher
+## 5. NeroEdit
+
+NeroEdit ist in drei Schichten aufgebaut:
+
+- **Kern (`src/core/*.ts`, framework-frei, vollständig unit-getestet):**
+  `color` (Hex/RGBA, Mischen, Luminanz), `blend` (Compositing mit 12 Blend-Modi, Alpha-Blending,
+  `putPixel` mit Maske), `draw` (Pinsel mit Härte/Deckkraft, Radierer, Linien, Farbeimer,
+  Verlauf, Rechteck/Ellipse/Linie), `selection` (Rechteck-, Ellipsen-, Lasso-, Zauberstabmaske,
+  Invertieren, Verschieben, Grenzen), `filters` (Helligkeit/Kontrast, Graustufen, Sepia,
+  Invertieren, Schwellenwert, Box-Blur, Schärfen, Verpixeln), `transform` (Spiegeln, Drehen 90°/180°,
+  bilineares Skalieren, Zuschneiden, Verschieben mit/ohne Auswahl, Ausschneiden), `history`
+  (Undo/Redo-Stapel mit Limit), `project` (`.neroedit` lesen/schreiben über den ZIP-Container).
+- **Editor (`src/editor.ts`):** Klasse `Editor` als beobachtbarer Zustand (Version, Abonnenten,
+  `useSyncExternalStore`-tauglich) mit Werkzeugen `move`, `marquee`, `ellipse-select`, `lasso`,
+  `wand`, `brush`, `pencil`, `eraser`, `bucket`, `gradient`, `eyedropper`, `text`, `rect`, `ellipse`,
+  `line`, `crop`, `hand`; Ebenenverwaltung (hinzufügen, duplizieren, verschieben, löschen,
+  zusammenführen, reduzieren, Sichtbarkeit, Deckkraft, Blend-Modus); Auswahloperationen
+  (alles, aufheben, umkehren, löschen, kopieren, ausschneiden, einfügen); Bildoperationen;
+  Zeigerlogik mit Vorschau (`preview`) und Text-Rasterizer-Hook (`textRasterizer`).
+- **Oberfläche (`src/App.tsx`, `src/components/*.tsx`):** Titelleiste, Menüleiste (Datei, Bearbeiten,
+  Auswahl, Bild, Filter), werkzeugabhängige Optionsleiste, Werkzeugleiste, CanvasStage (Anzeige,
+  Vorschau-Overlay, Zoom per Strg+Mausrad, Verschieben mit Leertaste/Hand), Ebenenpanel mit
+  Miniaturen, Dialoge (Neu, Größe, Filter, Einstellungen, Tastenkürzel, Autosave-Wiederherstellung),
+  Statusleiste, Toasts, Tastenkürzel. Anbindung an die Plattform: Öffnen/Speichern über `host`,
+  PNG/JPG/PDF-Export, Verlauf, Autosave, Einstellungen/Theme, Startargumente `--open`/`--recent`.
+
+Bekannte Grenzen: Ebenen werden nicht mit dem Verschieben-Werkzeug "gefree-transformt" (nur Pixel
+verschieben), kein Magnetisch-Lasso/Klonstempel/Textur, Text wird beim Klick als Pixel in die aktive
+Ebene gerastert (nicht nachträglich editierbar), Filter arbeiten auf der aktiven Ebene ohne
+Live-Vorschau. Große Dokumente sind auf 8192 × 8192 Pixel (16 Mio. Pixel) begrenzt.
+
+## 6. Nero Launcher
 
 Hauptprozess (`Apps/NeroLauncher/electron/main.cjs`):
 
-- App-Liste `electron/apps.cjs` (6 Programme inkl. Version, Installer, APK, Endungen).
+- App-Liste `electron/apps.cjs` (7 Programme inkl. Version, Installer, APK, Endungen), muss mit
+  `src/apps.ts` übereinstimmen (per Test abgesichert).
 - Statusermittlung: Windows-Registry (`HKCU`/`HKLM` Uninstall, Anzeigename „NeroText 1.0.0“),
   Standard-Installationsordner `%LOCALAPPDATA%\\Programs\\<App>`, portable Release-Datei für NeroCut,
   manuell gewählte Pfade (`%APPDATA%/NeroEcosystem/launcher.json`). Versionen aus der Registry,
   Größe durch rekursives Summieren des Installationsordners, Laufstatus über PowerShell-Prozessabfrage.
+  Zusätzlich liefert der Status `running` (Prozess vorhanden) und `windowOpen` (ein zugehöriger
+  Prozess hat ein sichtbares Hauptfenster). Bei portablen Apps hat der Entpack-Stub zunächst kein
+  Fenster; erst der gestartete Electron-Hauptprozess öffnet es (NeroCut entpackt ~315 MB, ca. 45–60 s).
 - Programmverwaltung: Start (getrennt mit `--open/--recent`, ohne interne Testvariablen zu vererben),
-  Schließen (CloseMainWindow + Warten auf Prozessende, optional erzwungen), Installieren/Aktualisieren/
+  Schließen (sendet `CloseMainWindow` nur an Prozesse mit Hauptfenster; berücksichtigt alle
+  zugehörigen Prozessnamen – Produktname, EXE-Name und portable Datei; wartet, versucht es erneut,
+  falls das Fenster erst während des Wartens erscheint, und beendet nur dann zwangsweise, wenn kein
+  Fenster existiert, z. B. einen noch entpackenden portablen Stub; optional erzwungen), Installieren/Aktualisieren/
   Reparieren (NSIS `/S` über PowerShell `Start-Process -Wait`, bei vorhandener Installation zuerst
   sauberer Uninstall und danach frische Installation, Erfolgskontrolle über Rescan), Deinstallieren
   (Uninstaller `/S`, Warten, Reste im Programmordner entfernen). NeroCut (portabel) wird als Kopie
   nach `%LOCALAPPDATA%\\Programs\\NeroCut` installiert und bekommt eine Desktop-Verknüpfung.
 - Release-Ordner: Standard aus `launcher-defaults.json` (Build-Maschine), `Documents/NeroEcosystem/Releases/Windows`,
   Umgebungsvariable `NERO_RELEASES_DIR` oder per Dialog wählbar.
+- Pfadwahl (`nero:launcher:select-exe`, `select-release-dir`): Dialog oder – für Automatisierung –
+  `payload.path` ohne Dialog (`''` setzt einen eigenen Programm-Pfad zurück). Ungültige Pfade werden
+  abgelehnt.
 - Backup: ZIP aus `%APPDATA%/NeroEcosystem` nach `Dokumente/NeroEcosystem/Backups` (PowerShell
-  `Compress-Archive`), Wiederherstellung per `Expand-Archive`.
-- Dateisuche: rekursiver Scan von `Dokumente/NeroEcosystem` nach bekannten Nero-Endungen.
+  `Compress-Archive`, eindeutiger Zeitstempel im Namen, Erfolgsprüfung über `NERO_OK`), Wiederherstellung
+  per `Expand-Archive`; Backup-Namen werden gegen Pfad-Ausbruch geprüft (`^[a-zA-Z0-9._-]+\.zip$`,
+  kein `..`) und müssen im Backups-Ordner existieren.
+- Dateisuche: rekursiver Scan von `Dokumente/NeroEcosystem` (bis Tiefe 5, maximal 200 Treffer /
+  4000 Einträge) nach bekannten Nero-Endungen; der Ordner `Backups` und versteckte Ordner werden
+  übersprungen; Treffer werden dem Programm über die Endung zugeordnet.
+- Spiele & Programme: frei hinzufügbare Starts (`.exe`, `.lnk`, `.bat`, `.cmd`) in `extras.json` im
+  AppData-Ordner. IPC: `nero:launcher:extras-list/-pick/-add/-update/-remove/-launch/-close/-reveal`;
+  `list` liefert die Einträge als `extras`. Start mit Argumentzeile (Anführungszeichen gruppieren),
+  getrennt und ohne Testvariablen; Laufstatus über Prozessnamen, Schließen wie bei den Programmen
+  (`CloseMainWindow`, optional erzwungen), Zähler `launchCount`/`lastLaunchedAt`, Favoriten zuerst,
+  Icon über `app.getFileIcon`.
 - Renderer: Übersicht (Statistiken, Programm-Kacheln, Favoriten, zuletzt verwendete Projekte, Neuigkeiten),
   Projekte (Filter, Favoriten, entfernen, Verlauf löschen, Dateisuche), Programme (Verwaltung je App),
+  Spiele & Programme (Karten, Filter, Favorit, Starten, Schließen, Entfernen, Dialog zum Hinzufügen/Bearbeiten),
   Backup, Einstellungen (Profil, Theme, Akzentfarbe, Auto-Save, Verlauf, Favoriten).
 - Android-Launcher: erkennt installierte Apps über `NeroAndroid.isAppInstalled` und öffnet sie über
   `openApp`; Einstellungen und eigener Verlauf über die Plattform-APIs. Programmverwaltung/Backup
   sind auf Android nicht verfügbar (bewusst, da kein stiller Installer möglich ist).
 
-## 6. Build-Pipeline
+## 7. Build-Pipeline
 
 | Aufgabe | Befehl |
 | --- | --- |
@@ -119,14 +174,17 @@ Hauptprozess (`Apps/NeroLauncher/electron/main.cjs`):
 | Windows-Installer | `npm run dist:win` (erzeugt `Apps/<App>/release/<App>-Setup-<Version>.exe`) |
 | Android-APK | `node Tools/build-apk.mjs --app <id>` (aus `NeroEcosystem/`) |
 | Icons erzeugen | `node Tools/make-icons.mjs` |
+| Launcher-Integrationstest | `node Tests/smoke/run-launcher-suite.mjs` (aus `NeroEcosystem/`, Details in `Tests/smoke/README.md`) |
 
 `Tools/apps.json` ist die zentrale Liste für APK-Builder, Icons und Paketnamen.
 
-## 7. Datenhaltung
+## 8. Datenhaltung
 
 - Gemeinsame Einstellungen/Verlauf/Autosaver: `%APPDATA%/NeroEcosystem/` (Windows), Datei
   `platform.json` und Ordner `kv/`.
 - Dokumente: Standard-Speicherort `Dokumente/NeroEcosystem/<App>`; Verlaufseinträge speichern den
   tatsächlichen Pfad.
 - Backups: `Dokumente/NeroEcosystem/Backups/*.zip`.
+- Spiele & Programme des Launchers: `%APPDATA%/NeroEcosystem/extras.json` (wird mitgesichert,
+  da die Datei im AppData-Ordner liegt).
 - Android: App-interner Speicher (IndexedDB/localStorage je App), Exporte nach `Download/`.

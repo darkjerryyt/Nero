@@ -1,0 +1,599 @@
+/* ==================================================================
+   NeroEdit – Bildbearbeitung
+   Baut auf dem gemeinsamen Design-System auf (theme.css).
+   ================================================================== */
+
+.editor-app {
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  user-select: none;
+}
+
+.editor-app .grow {
+  flex: 1 1 auto;
+}
+
+.editor-app input[type='range'] {
+  accent-color: var(--accent);
+}
+
+/* ------------------------- Titelleiste ------------------------- */
+
+.ed-docname {
+  flex: 1 1 auto;
+  min-width: 0;
+  text-align: center;
+  font-size: 12.5px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 0 12px;
+}
+
+/* ------------------------- Menüleiste ------------------------- */
+
+.ed-menubar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  padding: 6px 10px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+}
+
+.ed-menugroup {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding-right: 10px;
+  border-right: 1px solid var(--line);
+}
+
+.ed-menugroup:last-child {
+  border-right: none;
+  padding-right: 0;
+}
+
+.ed-menubar .n-btn.sm {
+  gap: 5px;
+  white-space: nowrap;
+}
+
+/* ------------------------- Optionsleiste ------------------------- */
+
+.ed-optionsbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  min-height: 46px;
+  padding: 6px 12px;
+  background: var(--bg2);
+  border-bottom: 1px solid var(--line);
+}
+
+.ed-color-pair {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.ed-swatch {
+  position: relative;
+  display: inline-block;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  border: 2px solid var(--line2);
+  box-shadow: var(--shadow-sm);
+  cursor: pointer;
+  overflow: hidden;
+}
+
+.ed-swatch.fg {
+  border-color: var(--accent);
+  box-shadow: var(--accent-glow);
+}
+
+.ed-swatch input[type='color'] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+  border: none;
+  padding: 0;
+}
+
+.ed-swatches {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.ed-swatch-btn {
+  width: 17px;
+  height: 17px;
+  padding: 0;
+  border-radius: 5px;
+  border: 1px solid var(--line2);
+  cursor: pointer;
+  transition: transform 0.1s ease;
+}
+
+.ed-swatch-btn:hover {
+  transform: scale(1.18);
+  z-index: 1;
+}
+
+.ed-opt {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.ed-opt input[type='range'] {
+  width: 96px;
+}
+
+.ed-opt .n-mono {
+  min-width: 38px;
+  color: var(--text);
+}
+
+.ed-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--text);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.ed-check input[type='checkbox'] {
+  accent-color: var(--accent);
+}
+
+.ed-seg {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 9px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+}
+
+.ed-seg .n-btn {
+  border-radius: 7px;
+  border: none;
+}
+
+.ed-textinput {
+  width: 220px;
+  height: 30px;
+}
+
+.ed-num {
+  width: 68px;
+  height: 30px;
+}
+
+.ed-toolhint {
+  margin-left: auto;
+  max-width: 420px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11.5px;
+}
+
+/* ------------------------- Arbeitsbereich ------------------------- */
+
+.ed-main {
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  position: relative;
+}
+
+.ed-toolrail {
+  width: 56px;
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 6px 6px;
+  background: var(--panel);
+  border-right: 1px solid var(--line);
+  overflow-y: auto;
+}
+
+.ed-tool {
+  position: relative;
+  flex: 0 0 auto;
+  width: 43px;
+  height: 41px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+}
+
+.ed-tool:hover {
+  background: var(--panel3);
+  color: var(--text);
+}
+
+.ed-tool.active {
+  background: var(--accent-dim-2);
+  border-color: rgba(0, 255, 0, 0.45);
+  color: var(--accent);
+  box-shadow: var(--accent-glow);
+}
+
+.ed-tool-key {
+  position: absolute;
+  right: 4px;
+  bottom: 1px;
+  font-family: var(--mono);
+  font-size: 8px;
+  line-height: 1;
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+/* ------------------------- Zeichenfläche ------------------------- */
+
+.stage-scroll {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  background-color: var(--bg2);
+  background-image: radial-gradient(rgba(140, 200, 170, 0.08) 1px, transparent 1px);
+  background-size: 18px 18px;
+  overscroll-behavior: contain;
+}
+
+:root[data-theme='light'] .stage-scroll {
+  background-image: radial-gradient(rgba(20, 60, 40, 0.12) 1px, transparent 1px);
+}
+
+.stage-scroll.panning {
+  cursor: grabbing;
+}
+
+.stage-inner {
+  margin: auto;
+  padding: 28px;
+  display: flex;
+  flex: 0 0 auto;
+}
+
+.canvas-frame {
+  position: relative;
+  flex: 0 0 auto;
+  overflow: hidden;
+  background-color: #ffffff;
+  background-image: linear-gradient(45deg, #d5dcd8 25%, transparent 25%),
+    linear-gradient(-45deg, #d5dcd8 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #d5dcd8 75%),
+    linear-gradient(-45deg, transparent 75%, #d5dcd8 75%);
+  background-size: 16px 16px;
+  background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+  box-shadow: 0 0 0 1px var(--line2), var(--shadow);
+}
+
+/* ------------------------- Ebenen ------------------------- */
+
+.layers-panel {
+  width: 272px;
+  flex: 0 0 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--panel);
+  border-left: 1px solid var(--line);
+}
+
+.layers-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 10px;
+  border-bottom: 1px solid var(--line);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.layers-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px;
+}
+
+.layer-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 6px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: background 0.12s ease, border-color 0.12s ease;
+}
+
+.layer-row:hover {
+  background: var(--panel2);
+}
+
+.layer-row.active {
+  background: var(--accent-dim);
+  border-color: rgba(0, 255, 0, 0.35);
+}
+
+.layer-row.layer-off {
+  opacity: 0.55;
+}
+
+.layer-thumb {
+  width: 44px;
+  height: 44px;
+  flex: 0 0 auto;
+  border-radius: 6px;
+  border: 1px solid var(--line2);
+  background-color: #ffffff;
+  background-image: linear-gradient(45deg, #d5dcd8 25%, transparent 25%),
+    linear-gradient(-45deg, #d5dcd8 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #d5dcd8 75%),
+    linear-gradient(-45deg, transparent 75%, #d5dcd8 75%);
+  background-size: 10px 10px;
+  background-position: 0 0, 0 5px, 5px -5px, -5px 0;
+}
+
+.layer-name-wrap {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.layer-name {
+  font-size: 12.5px;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.layer-rename {
+  height: 26px;
+  padding: 2px 6px;
+  font-size: 12.5px;
+}
+
+.layer-sub {
+  font-size: 10.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.layers-controls {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 9px 10px 10px;
+  border-top: 1px solid var(--line);
+  background: var(--panel2);
+}
+
+.layers-opt {
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.layers-opt input[type='range'] {
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 60px;
+}
+
+.layers-opt .n-mono {
+  min-width: 34px;
+  text-align: right;
+}
+
+.layers-opt .n-select {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 28px;
+  padding: 2px 6px;
+  font-size: 12px;
+}
+
+.layers-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.layers-buttons .n-btn.sm {
+  font-size: 11.5px;
+  padding: 3px 8px;
+}
+
+/* ------------------------- Statusleiste ------------------------- */
+
+.ed-statusbar {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 0 12px;
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.ed-statusbar .status-dot.ok {
+  background: var(--accent);
+  box-shadow: 0 0 8px rgba(0, 255, 0, 0.6);
+}
+
+.ed-zoom {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.ed-zoom .n-btn.sm {
+  padding: 2px 7px;
+  font-size: 11.5px;
+}
+
+.ed-zoom .n-mono {
+  min-width: 42px;
+  text-align: center;
+  color: var(--text);
+}
+
+/* ------------------------- Dialoge ------------------------- */
+
+.ed-dialog {
+  width: min(540px, 94vw);
+}
+
+.ed-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ed-preset-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 6px;
+}
+
+.ed-preset-grid .n-btn {
+  justify-content: flex-start;
+  font-size: 12px;
+  height: auto;
+  padding: 6px 9px;
+  white-space: normal;
+  text-align: left;
+}
+
+.ed-color-input {
+  width: 46px;
+  height: 32px;
+  padding: 2px;
+  border-radius: 8px;
+  border: 1px solid var(--line2);
+  background: var(--panel);
+  cursor: pointer;
+}
+
+.ed-shortcuts {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ed-shortcut-row {
+  display: grid;
+  grid-template-columns: 210px 1fr;
+  gap: 10px;
+  align-items: start;
+}
+
+.ed-kbd {
+  display: inline-block;
+  padding: 2px 7px;
+  border-radius: 6px;
+  border: 1px solid var(--line2);
+  background: var(--panel3);
+  font-size: 11px;
+  color: var(--text);
+  white-space: normal;
+  line-height: 1.5;
+}
+
+/* ------------------------- Schmale Fenster / Mobil ------------------------- */
+
+@media (max-width: 1180px) {
+  .ed-toolhint {
+    display: none;
+  }
+  .layers-panel {
+    width: 240px;
+  }
+}
+
+@media (max-width: 860px) {
+  .ed-main {
+    flex-direction: column;
+  }
+  .ed-toolrail {
+    flex-direction: row;
+    width: auto;
+    padding: 5px 6px;
+    border-right: none;
+    border-bottom: 1px solid var(--line);
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+  .stage-scroll {
+    min-height: 220px;
+  }
+  .stage-inner {
+    padding: 14px;
+  }
+  .layers-panel {
+    width: auto;
+    max-height: 36vh;
+    border-left: none;
+    border-top: 1px solid var(--line);
+  }
+  .layers-list {
+    max-height: 120px;
+  }
+  .ed-textinput {
+    width: 160px;
+  }
+  .ed-docname {
+    display: none;
+  }
+  .ed-shortcut-row {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+  .ed-menubar {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+  }
+  .ed-menugroup {
+    flex: 0 0 auto;
+  }
+}

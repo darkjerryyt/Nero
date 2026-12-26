@@ -1,8 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AppWindow,
   Archive,
   AlertTriangle,
   ArrowRight,
+  Gamepad2,
+  Paintbrush,
+  Pencil,
+  Plus,
   Boxes,
   CheckCircle2,
   Clapperboard,
@@ -53,11 +58,11 @@ import {
 } from '@nero/platform';
 import { APPS, APP_BY_ID, type AppDefinition } from './apps';
 import * as api from './launcher-api';
-import type { AppStatus, FoundFile, LauncherState } from './launcher-api';
+import type { AppStatus, ExtraItem, FoundFile, LauncherState } from './launcher-api';
 
 const log = createLogger('launcher');
 
-type TabId = 'home' | 'projects' | 'apps' | 'backup' | 'settings';
+type TabId = 'home' | 'projects' | 'apps' | 'extras' | 'backup' | 'settings';
 
 interface ToastItem {
   id: number;
@@ -73,11 +78,25 @@ interface ConfirmState {
   action: () => Promise<void> | void;
 }
 
+interface ExtraDialogState {
+  mode: 'add' | 'edit';
+  id?: string;
+  name: string;
+  path: string;
+  args: string;
+  kind: 'game' | 'program';
+}
+
 const NEWS = [
   {
     date: 'Dezember 2026',
+    title: 'Neu: NeroEdit und der Spiele- & Programm-Launcher',
+    text: 'NeroEdit 1.0.0 ergänzt die Suite um Bildbearbeitung mit Ebenen, Auswahlwerkzeugen, Pinseln, Filtern und dem .neroedit-Format. Im neuen Tab „Spiele & Programme“ lassen sich eigene Spiele und Programme hinzufügen, starten, schließen und verwalten.',
+  },
+  {
+    date: 'Dezember 2026',
     title: 'NERO ECOSYSTEM 1.0.0 veröffentlicht',
-    text: 'NeroText, NeroTabelle, NeroNotizen und NeroSlides starten in Version 1.0.0. NeroCut (0.3.1 / Android 0.1.1) und NeroPrint (1.1.0) sind über den Launcher integriert.',
+    text: 'NeroText, NeroTabelle, NeroNotizen, NeroSlides und NeroEdit starten in Version 1.0.0. NeroCut (0.3.1 / Android 0.1.1) und NeroPrint (1.1.0) sind über den Launcher integriert.',
   },
   {
     date: 'Dezember 2026',
@@ -101,9 +120,11 @@ function AppGlyph({ app, size = 22 }: { app: AppDefinition; size?: number }) {
           ? NotebookPen
           : app.iconKey === 'slides'
             ? Presentation
-            : app.iconKey === 'cut'
-              ? Clapperboard
-              : Boxes;
+            : app.iconKey === 'edit'
+              ? Paintbrush
+              : app.iconKey === 'cut'
+                ? Clapperboard
+                : Boxes;
   return (
     <span className="app-glyph" style={{ ['--tile-accent' as string]: app.accent }}>
       <Icon size={size} />
@@ -222,6 +243,8 @@ export default function App() {
   const [confirm, setConfirm] = useState<ConfirmState | null>(null);
   const [files, setFiles] = useState<FoundFile[]>([]);
   const [filesLoading, setFilesLoading] = useState(false);
+  const [extraFilter, setExtraFilter] = useState<'all' | 'game' | 'program'>('all');
+  const [extraDialog, setExtraDialog] = useState<ExtraDialogState | null>(null);
   const toastSeq = useRef(1);
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
@@ -275,6 +298,17 @@ export default function App() {
 
   const apps: AppStatus[] = status?.apps ?? APPS.map((a) => ({ ...a, installed: false, runnable: false, running: false, exePath: null, installDir: null, installedVersion: null, sizeBytes: 0, source: 'none', uninstaller: null, installerPath: null, installerAvailable: false, portableAvailable: false, apkPath: null }));
 
+  const extras: ExtraItem[] = status?.extras ?? [];
+  const filterExtra = (list: ExtraItem[]): ExtraItem[] => {
+    const k = extraFilter;
+    const q = query.trim().toLowerCase();
+    return list.filter((e) => {
+      if (k === 'game' && e.kind !== 'game') return false;
+      if (k === 'program' && e.kind !== 'program') return false;
+      if (!q) return true;
+      return e.name.toLowerCase().includes(q) || e.path.toLowerCase().includes(q) || (e.args || '').toLowerCase().includes(q);
+    });
+  };
   const favoriteIds = settings.favorites;
   const installedCount = apps.filter((a) => a.installed || a.runnable).length;
   const favoriteApps = apps.filter((a) => favoriteIds.includes(a.id as NeroSettings['favorites'][number]));
@@ -390,6 +424,98 @@ export default function App() {
     await refresh();
   }
 
+  /* ------------------------- Spiele & Programme ------------------------- */
+
+  async function handlePickExtra() {
+    const res = await api.pickExtra();
+    if (res.cancelled) return;
+    if (!res.ok || !res.path) {
+      toast(res.error || 'Auswahl fehlgeschlagen.', 'err');
+      return;
+    }
+    setExtraDialog({
+      mode: 'add',
+      name: res.name || '',
+      path: res.path,
+      args: '',
+      kind: res.kind === 'game' ? 'game' : 'program',
+    });
+  }
+
+  async function chooseExtraFile() {
+    const res = await api.pickExtra();
+    if (res.cancelled || !res.ok || !res.path) return;
+    const pickedPath = res.path;
+    setExtraDialog((prev) =>
+      prev
+        ? {
+            ...prev,
+            path: pickedPath,
+            name: prev.name.trim() ? prev.name : res.name || '',
+            kind: prev.mode === 'add' ? (res.kind === 'game' ? 'game' : 'program') : prev.kind,
+          }
+        : prev,
+    );
+  }
+
+  async function saveExtraDialog() {
+    if (!extraDialog) return;
+    const d = extraDialog;
+    if (!d.path.trim()) {
+      toast('Bitte eine Programmdatei wählen.', 'warn');
+      return;
+    }
+    const res =
+      d.mode === 'add'
+        ? await api.addExtra({ path: d.path.trim(), name: d.name.trim(), args: d.args, kind: d.kind })
+        : await api.updateExtra(d.id!, { name: d.name.trim(), args: d.args, kind: d.kind, path: d.path.trim() });
+    if (res.ok) {
+      toast(d.mode === 'add' ? `„${d.name.trim() || d.path}“ hinzugefügt.` : 'Eintrag gespeichert.');
+      setExtraDialog(null);
+    } else {
+      toast(res.error || 'Speichern fehlgeschlagen.', 'err');
+    }
+    await refresh();
+  }
+
+  async function handleExtraPatch(id: string, patch: api.ExtraPatch) {
+    const res = await api.updateExtra(id, patch);
+    if (!res.ok) toast(res.error || 'Aktualisierung fehlgeschlagen.', 'err');
+    await refresh();
+  }
+
+  async function handleLaunchExtra(ex: ExtraItem) {
+    setBusyKey(`extra-launch:${ex.id}`);
+    const res = await api.launchExtra(ex.id);
+    if (!res.ok) toast(res.error || 'Start fehlgeschlagen.', 'err');
+    else toast(res.message || `${ex.name} wird gestartet …`);
+    setBusyKey(null);
+    setTimeout(() => void refresh(), 1500);
+  }
+
+  async function handleCloseExtra(ex: ExtraItem) {
+    setBusyKey(`extra-close:${ex.id}`);
+    const res = await api.closeExtra(ex.id);
+    if (res.ok) toast(res.message || `${ex.name} wurde geschlossen.`, res.stillRunning ? 'warn' : 'ok');
+    else toast(res.error || 'Schließen fehlgeschlagen.', 'err');
+    setBusyKey(null);
+    await refresh();
+  }
+
+  function askRemoveExtra(ex: ExtraItem) {
+    setConfirm({
+      title: 'Eintrag entfernen',
+      text: `„${ex.name}“ wird aus dem Spiele- & Programm-Launcher entfernt. Die Datei selbst bleibt auf dem Computer erhalten.`,
+      label: 'Entfernen',
+      danger: true,
+      action: async () => {
+        const res = await api.removeExtra(ex.id);
+        toast(res.ok ? res.message || 'Eintrag entfernt.' : res.error || 'Entfernen fehlgeschlagen.', res.ok ? 'ok' : 'err');
+        await refresh();
+      },
+    });
+  }
+
   async function handleReveal(app: AppStatus) {
     const res = await api.revealApp(app.id);
     if (!res.ok) toast(res.error || 'Pfad nicht gefunden.', 'warn');
@@ -478,6 +604,7 @@ export default function App() {
     { id: 'home', label: 'Übersicht', icon: <LayoutDashboard size={16} /> },
     { id: 'projects', label: 'Projekte', icon: <FolderKanban size={16} />, badge: recents.length },
     { id: 'apps', label: 'Programme', icon: <Boxes size={16} /> },
+    { id: 'extras', label: 'Spiele & Programme', icon: <Gamepad2 size={16} />, badge: extras.length },
     { id: 'backup', label: 'Backup', icon: <Archive size={16} /> },
     { id: 'settings', label: 'Einstellungen', icon: <SettingsIcon size={16} /> },
   ];
@@ -557,6 +684,10 @@ export default function App() {
                 <div className="stat-card">
                   <div className="stat-value">{favoriteIds.length}</div>
                   <div className="stat-label">Favoriten</div>
+                </div>
+                <div className="stat-card">
+                  <div className="stat-value">{extras.length}</div>
+                  <div className="stat-label">Spiele & Programme</div>
                 </div>
               </div>
             </section>
@@ -993,6 +1124,165 @@ export default function App() {
           </div>
         )}
 
+        {/* ============================ SPIELE & PROGRAMME ============================ */}
+        {tab === 'extras' && (
+          <div className="page">
+            <div className="page-head">
+              <div>
+                <h1>Spiele & Programme</h1>
+                <p className="n-muted">
+                  Eigene Spiele und Programme an einem Ort starten: Datei oder Verknüpfung hinzufügen, Argumente und Favoriten
+                  verwalten, schließen und wieder entfernen. Die Einträge werden lokal in{' '}
+                  <span className="n-mono">extras.json</span> gespeichert und sind im Backup enthalten.
+                </p>
+              </div>
+              {host.isDesktop && (
+                <div className="n-row">
+                  <button type="button" className="n-btn primary" onClick={() => void handlePickExtra()}>
+                    <Plus size={15} /> Spiel oder Programm hinzufügen
+                  </button>
+                  <button type="button" className="n-btn ghost" onClick={() => void refresh()}>
+                    <RefreshCw size={14} /> Aktualisieren
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {!host.isDesktop ? (
+              <div className="n-panel n-muted">
+                Der Spiele- & Programm-Launcher steht in der Windows-Version bereit. Auf Android startest du Spiele und Apps direkt
+                über den Startbildschirm.
+              </div>
+            ) : extras.length === 0 ? (
+              <div className="n-empty n-panel">
+                <div className="n-empty-icon">
+                  <Gamepad2 size={24} />
+                </div>
+                <div>
+                  Noch keine eigenen Spiele oder Programme. Wähle eine .exe-Datei oder Verknüpfung (.lnk) aus – der Launcher merkt
+                  sich Name, Symbol, Startanzahl und Favoriten.
+                </div>
+              </div>
+            ) : (
+              <>
+                <div className="filter-row">
+                  {(
+                    [
+                      ['all', 'Alle'],
+                      ['game', 'Spiele'],
+                      ['program', 'Programme'],
+                    ] as const
+                  ).map(([k, label]) => (
+                    <button
+                      key={k}
+                      type="button"
+                      className={`filter-chip ${extraFilter === k ? 'active' : ''}`}
+                      onClick={() => setExtraFilter(k)}
+                    >
+                      {label} <span>{k === 'all' ? extras.length : extras.filter((e) => e.kind === k).length}</span>
+                    </button>
+                  ))}
+                </div>
+                {filterExtra(extras).length === 0 ? (
+                  <div className="n-panel n-small n-muted">Keine Einträge für diesen Filter.</div>
+                ) : (
+                  <div className="extra-grid">
+                    {filterExtra(extras).map((ex) => (
+                      <div key={ex.id} className={`extra-card n-panel ${ex.running ? 'running' : ''}`}>
+                        <div className="extra-head">
+                          <span className={`extra-icon ${ex.kind}`}>
+                            {ex.icon ? (
+                              <img src={ex.icon} alt="" />
+                            ) : ex.kind === 'game' ? (
+                              <Gamepad2 size={22} />
+                            ) : (
+                              <AppWindow size={22} />
+                            )}
+                          </span>
+                          <div className="extra-title">
+                            <div className="extra-name">{ex.name}</div>
+                            <div className="extra-badges">
+                              <span className={`n-badge ${ex.kind === 'game' ? 'ok' : ''}`}>{ex.kind === 'game' ? 'Spiel' : 'Programm'}</span>
+                              {ex.running && <span className="n-badge ok">Läuft</span>}
+                              {!ex.exists && <span className="n-badge warn">Datei fehlt</span>}
+                              {ex.favorite && (
+                                <span className="n-badge">
+                                  <Star size={11} fill="currentColor" /> Favorit
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            className={`n-btn icon ghost ${ex.favorite ? 'fav' : ''}`}
+                            title={ex.favorite ? 'Aus Favoriten entfernen' : 'Zu Favoriten hinzufügen'}
+                            onClick={() => void handleExtraPatch(ex.id, { favorite: !ex.favorite })}
+                          >
+                            <Star size={16} fill={ex.favorite ? 'currentColor' : 'none'} />
+                          </button>
+                        </div>
+                        <div className="extra-path n-mono n-small n-muted" title={ex.path}>
+                          {ex.path}
+                        </div>
+                        {ex.args && <div className="extra-args n-mono n-small n-muted">Argumente: {ex.args}</div>}
+                        <div className="extra-meta n-small n-muted">
+                          <span>{ex.launchCount ? `${ex.launchCount}× gestartet` : 'Noch nicht gestartet'}</span>
+                          {ex.lastLaunchedAt && (
+                            <>
+                              <span>·</span>
+                              <span>zuletzt {formatDate(ex.lastLaunchedAt)}</span>
+                            </>
+                          )}
+                        </div>
+                        <div className="extra-actions">
+                          <button
+                            type="button"
+                            className="n-btn primary sm"
+                            disabled={!ex.runnable || busyKey === `extra-launch:${ex.id}`}
+                            onClick={() => void handleLaunchExtra(ex)}
+                          >
+                            {busyKey === `extra-launch:${ex.id}` ? <RefreshCw size={14} className="n-spin" /> : <Play size={14} />} Starten
+                          </button>
+                          {ex.running && (
+                            <button
+                              type="button"
+                              className="n-btn sm"
+                              disabled={busyKey === `extra-close:${ex.id}`}
+                              onClick={() => void handleCloseExtra(ex)}
+                            >
+                              {busyKey === `extra-close:${ex.id}` ? <RefreshCw size={14} className="n-spin" /> : <Power size={14} />} Schließen
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            className="n-btn sm ghost"
+                            onClick={() =>
+                              setExtraDialog({ mode: 'edit', id: ex.id, name: ex.name, path: ex.path, args: ex.args || '', kind: ex.kind })
+                            }
+                          >
+                            <Pencil size={14} /> Bearbeiten
+                          </button>
+                          <button
+                            type="button"
+                            className="n-btn icon sm ghost"
+                            title="Im Ordner zeigen"
+                            onClick={() => void api.revealExtra(ex.id).then((r) => !r.ok && toast(r.error || 'Datei nicht gefunden.', 'warn'))}
+                          >
+                            <FolderOpen size={15} />
+                          </button>
+                          <button type="button" className="n-btn icon sm ghost" title="Entfernen" onClick={() => askRemoveExtra(ex)}>
+                            <Trash2 size={15} />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+        )}
+
         {/* ============================ BACKUP ============================ */}
         {tab === 'backup' && (
           <div className="page">
@@ -1285,6 +1575,83 @@ export default function App() {
                 }}
               >
                 {confirm.label}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {extraDialog && (
+        <div className="n-backdrop" onClick={() => setExtraDialog(null)}>
+          <div className="n-dialog" onClick={(e) => e.stopPropagation()}>
+            <div className="n-dialog-head">
+              <span>{extraDialog.mode === 'add' ? 'Spiel oder Programm hinzufügen' : 'Eintrag bearbeiten'}</span>
+              <button type="button" className="n-btn icon ghost sm" onClick={() => setExtraDialog(null)}>
+                <X size={16} />
+              </button>
+            </div>
+            <div className="n-dialog-body extra-form">
+              <div className="n-field">
+                <label htmlFor="extra-path">Datei (.exe, .lnk, .bat, .cmd)</label>
+                <div className="n-row">
+                  <input
+                    id="extra-path"
+                    className="n-input n-mono"
+                    value={extraDialog.path}
+                    onChange={(e) => setExtraDialog({ ...extraDialog, path: e.target.value })}
+                    placeholder="C:\...\Spiel.exe"
+                  />
+                  <button type="button" className="n-btn" onClick={() => void chooseExtraFile()}>
+                    Datei wählen…
+                  </button>
+                </div>
+              </div>
+              <div className="n-field">
+                <label htmlFor="extra-name">Name</label>
+                <input
+                  id="extra-name"
+                  className="n-input"
+                  value={extraDialog.name}
+                  onChange={(e) => setExtraDialog({ ...extraDialog, name: e.target.value })}
+                  placeholder="Name im Launcher"
+                />
+              </div>
+              <div className="n-field">
+                <label>Art</label>
+                <div className="segmented">
+                  <button
+                    type="button"
+                    className={`n-btn ${extraDialog.kind === 'game' ? 'active' : ''}`}
+                    onClick={() => setExtraDialog({ ...extraDialog, kind: 'game' })}
+                  >
+                    <Gamepad2 size={15} /> Spiel
+                  </button>
+                  <button
+                    type="button"
+                    className={`n-btn ${extraDialog.kind === 'program' ? 'active' : ''}`}
+                    onClick={() => setExtraDialog({ ...extraDialog, kind: 'program' })}
+                  >
+                    <AppWindow size={15} /> Programm
+                  </button>
+                </div>
+              </div>
+              <div className="n-field">
+                <label htmlFor="extra-args">Argumente (optional, nur für .exe)</label>
+                <input
+                  id="extra-args"
+                  className="n-input n-mono"
+                  value={extraDialog.args}
+                  onChange={(e) => setExtraDialog({ ...extraDialog, args: e.target.value })}
+                  placeholder='z. B. --fullscreen "Mein Spiel"'
+                />
+              </div>
+            </div>
+            <div className="n-dialog-foot">
+              <button type="button" className="n-btn" onClick={() => setExtraDialog(null)}>
+                Abbrechen
+              </button>
+              <button type="button" className="n-btn primary" onClick={() => void saveExtraDialog()}>
+                {extraDialog.mode === 'add' ? 'Hinzufügen' : 'Speichern'}
               </button>
             </div>
           </div>

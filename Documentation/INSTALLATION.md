@@ -15,12 +15,17 @@ Windows 10/11 x64. Keine Internetverbindung nötig.
 2. Nero Launcher öffnen. Der Launcher findet die Release-Pakete automatisch unter
    `NeroEcosystem/Releases/Windows`. Falls nicht: Tab **Programme** → **Ordner wählen** → auf
    `Releases/Windows` zeigen.
-3. Im Tab **Programme** bei NeroText, NeroTabelle, NeroNotizen, NeroSlides und NeroPrint auf
+3. Im Tab **Programme** bei NeroText, NeroTabelle, NeroNotizen, NeroSlides, NeroEdit und NeroPrint auf
    **Installieren** klicken. NeroCut ist portabel und wird per **Installieren** als Kopie nach
    `%LOCALAPPDATA%\Programs\NeroCut` übernommen (Desktop-Verknüpfung inklusive) oder direkt aus
-   dem Release-Ordner gestartet.
+   dem Release-Ordner gestartet. Hinweis: Die portable NeroCut-Datei ist ca. 315 MB groß und wird bei
+   jedem Start in einen Temp-Ordner entpackt; bis zum ersten Fenster dauert es daher etwa 45–60 s.
 4. **Starten**, **Schließen**, **Aktualisieren**, **Reparieren** (Programmdateien neu installieren,
    Einstellungen und Dokumente bleiben erhalten) und **Deinstallieren** stehen pro Programm bereit.
+5. Tab **Spiele & Programme**: eigene Spiele oder Anwendungen über **Hinzufügen** auswählen
+   (EXE, Verknüpfung, BAT/CMD), optional Startargumente (z. B. `"Zwei Worte" --demo`), Art Spiel/
+   Programm und Favorit festlegen. Karten bieten **Starten**, **Schließen**, **Bearbeiten**,
+   **Im Ordner zeigen** und **Entfernen** (die Datei selbst bleibt erhalten).
 
 Direktinstallation ohne Launcher: beliebigen `*-Setup-*.exe` installieren (stille Installation mit
 `/S`, z. B. `NeroText-Setup-1.0.0.exe /S`). NeroCut ist eine einzelne portable EXE.
@@ -31,7 +36,8 @@ Deinstallieren. NeroCut (portable Kopie) über den Launcher deinstallieren.
 ### Dateizuordnungen
 
 Die Installer registrieren Dateizuordnungen: `.nerotext`, `.docx` (NeroText), `.nerotabelle`,
-`.xlsx`, `.csv` (NeroTabelle), `.neronotizen` (NeroNotizen), `.neroslides`, `.pptx` (NeroSlides).
+`.xlsx`, `.csv` (NeroTabelle), `.neronotizen` (NeroNotizen), `.neroslides`, `.pptx` (NeroSlides),
+`.neroedit` (NeroEdit, zusätzlich PNG/JPG/WebP/BMP/GIF zum Öffnen).
 Verknüpfungen für die Bestandsapps NeroCut/NeroPrint bleiben unverändert.
 
 ### Wo liegen die Daten?

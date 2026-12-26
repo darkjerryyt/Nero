@@ -106,6 +106,7 @@ export const APP_NAMES: Record<NeroAppId, string> = {
   nerotabelle: 'NeroTabelle',
   neronotizen: 'NeroNotizen',
   neroslides: 'NeroSlides',
+  neroedit: 'NeroEdit',
   nerocut: 'NeroCut',
   neroprint: 'NeroPrint',
 };

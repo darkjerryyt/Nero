@@ -18,11 +18,14 @@ Apps/NeroLauncher/launcher-defaults.json
 # Große Binärartefakte (liegen lokal in Releases/, Prüfsummen in Releases/SHA256SUMS.txt)
 Releases/Windows/*.exe
 Releases/Android/*.apk
+Releases/Android/*.idsig
 Backups/*.tar.gz
 
 # Temporäre Testausgaben
 Tests/smoke/steps/out*.json
 Tests/smoke/steps/repair-exit.txt
+Tests/smoke/suite.log
+Tests/smoke/launcher-suite-raw.json
 
 # APK-Zwischenstände in den App-Ordnern
 Apps/*/.apk-build/

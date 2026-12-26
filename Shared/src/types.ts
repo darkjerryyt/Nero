@@ -4,6 +4,7 @@ export type NeroAppId =
   | 'nerotabelle'
   | 'neronotizen'
   | 'neroslides'
+  | 'neroedit'
   | 'nerocut'
   | 'neroprint';
 

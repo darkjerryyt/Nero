@@ -92,16 +92,21 @@ createNeroApp({
     /* ---------------- Windows-Abfragen ---------------- */
 
     function powershell(script, timeout = 20000) {
-      if (!isWin) return '';
+      const r = powershellFull(script, timeout);
+      return r.stdout;
+    }
+
+    function powershellFull(script, timeout = 20000) {
+      if (!isWin) return { stdout: '', stderr: '', status: -1 };
       try {
         const r = spawnSync(
           'powershell.exe',
           ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', script],
           { encoding: 'utf8', windowsHide: true, timeout },
         );
-        return (r.stdout || '').trim();
-      } catch {
-        return '';
+        return { stdout: (r.stdout || '').trim(), stderr: (r.stderr || '').trim(), status: r.status };
+      } catch (e) {
+        return { stdout: '', stderr: String((e && e.message) || e), status: -1 };
       }
     }
 
@@ -125,21 +130,32 @@ createNeroApp({
 
     const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-    function runningProcessNames() {
+    /**
+     * Liest laufende Nero*-Prozesse. `names` enthält alle Prozessnamen, `windowed` zusätzlich die
+     * Namen von Prozessen mit sichtbarem Hauptfenster (z. B. der Electron-Hauptprozess einer
+     * portablen App, während der Entpack-Stub selbst kein Fenster hat).
+     */
+    function runningProcessInfo() {
       const names = new Set();
-      if (!isWin) return names;
+      const windowed = new Set();
+      if (!isWin) return { names, windowed };
       // PowerShell statt tasklist: funktioniert auch zuverlässig in der verpackten App.
       const out = powershell(
-        "Get-Process | Where-Object { $_.ProcessName -like 'Nero*' } | Select-Object -ExpandProperty ProcessName",
+        "Get-Process | Where-Object { $_.ProcessName -like 'Nero*' } | ForEach-Object { $_.ProcessName + '|' + $(if ($_.MainWindowHandle -ne 0) { '1' } else { '0' }) }",
         10000,
       );
       for (const line of out.split(/\r?\n/)) {
-        const n = line.trim().toLowerCase();
-        if (n) {
-          names.add(n + '.exe');
-        }
+        const m = /^([^|]+)\|([01])$/.exec(line.trim());
+        if (!m) continue;
+        const n = m[1].trim().toLowerCase() + '.exe';
+        names.add(n);
+        if (m[2] === '1') windowed.add(n);
       }
-      return names;
+      return { names, windowed };
+    }
+
+    function runningProcessNames() {
+      return runningProcessInfo().names;
     }
 
     /** Startet einen NSIS-Installer still und wartet auf den Exit-Code (über PowerShell, wie ein manueller Start). */
@@ -194,7 +210,9 @@ createNeroApp({
     function scanApps() {
       const cfg = loadConfig();
       const regs = registryEntries();
-      const running = runningProcessNames();
+      const procInfo = runningProcessInfo();
+      const running = procInfo.names;
+      const windowed = procInfo.windowed;
       const relDir = effectiveReleaseDir();
 
       const apps = MANIFEST.map((app) => {
@@ -289,8 +307,12 @@ createNeroApp({
         }
 
         const processName = exePath ? path.basename(exePath).toLowerCase() : `${app.productName}.exe`.toLowerCase();
-        const runningNow =
-          running.has(processName) || running.has(`${app.productName}.exe`.toLowerCase());
+        const matchNames = new Set([processName, `${app.productName}.exe`.toLowerCase()]);
+        if (app.portable && app.portableExe) matchNames.add(app.portableExe.toLowerCase());
+        const runningNow = [...matchNames].some((n) => running.has(n));
+        // Sichtbares Hauptfenster vorhanden? (Bei portablen Apps hat der Entpack-Stub keins,
+        // erst der gestartete Electron-Hauptprozess öffnet das Fenster.)
+        const windowOpen = [...matchNames].some((n) => windowed.has(n));
 
         const installerPath = app.installer && relDir ? path.join(relDir, app.installer) : null;
         const installerAvailable = !!(installerPath && fs.existsSync(installerPath));
@@ -302,6 +324,7 @@ createNeroApp({
           installed,
           runnable: !!exePath,
           running: runningNow,
+          windowOpen,
           exePath,
           installDir,
           installedVersion,
@@ -366,13 +389,33 @@ createNeroApp({
 
     ipcMain.handle('nero:launcher:list', () => {
       const status = getStatus(true);
-      return { ...status, backups: listBackups() };
+      return { ...status, backups: listBackups(), extras: extrasWithStatus() };
     });
 
+    // payload.path (Text) setzt den Ordner ohne Dialog – für Automatisierung/Tests.
+    // payload.path === '' setzt den Ordner zurück.
     ipcMain.handle('nero:launcher:select-release-dir', async (_ev, payload) => {
+      const p = payload || {};
+      if (typeof p.path === 'string') {
+        const cfg = loadConfig();
+        if (!p.path.trim()) {
+          delete cfg.releaseDir;
+          saveConfig(cfg);
+          invalidate();
+          return { ok: true, cleared: true, releaseDir: effectiveReleaseDir() };
+        }
+        const dir = p.path.trim();
+        if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) {
+          return { ok: false, error: 'Ordner nicht gefunden.' };
+        }
+        cfg.releaseDir = dir;
+        saveConfig(cfg);
+        invalidate();
+        return { ok: true, releaseDir: dir };
+      }
       const res = await dialog.showOpenDialog({
         title: 'Ordner der Nero-Installationspakete wählen (Releases\\Windows)',
-        defaultPath: payload && payload.current ? payload.current : docsRoot(),
+        defaultPath: p.current ? p.current : docsRoot(),
         properties: ['openDirectory'],
       });
       if (res.canceled || !res.filePaths.length) return { cancelled: true };
@@ -380,25 +423,45 @@ createNeroApp({
       cfg.releaseDir = res.filePaths[0];
       saveConfig(cfg);
       invalidate();
-      return { releaseDir: cfg.releaseDir };
+      return { ok: true, releaseDir: cfg.releaseDir };
     });
 
+    // payload.path (Text) setzt die Programmdatei ohne Dialog; payload.path === '' entfernt den eigenen Pfad.
     ipcMain.handle('nero:launcher:select-exe', async (_ev, payload) => {
-      const appId = payload && payload.appId;
+      const p = payload || {};
+      const appId = p.appId;
       const appDef = MANIFEST.find((a) => a.id === appId);
       if (!appDef) return { ok: false, error: 'Unbekannte App' };
-      const res = await dialog.showOpenDialog({
-        title: `Programmdatei für ${appDef.name} wählen`,
-        properties: ['openFile'],
-        filters: [{ name: 'Programm', extensions: ['exe'] }],
-      });
-      if (res.canceled || !res.filePaths.length) return { cancelled: true };
+      let chosen = '';
+      if (typeof p.path === 'string') {
+        if (!p.path.trim()) {
+          const cfg = loadConfig();
+          if (cfg.paths) {
+            delete cfg.paths[appId];
+            saveConfig(cfg);
+          }
+          invalidate();
+          return { ok: true, cleared: true };
+        }
+        chosen = p.path.trim();
+        if (!fs.existsSync(chosen) || !fs.statSync(chosen).isFile()) {
+          return { ok: false, error: 'Programmdatei nicht gefunden.' };
+        }
+      } else {
+        const res = await dialog.showOpenDialog({
+          title: `Programmdatei für ${appDef.name} wählen`,
+          properties: ['openFile'],
+          filters: [{ name: 'Programm', extensions: ['exe'] }],
+        });
+        if (res.canceled || !res.filePaths.length) return { cancelled: true };
+        chosen = res.filePaths[0];
+      }
       const cfg = loadConfig();
       cfg.paths = cfg.paths || {};
-      cfg.paths[appId] = res.filePaths[0];
+      cfg.paths[appId] = chosen;
       saveConfig(cfg);
       invalidate();
-      return { ok: true, exePath: res.filePaths[0] };
+      return { ok: true, exePath: chosen };
     });
 
     ipcMain.handle('nero:launcher:launch', async (_ev, payload) => {
@@ -434,26 +497,80 @@ createNeroApp({
       const app = findApp(payload && payload.appId);
       if (!app) return { ok: false, error: 'Unbekannte App' };
       if (!app.running) return { ok: true, message: `${app.name} läuft nicht.` };
-      const procName = app.exePath ? path.basename(app.exePath).replace(/\.exe$/i, '') : app.productName;
+      // Mögliche Prozessnamen sammeln: Programmname, EXE-Name und portable Datei
+      // (der Entpack-Stub einer portablen App heißt anders als der spätere App-Prozess).
+      const names = new Set([app.productName, `${app.productName}.exe`]);
+      if (app.exePath) names.add(path.basename(app.exePath).replace(/\.exe$/i, ''));
+      if (app.portable && app.portableExe) names.add(path.basename(app.portableExe).replace(/\.exe$/i, ''));
+      const procNames = [...names].filter((n) => n && /^[a-z0-9_. -]+$/i.test(n));
+      const keys = procNames.map((n) => `${n.toLowerCase()}.exe`);
+      const aliveKeys = () => {
+        const info = runningProcessInfo();
+        return keys.filter((k) => info.names.has(k));
+      };
+      const hasWindow = () => {
+        const info = runningProcessInfo();
+        return keys.some((k) => info.windowed.has(k));
+      };
+      const forceKill = () => {
+        let any = false;
+        for (const n of procNames) {
+          const r = spawnSync('taskkill', ['/IM', `${n}.exe`, '/F', '/T'], { windowsHide: true, encoding: 'utf8' });
+          if (r.status === 0) any = true;
+        }
+        return any;
+      };
+      const waitGone = async (ms) => {
+        const end = Date.now() + ms;
+        while (Date.now() < end) {
+          await sleep(300);
+          if (!aliveKeys().length) return true;
+        }
+        return !aliveKeys().length;
+      };
       if (payload && payload.force) {
-        const r = spawnSync('taskkill', ['/IM', `${procName}.exe`, '/F', '/T'], { windowsHide: true, encoding: 'utf8' });
+        const k = forceKill();
+        await waitGone(3000);
         invalidate();
-        return { ok: r.status === 0, message: r.status === 0 ? `${app.name} wurde beendet.` : r.stderr || 'Beenden fehlgeschlagen.' };
+        const after = findApp(app.id);
+        const still = !!(after && after.running);
+        return {
+          ok: k || !still,
+          stillRunning: still,
+          message: still ? `${app.name} konnte nicht beendet werden.` : `${app.name} wurde beendet.`,
+        };
       }
-      powershell(`Get-Process -Name ${psQuote(procName)} -ErrorAction SilentlyContinue | ForEach-Object { $_.CloseMainWindow() | Out-Null }`);
-      // Warten, bis der Prozess wirklich beendet ist (max. 5 Sekunden).
-      const key = `${procName}.exe`.toLowerCase();
-      const deadline = Date.now() + 5000;
-      while (Date.now() < deadline) {
-        await sleep(300);
-        if (!runningProcessNames().has(key)) break;
+      // Freundliches Schließen nur an Prozesse mit sichtbarem Hauptfenster senden.
+      const cond = procNames.map((n) => `$_.ProcessName -ieq ${psQuote(n)}`).join(' -or ');
+      const sendClose = () => {
+        powershell(
+          `Get-Process -ErrorAction SilentlyContinue | Where-Object { (${cond}) -and $_.MainWindowHandle -ne 0 } | ForEach-Object { $_.CloseMainWindow() | Out-Null }`,
+          10000,
+        );
+      };
+      sendClose();
+      let gone = await waitGone(6000);
+      if (!gone) {
+        // Fenster erschien erst während des Wartens (z. B. portable App noch im Entpacken)?
+        if (hasWindow()) {
+          sendClose();
+          gone = await waitGone(5000);
+        }
+      }
+      if (!gone && !aliveKeys().length) gone = true;
+      if (!gone && !hasWindow()) {
+        // Kein Fenster vorhanden (z. B. portabler Entpack-Stub, der noch kein Fenster geöffnet hat,
+        // oder ein Prozess, der gerade erst startet): beenden, sonst öffnet er später doch ein Fenster.
+        forceKill();
+        gone = await waitGone(2500);
       }
       invalidate();
       const after = findApp(app.id);
+      const still = !!(after && after.running);
       return {
         ok: true,
-        stillRunning: !!(after && after.running),
-        message: after && after.running ? `${app.name} reagiert nicht auf Schließen – Fenster ist noch offen.` : `${app.name} wurde geschlossen.`,
+        stillRunning: still,
+        message: still ? `${app.name} reagiert nicht auf Schließen – Fenster ist noch offen.` : `${app.name} wurde geschlossen.`,
       };
     });
 
@@ -511,7 +628,8 @@ createNeroApp({
       const appDef = MANIFEST.find((a) => a.id === appId);
       if (!appDef) return { ok: false, error: 'Unbekannte App' };
       if (!isWin) return { ok: false, error: 'Die Programmverwaltung ist nur unter Windows verfügbar.' };
-      const app = findApp(appId);
+      // Achtung: nicht `app` nennen – das würde das Electron-`app`-Modul (app.getPath) überdecken.
+      const st = findApp(appId);
       const relDir = effectiveReleaseDir();
 
       if (action === 'uninstall') {
@@ -521,7 +639,7 @@ createNeroApp({
             ? path.join(process.env.LOCALAPPDATA, 'Programs', appDef.productName)
             : '';
           if (installedCopy && fs.existsSync(installedCopy)) {
-            if (app && app.running) return { ok: false, error: `${appDef.name} läuft noch. Bitte zuerst schließen.` };
+            if (st && st.running) return { ok: false, error: `${appDef.name} läuft noch. Bitte zuerst schließen.` };
             try {
               fs.rmSync(installedCopy, { recursive: true, force: true });
               const lnk = path.join(app.getPath('desktop'), `${appDef.productName}.lnk`);
@@ -534,16 +652,16 @@ createNeroApp({
           }
           return { ok: false, error: `${appDef.name} ist nicht installiert (nur portable Datei vorhanden).` };
         }
-        if (!app || !app.installed) {
+        if (!st || !st.installed) {
           return { ok: false, error: `${appDef.name} ist nicht installiert.` };
         }
-        if (app.running) return { ok: false, error: `${appDef.name} läuft noch. Bitte zuerst schließen.` };
-        const res = await uninstallNsis(app, appDef);
+        if (st.running) return { ok: false, error: `${appDef.name} läuft noch. Bitte zuerst schließen.` };
+        const res = await uninstallNsis(st, appDef);
         return res.ok ? { ok: true, message: `${appDef.name} wurde deinstalliert.` } : res;
       }
 
       if (action === 'install' || action === 'update' || action === 'repair') {
-        if (app && app.running) {
+        if (st && st.running) {
           return { ok: false, error: `${appDef.name} läuft noch. Bitte zuerst schließen.` };
         }
         if (appDef.portable) {
@@ -570,8 +688,8 @@ createNeroApp({
         const verb = action === 'update' ? 'Aktualisierung' : action === 'repair' ? 'Reparatur' : 'Installation';
         // Vorhandene Version zuerst sauber entfernen und dann frisch installieren.
         // Einstellungen, Verlauf und Dokumente bleiben erhalten (App-Daten werden nicht gelöscht).
-        if (app && app.installed) {
-          const un = await uninstallNsis(app, appDef);
+        if (st && st.installed) {
+          const un = await uninstallNsis(st, appDef);
           if (!un.ok) {
             return { ok: false, error: `${verb} fehlgeschlagen: ${un.error}` };
           }
@@ -635,16 +753,22 @@ createNeroApp({
     ipcMain.handle('nero:launcher:backup', async () => {
       try {
         ensureDir(backupDir());
-        const stamp = new Date().toISOString().replace(/[:T]/g, '-').slice(0, 19);
+        const now = new Date();
+        const stamp = now.toISOString().replace(/[:T]/g, '-').slice(0, 19) + '-' + String(now.getMilliseconds()).padStart(3, '0');
         const zip = path.join(backupDir(), `Nero-Backup-${stamp}.zip`);
         const sourceDir = dataDir();
         if (!fs.existsSync(sourceDir) || fs.readdirSync(sourceDir).length === 0) {
           ensureDir(sourceDir);
           fs.writeFileSync(path.join(sourceDir, 'backup-marker.txt'), `Nero-Backup ${new Date().toISOString()}`, 'utf8');
         }
-        const script = `Compress-Archive -Path ${psQuote(path.join(sourceDir, '*'))} -DestinationPath ${psQuote(zip)} -Force`;
-        const out = powershell(script, 120000);
-        if (!fs.existsSync(zip)) return { ok: false, error: `Backup fehlgeschlagen. ${out}` };
+        const script =
+          "$ErrorActionPreference='Stop'; try { Compress-Archive -Path " +
+          psQuote(path.join(sourceDir, '*')) +
+          ' -DestinationPath ' +
+          psQuote(zip) +
+          " -Force; Write-Output 'NERO_OK' } catch { Write-Output ('NERO_ERR=' + $_.Exception.Message) }";
+        const r = powershellFull(script, 120000);
+        if (!fs.existsSync(zip)) return { ok: false, error: `Backup fehlgeschlagen. ${r.stdout || r.stderr}`.trim() };
         return { ok: true, name: path.basename(zip), message: `Backup erstellt: ${path.basename(zip)}` };
       } catch (e) {
         return { ok: false, error: String((e && e.message) || e) };
@@ -658,12 +782,290 @@ createNeroApp({
       }
       const zip = path.join(backupDir(), name);
       if (!fs.existsSync(zip)) return { ok: false, error: 'Backup nicht gefunden.' };
-      const script = `Expand-Archive -Path ${psQuote(zip)} -DestinationPath ${psQuote(dataDir())} -Force`;
-      const out = powershell(script, 120000);
+      ensureDir(dataDir());
+      const script =
+        "$ErrorActionPreference='Stop'; try { Expand-Archive -Path " +
+        psQuote(zip) +
+        ' -DestinationPath ' +
+        psQuote(dataDir()) +
+        " -Force; Write-Output 'NERO_OK' } catch { Write-Output ('NERO_ERR=' + $_.Exception.Message) }";
+      const r = powershellFull(script, 120000);
       invalidate();
-      return fs.existsSync(dataDir())
-        ? { ok: true, message: `Backup ${name} wurde wiederhergestellt. Bitte Apps neu starten.`, output: out }
-        : { ok: false, error: `Wiederherstellung fehlgeschlagen. ${out}` };
+      if (r.stdout.includes('NERO_OK')) {
+        return { ok: true, message: `Backup ${name} wurde wiederhergestellt. Bitte Apps neu starten.` };
+      }
+      return { ok: false, error: `Wiederherstellung fehlgeschlagen. ${r.stdout || r.stderr}`.trim() };
+    });
+
+    /* ---------------- Spiele & Programme (frei hinzufügbare Starts) ---------------- */
+
+    function extrasFile() {
+      return path.join(dataDir(), 'extras.json');
+    }
+
+    function loadExtras() {
+      try {
+        const raw = JSON.parse(fs.readFileSync(extrasFile(), 'utf8'));
+        const items = Array.isArray(raw && raw.items) ? raw.items : Array.isArray(raw) ? raw : [];
+        return items.filter((i) => i && typeof i.id === 'string' && typeof i.path === 'string');
+      } catch {
+        return [];
+      }
+    }
+
+    function saveExtras(items) {
+      ensureDir(dataDir());
+      const tmp = extrasFile() + '.tmp';
+      fs.writeFileSync(tmp, JSON.stringify({ version: 1, items }, null, 2), 'utf8');
+      fs.renameSync(tmp, extrasFile());
+    }
+
+    /** Zerlegt eine Argumentzeile; Anführungszeichen gruppieren Leerzeichen. */
+    function parseArgsString(input) {
+      const out = [];
+      const s = String(input || '');
+      let cur = '';
+      let quote = null;
+      let has = false;
+      for (let i = 0; i < s.length; i++) {
+        const ch = s[i];
+        if (quote) {
+          if (ch === quote) quote = null;
+          else cur += ch;
+        } else if (ch === '"' || ch === "'") {
+          quote = ch;
+          has = true;
+        } else if (/\s/.test(ch)) {
+          if (has || cur.length) {
+            out.push(cur);
+            cur = '';
+            has = false;
+          }
+        } else {
+          cur += ch;
+          has = true;
+        }
+      }
+      if (has || cur.length) out.push(cur);
+      return out;
+    }
+
+    function safeProcName(filePath) {
+      const n = path.basename(String(filePath || '')).replace(/\.exe$/i, '');
+      return /^[a-z0-9_. -]+$/i.test(n) ? n : null;
+    }
+
+    function runningNamesOf(procNames) {
+      const set = new Set();
+      if (!isWin) return set;
+      const clean = procNames.filter((n) => /^[a-z0-9_. -]+$/i.test(n));
+      if (!clean.length) return set;
+      const cond = clean.map((n) => `$_.ProcessName -ieq ${psQuote(n)}`).join(' -or ');
+      const out = powershell(`Get-Process | Where-Object { ${cond} } | Select-Object -ExpandProperty ProcessName`, 10000);
+      for (const line of out.split(/\r?\n/)) {
+        const n = line.trim().toLowerCase();
+        if (n) set.add(n);
+      }
+      return set;
+    }
+
+    async function iconDataUrl(filePath) {
+      try {
+        const img = await app.getFileIcon(filePath, { size: 'large' });
+        if (img && !img.isEmpty()) return img.resize({ width: 40, height: 40 }).toDataURL();
+      } catch {
+        /* Symbol ist optional */
+      }
+      return null;
+    }
+
+    function extrasWithStatus() {
+      const items = loadExtras();
+      const exeNames = items.filter((i) => /\.exe$/i.test(i.path)).map((i) => safeProcName(i.path)).filter(Boolean);
+      const running = runningNamesOf(exeNames);
+      return items
+        .map((it) => {
+          let exists = false;
+          try {
+            exists = fs.existsSync(it.path) && fs.statSync(it.path).isFile();
+          } catch {
+            exists = false;
+          }
+          const launcable = /\.(exe|lnk|bat|cmd)$/i.test(it.path);
+          const proc = safeProcName(it.path);
+          return {
+            ...it,
+            exists,
+            runnable: exists && launcable,
+            running: !!(exists && proc && running.has(proc.toLowerCase())),
+          };
+        })
+        .sort(
+          (a, b) =>
+            Number(!!b.favorite) - Number(!!a.favorite) ||
+            (b.lastLaunchedAt || 0) - (a.lastLaunchedAt || 0) ||
+            String(a.name).localeCompare(String(b.name), 'de'),
+        );
+    }
+
+    function guessKind(filePath) {
+      const p = String(filePath || '').toLowerCase();
+      return /steam|epic games|gog|game|spiel|ubisoft|battle\.net|riot/.test(p) ? 'game' : 'program';
+    }
+
+    ipcMain.handle('nero:launcher:extras-list', () => ({ items: extrasWithStatus(), file: extrasFile() }));
+
+    ipcMain.handle('nero:launcher:extras-pick', async () => {
+      const res = await dialog.showOpenDialog({
+        title: 'Spiel oder Programm wählen',
+        properties: ['openFile'],
+        filters: [
+          { name: 'Programme & Verknüpfungen', extensions: ['exe', 'lnk', 'bat', 'cmd'] },
+          { name: 'Alle Dateien', extensions: ['*'] },
+        ],
+      });
+      if (res.canceled || !res.filePaths.length) return { cancelled: true };
+      const p = res.filePaths[0];
+      return {
+        ok: true,
+        path: p,
+        name: path.basename(p).replace(/\.(exe|lnk|bat|cmd)$/i, ''),
+        kind: guessKind(p),
+      };
+    });
+
+    ipcMain.handle('nero:launcher:extras-add', async (_ev, payload) => {
+      const p = payload || {};
+      const filePath = String(p.path || '').trim();
+      if (!filePath) return { ok: false, error: 'Kein Pfad angegeben.' };
+      try {
+        if (!fs.existsSync(filePath) || !fs.statSync(filePath).isFile()) {
+          return { ok: false, error: 'Datei nicht gefunden.' };
+        }
+      } catch {
+        return { ok: false, error: 'Datei nicht gefunden.' };
+      }
+      const items = loadExtras();
+      const item = {
+        id: 'extra-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 7),
+        name: String(p.name || '').trim().slice(0, 80) || path.basename(filePath).replace(/\.(exe|lnk|bat|cmd)$/i, ''),
+        path: filePath,
+        args: String(p.args || '').trim().slice(0, 500),
+        kind: p.kind === 'game' ? 'game' : 'program',
+        favorite: !!p.favorite,
+        addedAt: Date.now(),
+        lastLaunchedAt: null,
+        launchCount: 0,
+        icon: await iconDataUrl(filePath),
+      };
+      items.push(item);
+      saveExtras(items);
+      return { ok: true, item };
+    });
+
+    ipcMain.handle('nero:launcher:extras-update', (_ev, payload) => {
+      const p = payload || {};
+      const items = loadExtras();
+      const it = items.find((i) => i.id === p.id);
+      if (!it) return { ok: false, error: 'Eintrag nicht gefunden.' };
+      if (typeof p.name === 'string' && p.name.trim()) it.name = p.name.trim().slice(0, 80);
+      if (typeof p.args === 'string') it.args = p.args.trim().slice(0, 500);
+      if (p.kind === 'game' || p.kind === 'program') it.kind = p.kind;
+      if (typeof p.favorite === 'boolean') it.favorite = p.favorite;
+      if (typeof p.path === 'string' && p.path.trim() && p.path.trim() !== it.path) {
+        if (!fs.existsSync(p.path.trim())) return { ok: false, error: 'Neue Datei nicht gefunden.' };
+        it.path = p.path.trim();
+      }
+      saveExtras(items);
+      return { ok: true };
+    });
+
+    ipcMain.handle('nero:launcher:extras-remove', (_ev, payload) => {
+      const id = payload && payload.id;
+      const items = loadExtras();
+      const rest = items.filter((i) => i.id !== id);
+      if (rest.length === items.length) return { ok: false, error: 'Eintrag nicht gefunden.' };
+      saveExtras(rest);
+      return { ok: true, message: 'Eintrag entfernt. Die Datei bleibt erhalten.' };
+    });
+
+    ipcMain.handle('nero:launcher:extras-launch', async (_ev, payload) => {
+      const id = payload && payload.id;
+      const items = loadExtras();
+      const it = items.find((i) => i.id === id);
+      if (!it) return { ok: false, error: 'Eintrag nicht gefunden.' };
+      if (!fs.existsSync(it.path)) return { ok: false, error: `Datei nicht gefunden: ${it.path}` };
+      const extraArgs = parseArgsString(it.args || '');
+      try {
+        const childEnv = { ...process.env };
+        for (const key of Object.keys(childEnv)) {
+          if (key.startsWith('NERO_SMOKE')) delete childEnv[key];
+        }
+        if (/\.exe$/i.test(it.path)) {
+          const child = spawn(it.path, extraArgs, {
+            cwd: path.dirname(it.path),
+            detached: true,
+            stdio: 'ignore',
+            env: childEnv,
+          });
+          child.unref();
+        } else {
+          // .lnk/.bat/.cmd über die Windows-Shell öffnen (Argumente gelten nur für .exe).
+          const err = await shell.openPath(it.path);
+          if (err) return { ok: false, error: `Start fehlgeschlagen: ${err}` };
+        }
+      } catch (e) {
+        return { ok: false, error: `Start fehlgeschlagen: ${String((e && e.message) || e)}` };
+      }
+      it.lastLaunchedAt = Date.now();
+      it.launchCount = (it.launchCount || 0) + 1;
+      saveExtras(items);
+      return { ok: true, message: `${it.name} wird gestartet …` };
+    });
+
+    ipcMain.handle('nero:launcher:extras-close', async (_ev, payload) => {
+      const id = payload && payload.id;
+      const items = loadExtras();
+      const it = items.find((i) => i.id === id);
+      if (!it) return { ok: false, error: 'Eintrag nicht gefunden.' };
+      if (!/\.exe$/i.test(it.path)) {
+        return { ok: false, error: 'Schließen wird nur für .exe-Programme unterstützt.' };
+      }
+      const procName = safeProcName(it.path);
+      if (!procName) return { ok: false, error: 'Ungültiger Prozessname.' };
+      if (!runningNamesOf([procName]).has(procName.toLowerCase())) {
+        return { ok: true, stillRunning: false, message: `${it.name} läuft nicht.` };
+      }
+      if (payload && payload.force) {
+        const r = spawnSync('taskkill', ['/IM', `${procName}.exe`, '/F', '/T'], { windowsHide: true, encoding: 'utf8' });
+        return {
+          ok: r.status === 0,
+          stillRunning: r.status !== 0,
+          message: r.status === 0 ? `${it.name} wurde beendet.` : 'Beenden fehlgeschlagen.',
+        };
+      }
+      powershell(`Get-Process -Name ${psQuote(procName)} -ErrorAction SilentlyContinue | ForEach-Object { $_.CloseMainWindow() | Out-Null }`, 10000);
+      let still = true;
+      const deadline = Date.now() + 5000;
+      while (Date.now() < deadline) {
+        await sleep(300);
+        if (!runningNamesOf([procName]).has(procName.toLowerCase())) {
+          still = false;
+          break;
+        }
+      }
+      return {
+        ok: true,
+        stillRunning: still,
+        message: still ? `${it.name} reagiert nicht auf Schließen – Fenster ist noch offen.` : `${it.name} wurde geschlossen.`,
+      };
+    });
+
+    ipcMain.handle('nero:launcher:extras-reveal', (_ev, payload) => {
+      const it = loadExtras().find((i) => i.id === (payload && payload.id));
+      if (!it || !fs.existsSync(it.path)) return { ok: false, error: 'Datei nicht gefunden.' };
+      shell.showItemInFolder(it.path);
+      return { ok: true };
     });
 
     ipcMain.handle('nero:launcher:search-files', async (_ev, payload) => {

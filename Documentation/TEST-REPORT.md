@@ -13,15 +13,26 @@ Dieser Bericht trennt klar zwischen **automatisiert geprüft**, **gebaut**, **ni
 | NeroNotizen | 2 | 38 | bestanden |
 | NeroSlides | 5 | 33 | bestanden |
 | NeroLauncher | 1 | 5 | bestanden |
-| **Summe** | **15** | **149** | **alle bestanden** |
+| NeroEdit | 3 | 64 | bestanden |
+| **Summe** | **18** | **213** | **alle bestanden** |
 
 Abgedeckt (Auszug): Format-Roundtrips und Fehlerfälle, Formel-Engine (alle Funktionen, Fehler,
 Zyklus), CSV/XLSX-Roundtrip, Pivot, Validierung, Sortieren/Filtern, DOCX-Export/Import,
 Suchen/Ersetzen, Kommentare, Änderungsverfolgung, TOC, Druckvorlage, Notizbücher/Suche/Radierer,
 Folien-/Elementoperationen, PPTX-Roundtrip, `outlineFromHtml`, Diagramm-JSON, Launcher-Manifest
-(Renderer ↔ Hauptprozess).
+(Renderer ↔ Hauptprozess, 7 Programme), NeroEdit-Kern (Farben, Blend-Modi, Zeichnen, Auswahl,
+Filter, Transformationen, Verlauf, Projektformat) und NeroEdit-Editor (Ebenen, Werkzeuge, Auswahl,
+Bildoperationen, Speichern/Laden, Projekt-Import).
 
-Typprüfung (`npm run typecheck`): für alle fünf neuen Anwendungen fehlerfrei.
+Typprüfung (`npm run typecheck`): für alle sechs neuen Anwendungen (inkl. NeroEdit) fehlerfrei.
+
+### In den Tests gefundene und behobene Fehler (NeroEdit)
+
+1. Schärfen-Filter: Vorzeichen der Unscharfmaskierung vertauscht → dunkelte Kanten ab statt sie zu betonen.
+2. Pinsel mit Härte 100 %: weicher Rand durch Mindestbreite der weichen Kante → jetzt harte Kante.
+3. Verschieben mit Auswahl: Inhalt ließ sich nur innerhalb der Auswahl bewegen, Quelle wurde nicht geleert → Auswahl wandert jetzt mit dem Inhalt mit.
+4. „Auswahl umkehren“ bei komplett ausgewählter Fläche hinterließ eine leere Maske → jetzt „keine Auswahl“.
+5. Vier Test-Erwartungen waren fehlerhaft (Vorzeichen beachten, Rotationsrichtung, Undo-Zustand, Maskenauswahl) und wurden korrigiert; die Implementierung blieb dabei jeweils maßgeblich.
 
 ## 2. Builds und Signaturprüfung
 
@@ -36,6 +47,7 @@ Alle Pakete liegen in `Releases/`; Prüfsummen in `Releases/SHA256SUMS.txt`.
 | NeroTabelle-Setup-1.0.0.exe | 102 MB |
 | NeroNotizen-Setup-1.0.0.exe | 102 MB |
 | NeroSlides-Setup-1.0.0.exe | 102 MB |
+| NeroEdit-Setup-1.0.0.exe | 102 MB |
 | NeroPrint-Setup-1.1.0.exe (Bestand, kopiert) | 108 MB |
 | NeroCut-0.3.1-win-x64.exe (Bestand, portabel, kopiert) | 316 MB |
 
@@ -48,6 +60,7 @@ Alle Pakete liegen in `Releases/`; Prüfsummen in `Releases/SHA256SUMS.txt`.
 | NeroTabelle-1.0.0-android.apk | app.nero.tabelle | apksigner verify: v2/v3 ok |
 | NeroNotizen-1.0.0-android.apk | app.nero.notizen | apksigner verify: v2/v3 ok |
 | NeroSlides-1.0.0-android.apk | app.nero.slides | apksigner verify: v2/v3 ok |
+| NeroEdit-1.0.0-android.apk | app.nero.edit | apksigner verify: v2/v3 ok |
 | NeroCut-0.1.1-android.apk (Bestand, kopiert) | studio.nerocut.app | nicht neu geprüft |
 | NeroPrint-1.1.0-android-debug.apk (Bestand, kopiert) | app.neroprint.mobile | nicht neu geprüft |
 
@@ -67,71 +80,113 @@ Oberflächentext erscheint. Ergebnisse in `Tests/smoke/*.json`:
 | NeroTabelle | ok | „NeroTabelle … A B C … 1 2 3 …“ |
 | NeroNotizen | ok | „NeroNotizen Mein Notizbuch … Auswahl Stift Textmarker Radierer …“ |
 | NeroSlides | ok | „NeroSlides Präsentationen … FOLIEN (1) …“ |
-| NeroLauncher | ok | „Nero Launcher … 6 Anwendungen · Windows & Android …“ |
+| NeroEdit | ok | „NeroEdit NERO ECOSYSTEM Unbenannt.neroedit Neu Öffnen Speichern PNG JPG PDF …“ |
+| NeroLauncher | ok | „Nero Launcher … Übersicht Projekte Programme Spiele & Programme Backup Einstellungen …“ |
 
-Einschränkung: Damit ist belegt, dass die Pakete starten und die Oberfläche initial rendern.
-Interaktionen (Klicks, Tippen, Dialoge, Dateiöffnen) wurden **nicht** in der GUI getestet.
+Zusätzlich wurde NeroEdit headless über das Smoke-Eval-Skript bedient (echtes Renderer-DOM,
+keine Sichtprüfung): Werkzeugwechsel (Ellipsenauswahl ↔ Pinsel) aktualisiert den aktiven Knopf,
+ein synthetischer Pinselstrich auf der Zeichenfläche setzt den Änderungsmarker und aktiviert
+„Rückgängig“, Rückgängig stellt den Ausgangszustand wieder her, „Neue Ebene“ erhöht die
+Ebenenzahl auf 2, der Filter-Dialog öffnet und schließt sich; `window.__neroErrors` blieb leer.
 
-## 4. End-to-End-Test der Launcher-Programmverwaltung
+Einschränkung: Damit ist belegt, dass die Pakete starten, die Oberfläche initial rendern und
+grundlegende Interaktionen im DOM funktionieren. Eine visuelle Prüfung (Layout, Farben, Lesbarkeit)
+fand **nicht** statt.
 
-Durchgeführt mit der verpackten `Apps/NeroLauncher/release/win-unpacked/NeroLauncher.exe` über
-die echte IPC-Schnittstelle (Skripte in `Tests/smoke/steps`, Ergebnisse `out3-*.json`), Testobjekt
-NeroText (Version 1.0.0):
+## 4. Launcher-Integrationstest (End-to-End, verpackter Launcher)
 
-| Schritt | Ergebnis | Dauer |
+Durchgeführt mit `Apps/NeroLauncher/release/win-unpacked/NeroLauncher.exe` über die echte IPC
+(`Tests/smoke/run-launcher-suite.mjs`, Details in `Tests/smoke/README.md`).
+Letzter Lauf: **bestanden**, 511 s, 95 Prüfungen (56 je Programm + 39 Querschnitt), keine
+Fehlschläge, Exit-Code 0. Ergebnis: `Tests/smoke/launcher-suite-result.json`.
+
+Ausgangszustand: nur NeroPrint 1.1.0 installiert, `%APPDATA%/NeroEcosystem` mit `kv/` und `logs/`,
+keine Backups, kein Test-Programm im Release-Ordner.
+
+### 4.1 Installation, Start, Schließen, Deinstallation über den Launcher
+
+| Programm | Installieren | Status/Ordner | Start (Prozess + Fenster) | Schließen | Deinstallation | danach weg |
+| --- | --- | --- | --- | --- | --- | --- |
+| NeroTabelle | ok, 17 s | ok (`%LOCALAPPDATA%\Programs\NeroTabelle`) | ok, Fenster erkannt | ok | ok, 6 s | ok |
+| NeroNotizen | ok, 20 s | ok | ok, Fenster erkannt | ok | ok, 6 s | ok |
+| NeroSlides | ok, 18 s | ok | ok, Fenster erkannt | ok | ok, 7 s | ok |
+| NeroPrint | ok, 32 s | ok | ok, Fenster erkannt | ok | ok, 7 s | ok |
+| NeroCut (portabel) | ok, 3 s (Kopie + Desktop-Verknüpfung) | ok (`%LOCALAPPDATA%\Programs\NeroCut\NeroCut.exe`) | ok, Fenster nach Entpacken erkannt | ok | ok, 2 s (Verknüpfung entfernt) | ok (nur portable Release bleibt) |
+| NeroEdit | ok, 28 s | ok (`%LOCALAPPDATA%\Programs\NeroEdit`) | ok, Fenster erkannt | ok | ok, 8 s | ok |
+
+Je Programm 9 Prüfungen (NeroCut 11 inkl. portabler Kopie, Verknüpfung und Entfernung).
+
+### 4.2 Weitere Launcher-Funktionen
+
+| Bereich | Prüfungen | Inhalt |
 | --- | --- | --- |
-| Ausgangszustand | nicht installiert | – |
-| Installieren | ok, `%LOCALAPPDATA%\Programs\nerotext\NeroText.exe`, Version 1.0.0, ~340 MB | 24 s |
-| Status danach | installiert = true, Start möglich | – |
-| Starten | ok, Prozess läuft (`running=true`) | ~4 s |
-| Schließen | ok, Prozess beendet (`running=false`) | ~5 s |
-| Reparieren | ok (alte Version entfernt, frisch installiert) | 36 s |
-| Aktualisieren | ok | 30 s |
-| Deinstallieren | ok, danach nicht installiert, Registry/Ordner bereinigt | 9 s |
+| Pfad wählen | 8/8 ok | ungültige Programmdatei und ungültiger Ordner abgelehnt; eigener Programm-Pfad für NeroCut (portable Release) gesetzt, Quelle `custom`; Start, Fenster erkannt, Schließen; Pfad zurückgesetzt (Quelle wieder `portable-release`, nicht installiert); Release-Ordner gesetzt und aktiv |
+| Backup | 7/7 ok | Backup erstellt (`Nero-Backup-2026-12-26-22-53-54-469.zip`), in der Liste sichtbar; KV-Testwert geändert; Pfad-Ausbruch (`../ausbruch.zip`) abgelehnt; unbekanntes Backup abgelehnt; wiederhergestellt; Testwert wieder `vor-backup` |
+| Dateisuche | 10/10 ok | findet 8 Testdateien (`.nerotext`, `.xlsx`, `.neronotizen`, `.pptx`, `.neroedit`, `.stl`, `.nerocut`, Unterordner-Datei) und ordnet sie den richtigen Programmen zu; keine Treffer bei unbekanntem Begriff; Datei im `Backups`-Ordner wird nicht gefunden |
+| Spiele & Programme | 14/14 ok | fehlende Datei abgelehnt; Testprogramm (`mstsc.exe`-Kopie als `NeroTestSpiel.exe`) mit Argumenten `"Zwei Worte" --demo` hinzugefügt und gelistet; bearbeitet (Name, Art, Favorit, Argumente leer); Favorit steht vorn; gestartet, läuft, Start gezählt (`launchCount=1`); geschlossen (`stillRunning=false`), läuft nicht mehr; entfernt, nicht mehr gelistet; unbekannte ID abgelehnt |
 
-Dabei gefundene und behobene Fehler:
-1. `MainActivity.java`: `PrintManager.print` brauchte drei Argumente → behoben; APK-Build aller Apps über gemeinsamen Builder erneut erfolgreich.
-2. Inline-HTML-Prüfung wertete `src="…"`-Strings in eingebettetem JavaScript als externe Referenz → Prüfung blendet Skript-/Style-Inhalte aus.
-3. `fflate`-Auflösung in den Vite-Konfigurationen ergänzt (Vorlage und Launcher).
-4. NSIS-Installer startete die App nach stiller Installation automatisch (`runAfterFinish`) → deaktiviert.
-5. Prozesserkennung über `tasklist` lieferte in der verpackten App keine Treffer → PowerShell-Abfrage.
-6. Versionsvergleich `1.0.0.0` vs. `1.0.0` → normalisiert.
-7. Test-Umgebungsvariablen wurden an gestartete Apps vererbt → werden vor dem Start entfernt.
-8. NSIS-„In-Place“-Update schlug beim Start aus Electron fehl (Rename der Installation) → Reparatur/Aktualisierung entfernt die alte Version sauber und installiert frisch, mit Erfolgskontrolle.
+### 4.3 Aufräumen und Abschlussprüfung
 
-Nicht getestet in diesem Durchlauf: Installation der übrigen sechs Programme über den Launcher,
-„Beenden erzwingen“, „Pfad wählen“, „Im Ordner zeigen“, portable NeroCut-Installation, Backup/
-Wiederherstellung über die Oberfläche. Die Schaltflächen sind implementiert, aber nicht automatisiert ausgeführt.
+Nach dem Lauf automatisch geprüft und bestätigt (Abschnitt `leftovers`: leer):
+
+- kein Testprogramm mehr installiert (nur NeroPrint 1.1.0, zuvor vorhandene Installation per Installer `/S` wiederhergestellt),
+- NeroPrint-Desktop-Verknüpfung vorhanden, keine Verknüpfungen der Testprogramme (auch nicht `NeroCut.lnk`),
+- keine laufenden Nero-Prozesse, kein `NeroTestSpiel`,
+- Test-Suchordner `Dokumente/NeroEcosystem/Integrationstest-Suche` und Backup-Ausschlussdatei gelöscht,
+- Test-Backup-ZIP gelöscht, `Backups` wieder leer,
+- `%APPDATA%/NeroEcosystem` aus dem Schnappschuss zurückgespielt (nur `kv/` und `logs/`, kein `extras.json`, kein Test-KV-Eintrag),
+- Temp-Ordner `%TEMP%/nero-launcher-suite` gelöscht.
+
+### 4.4 In diesem Test gefundene und behobene Fehler
+
+1. **NeroCut ließ sich nicht über den Launcher schließen.** Ursache: Die portable NeroCut-EXE entpackt beim Start ~315 MB in `%TEMP%` (ca. 45–60 s); der Entpack-Stub heißt `NeroCut.exe` bzw. `NeroCut-0.3.1-win-x64.exe` und hat kein Fenster. `CloseMainWindow` an den Stub lief ins Leere, danach öffnete die App ihr Fenster. Lösung: „Schließen“ spricht alle zugehörigen Prozessnamen an, sendet `CloseMainWindow` nur an Prozesse mit Hauptfenster, wartet, versucht es erneut, falls das Fenster erst während des Wartens erscheint, und beendet nur dann zwangsweise, wenn gar kein Fenster existiert. Zusätzlich liefert der Status jetzt `windowOpen`; der Test wartet auf das echte Fenster, bevor er schließt (auch beim Start über eigenen Pfad).
+2. **Deinstallation der portablen NeroCut-Kopie schlug fehl** (`app.getPath is not a function`): Im `operate`-Handler überdeckte die lokale Statusvariable `app` das Electron-`app`-Modul, daher blieb die Desktop-Verknüpfung liegen. Lokale Variable umbenannt; Verknüpfung wird jetzt entfernt.
+3. **Test-Orchestrator blieb nach dem Testlauf hängen:** Der Launcher vererbte seine Ausgabe-Pipes an gestartete Programme; `spawnSync` wartete auf deren Schließen. Auf `stdio: 'ignore'` umgestellt.
+4. **Aufräumen von Verknüpfungen** erfolgte nur, wenn der Programmordner noch existierte; jetzt werden Verknüpfungen, Registry-Reste und Testprozesse für alle nicht vorinstallierten Testprogramme immer entfernt.
+5. **Vorlagenfehler im Testskript:** Der Konfigurationsplatzhalter kam auch in einem Kommentar vor und erzeugte nach dem Ersetzen ungültiges JSON/JS. Kommentar geändert, Ersetzen auf `replaceAll` umgestellt.
+
+Hinweise: Frühere Runde (Commit `6358ee6`) hatte bereits Reparatur/Aktualisieren von NeroText über den Launcher getestet; diese beiden Aktionen sind nicht Teil der aktuellen Suite (gleicher Mechanismus wie Installation). „Beenden erzwingen“ und „Im Ordner zeigen“ sind implementiert, aber nicht automatisiert geprüft.
 
 ## 5. Nicht geprüft / bekannte Grenzen
 
 - **Keine visuelle GUI-Prüfung:** Layout, Bedienung, Tastenkürzel, Drag & Drop, Dialoge und
   Animationen wurden nicht von einem Menschen im Fenster geprüft. Alle Aussagen dazu beruhen auf
-  Code, Typprüfung, Logiktests, Render-Smoke-Test und Builds.
+  Code, Typprüfung, Logiktests, Render-Smoke-Tests, DOM-Interaktion im Smoke-Modus, Builds und
+  dem Launcher-Integrationstest.
 - **Android nicht auf Gerät/Emulator gestartet:** APKs sind gebaut und signiert, aber nicht
   installiert oder bedient. Die Java-Bridge wurde nur durch den APK-Build (Kompilierung, dex,
   Signatur) geprüft, nicht zur Laufzeit.
 - **Office-Interoperabilität:** DOCX/XLSX/PPTX wurden gegen die eigene Implementierung getestet
   (Export → Import). Eine Prüfung mit Microsoft Word/Excel/PowerPoint fand nicht statt; komplexe
   Fremddokumente können abweichen oder abgefangen werden.
-- **Windows-Installer:** Unsigned (SmartScreen-Hinweis). Getestet wurde der still installierte
-  NeroText-Installer über den Launcher sowie Build und Smoke-Start aller Pakete; eine Installation
-  auf einem frischen Windows-System mit Desktop-/Startmenü-Verknüpfungen wurde nicht separat geprüft.
-- **Bestandsprojekte NeroCut/NeroPrint:** nicht neu getestet oder verändert; nur Pakete kopiert,
-  im Launcher eingetragen und bestehende Installation erkannt.
-- **Performance großer Dateien:** nur im Rahmen der Logiktests (z. B. XLSX/DOCX-Roundtrips), keine
-  Last-/Benchmark-Messungen.
+- **Windows-Installer:** Unsigned (SmartScreen-Hinweis). Die Installer der sechs neuen Apps wurden
+  über den Launcher still installiert und deinstalliert; eine Installation auf einem frischen
+  Windows-System mit Desktop-/Startmenü-Verknüpfungen wurde nicht separat geprüft.
+- **Bestandsprojekte NeroCut/NeroPrint:** Quellcode unverändert. Über den Launcher wurden
+  Installation (NeroPrint) bzw. portable Installation (NeroCut), Start, Schließen und Deinstallation
+  automatisiert getestet; die Programme selbst (Videoschnitt, Foto zu 3D) wurden nicht inhaltlich
+  getestet.
+- **NeroCut portabel:** Start dauert wegen des Entpackens ca. 45–60 s; in dieser Zeit hat der
+  Prozess kein Fenster. Wird in dieser Phase „Schließen“ gewählt, beendet der Launcher den
+  Entpack-Stub zwangsweise (das Programm war noch nicht sichtbar).
+- **NeroEdit:** keine Frei-Transformation ganzer Ebenen, kein Magnetisch-Lasso/Klonstempel/Textur,
+  Text nicht nachträglich editierbar, Filter ohne Live-Vorschau; Import/Export über Canvas
+  (PNG/JPG/WebP/BMP/GIF) und PDF-Export nicht automatisiert getestet.
+- **Performance großer Dateien:** nur im Rahmen der Logiktests, keine Last-/Benchmark-Messungen.
 - **Netzwerk-Synchronisation in NeroNotizen:** nicht implementiert.
 
 ## 6. Reproduktion der Checks
 
 ```bash
-cd NeroEcosystem/Apps/NeroText && npm install && npm run typecheck && npm test && npm run build && npm run build:mobile
-# ebenso für NeroTabelle, NeroNotizen, NeroSlides, NeroLauncher
+cd NeroEcosystem/Apps/NeroEdit && npm install && npm run typecheck && npm test && npm run build && npm run build:mobile
+# ebenso für NeroText, NeroTabelle, NeroNotizen, NeroSlides, NeroLauncher
 
-cd NeroEcosystem/Apps/NeroText && npm run dist:win          # Windows-Installer
-cd NeroEcosystem && node Tools/build-apk.mjs --app nerotext   # Android-APK (nach build:mobile)
+cd NeroEcosystem/Apps/NeroEdit && npm run dist:win            # Windows-Installer
+cd NeroEcosystem && node Tools/build-apk.mjs --app neroedit     # Android-APK (baut das Mobile-Bundle mit)
 
 # Unsichtbarer Starttest (Beispiel):
-NERO_SMOKE_OUT=C:/temp/smoke.json "NeroEcosystem/Apps/NeroText/release/win-unpacked/NeroText.exe"
+NERO_SMOKE_OUT=C:/temp/smoke.json "NeroEcosystem/Apps/NeroEdit/release/win-unpacked/NeroEdit.exe"
+
+# Launcher-Integrationstest inkl. Aufräumen (ca. 6–8 Minuten, startet kurz echte Fenster):
+cd NeroEcosystem && node Tests/smoke/run-launcher-suite.mjs
 ```

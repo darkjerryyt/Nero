@@ -5,6 +5,8 @@ export interface AppStatus extends AppDefinition {
   installed: boolean;
   runnable: boolean;
   running: boolean;
+  /** true, sobald ein Prozess des Programms ein sichtbares Hauptfenster hat. */
+  windowOpen?: boolean;
   exePath: string | null;
   installDir: string | null;
   installedVersion: string | null;
@@ -23,6 +25,49 @@ export interface BackupInfo {
   updatedAt: number;
 }
 
+export type ExtraKind = 'game' | 'program';
+
+export interface ExtraItem {
+  id: string;
+  name: string;
+  path: string;
+  args: string;
+  kind: ExtraKind;
+  favorite: boolean;
+  addedAt: number;
+  lastLaunchedAt: number | null;
+  launchCount: number;
+  icon: string | null;
+  exists: boolean;
+  runnable: boolean;
+  running: boolean;
+}
+
+export interface ExtraInput {
+  path: string;
+  name?: string;
+  args?: string;
+  kind?: ExtraKind;
+  favorite?: boolean;
+}
+
+export interface ExtraPatch {
+  name?: string;
+  args?: string;
+  kind?: ExtraKind;
+  favorite?: boolean;
+  path?: string;
+}
+
+export interface ExtraPickResult {
+  ok?: boolean;
+  cancelled?: boolean;
+  path?: string;
+  name?: string;
+  kind?: ExtraKind;
+  error?: string;
+}
+
 export interface LauncherState {
   apps: AppStatus[];
   releaseDir: string;
@@ -31,6 +76,7 @@ export interface LauncherState {
   docsDir: string;
   backupDir: string;
   backups: BackupInfo[];
+  extras: ExtraItem[];
 }
 
 export interface FoundFile {
@@ -47,6 +93,7 @@ export interface ActionResult {
   message?: string;
   stillRunning?: boolean;
   cancelled?: boolean;
+  cleared?: boolean;
   releaseDir?: string;
   exePath?: string;
   name?: string;
@@ -110,7 +157,7 @@ export async function loadStatus(): Promise<LauncherState> {
   }
   if (host.isAndroid) {
     const apps = APPS.map((a) => baseStatus(a, androidInstalled(a.packageName)));
-    return { apps, releaseDir: '', releaseDirExists: false, dataDir: '', docsDir: 'Downloads', backupDir: '', backups: [] };
+    return { apps, releaseDir: '', releaseDirExists: false, dataDir: '', docsDir: 'Downloads', backupDir: '', backups: [], extras: [] };
   }
   const flags = webInstalled();
   return {
@@ -121,6 +168,7 @@ export async function loadStatus(): Promise<LauncherState> {
     docsDir: 'Downloads',
     backupDir: '',
     backups: [],
+    extras: [],
   };
 }
 
@@ -183,14 +231,64 @@ export async function operateApp(
   return { ok: false, error: 'Aktion im Browser nicht verfügbar.' };
 }
 
-export async function selectReleaseDir(current: string): Promise<ActionResult> {
+export async function selectReleaseDir(current: string, path?: string): Promise<ActionResult> {
   if (!host.isDesktop) return { ok: false, error: 'Nur unter Windows verfügbar.' };
-  return host.admin('nero:launcher:select-release-dir', { current }) as Promise<ActionResult>;
+  const payload = path === undefined ? { current } : { current, path };
+  return host.admin('nero:launcher:select-release-dir', payload) as Promise<ActionResult>;
 }
 
-export async function selectExe(appId: string): Promise<ActionResult> {
+/** Ohne path öffnet sich der Dateidialog; mit path wird der Pfad direkt gesetzt, mit '' entfernt. */
+export async function selectExe(appId: string, path?: string): Promise<ActionResult> {
   if (!host.isDesktop) return { ok: false, error: 'Nur unter Windows verfügbar.' };
-  return host.admin('nero:launcher:select-exe', { appId }) as Promise<ActionResult>;
+  const payload = path === undefined ? { appId } : { appId, path };
+  return host.admin('nero:launcher:select-exe', payload) as Promise<ActionResult>;
+}
+
+/* ---------------- Spiele & Programme ---------------- */
+
+export async function listExtras(): Promise<ExtraItem[]> {
+  if (!host.isDesktop) return [];
+  try {
+    const res = (await host.admin('nero:launcher:extras-list')) as { items: ExtraItem[] };
+    return res.items || [];
+  } catch {
+    return [];
+  }
+}
+
+export async function pickExtra(): Promise<ExtraPickResult> {
+  if (!host.isDesktop) return { ok: false, error: 'Nur unter Windows verfügbar.' };
+  return host.admin('nero:launcher:extras-pick') as Promise<ExtraPickResult>;
+}
+
+export async function addExtra(input: ExtraInput): Promise<ActionResult & { item?: ExtraItem }> {
+  if (!host.isDesktop) return { ok: false, error: 'Nur unter Windows verfügbar.' };
+  return host.admin('nero:launcher:extras-add', input) as Promise<ActionResult & { item?: ExtraItem }>;
+}
+
+export async function updateExtra(id: string, patch: ExtraPatch): Promise<ActionResult> {
+  if (!host.isDesktop) return { ok: false, error: 'Nur unter Windows verfügbar.' };
+  return host.admin('nero:launcher:extras-update', { id, ...patch }) as Promise<ActionResult>;
+}
+
+export async function removeExtra(id: string): Promise<ActionResult> {
+  if (!host.isDesktop) return { ok: false, error: 'Nur unter Windows verfügbar.' };
+  return host.admin('nero:launcher:extras-remove', { id }) as Promise<ActionResult>;
+}
+
+export async function launchExtra(id: string): Promise<ActionResult> {
+  if (!host.isDesktop) return { ok: false, error: 'Nur unter Windows verfügbar.' };
+  return host.admin('nero:launcher:extras-launch', { id }) as Promise<ActionResult>;
+}
+
+export async function closeExtra(id: string, force = false): Promise<ActionResult> {
+  if (!host.isDesktop) return { ok: false, error: 'Nur unter Windows verfügbar.' };
+  return host.admin('nero:launcher:extras-close', { id, force }) as Promise<ActionResult>;
+}
+
+export async function revealExtra(id: string): Promise<ActionResult> {
+  if (!host.isDesktop) return { ok: false, error: 'Nur unter Windows verfügbar.' };
+  return host.admin('nero:launcher:extras-reveal', { id }) as Promise<ActionResult>;
 }
 
 export async function revealApp(appId: string): Promise<ActionResult> {

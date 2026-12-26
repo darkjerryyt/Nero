@@ -2,6 +2,49 @@
 
 Format angelehnt an „Keep a Changelog“. Die neuen Anwendungen folgen SemVer und starten mit 1.0.0.
 
+## [NeroEdit 1.0.0] – 2026-12-26
+
+### Hinzugefügt
+- Neues Bildbearbeitungsprogramm (Photoshop-Klon) als Windows-Installer und Android-APK, dunkles Design mit Neon-Grün, offline.
+- Ebenen: hinzufügen, duplizieren, umordnen, löschen, Sichtbarkeit, Deckkraft, 12 Blend-Modi, zusammenführen, reduzieren, umbenennen, Miniaturen.
+- Werkzeuge: Verschieben, Rechteck-/Ellipsenauswahl, Lasso, Zauberstab, Pinsel (Größe/Härte/Deckkraft), Bleistift, Radierer, Farbeimer (Toleranz, zusammenhängend), Verlauf, Pipette, Text, Rechteck, Ellipse, Linie, Zuschneiden, Hand.
+- Auswahloperationen (alles, aufheben, umkehren, löschen, kopieren, ausschneiden, einfügen als neue Ebene); Verschieben mit Auswahl verschiebt Inhalt und Auswahl gemeinsam.
+- Filter: Helligkeit/Kontrast, Graustufen, Sepia, Invertieren, Schwellenwert, Box-Blur, Schärfen, Verpixeln – auf Wunsch nur im ausgewählten Bereich.
+- Bildoperationen: horizontal/vertikal spiegeln, 90°/180° drehen, Größe ändern (bilinear), zuschneiden.
+- Undo/Redo (30 Schritte), Verlaufsverwaltung, Autosave mit Wiederherstellungsdialog, Verlauf, Einstellungen, Startargumente `--open`/`--recent`.
+- Eigenes Projektformat `.neroedit` (ZIP-Container mit Ebenen-Metadaten und RGBA-Rohdaten); Import PNG/JPG/WebP/BMP/GIF, Export PNG/JPG/PDF.
+- 64 automatisierte Tests (Kern, Projektformat, Editor), Smoke-Test der Oberfläche, Installer und APK.
+
+### Behoben (während der Tests gefunden)
+- Schärfen-Filter hatte das Vorzeichen der Unscharfmaskierung vertauscht (Abdunkeln statt Kantenbetonung).
+- Pinsel mit Härte 100 % erzeugte trotzdem einen weichen Rand; jetzt knallharte Kante.
+- Verschieben mit aktiver Auswahl ließ Inhalte nur innerhalb der Auswahl zu und löschte die Quelle nicht sauber; jetzt wird die Auswahl mitverschoben.
+- „Auswahl umkehren“ bei komplett ausgewählter Fläche hinterließ eine leere Maske statt „keine Auswahl“.
+
+### Bekannte Einschränkungen
+- Keine Frei-Transformation ganzer Ebenen (nur Pixelverschieben), kein Magnetisch-Lasso/Klonstempel/Textur; Text wird als Pixel gerastert und ist nicht nachträglich editierbar; Filter ohne Live-Vorschau; Oberfläche nicht visuell geprüft, Android-APK nicht auf Gerät gestartet.
+
+## [Nero Launcher 1.0.0] – Erweiterung 2026-12-26
+
+### Hinzugefügt
+- **Spiele & Programme:** eigener Tab, um Spiele und Anwendungen (`.exe`, `.lnk`, `.bat`, `.cmd`) mit optionalen Startargumenten hinzuzufügen, zu bearbeiten, als Favorit zu markieren, zu starten, zu schließen, im Ordner zu zeigen und zu entfernen; eigene Datei `extras.json`, Icon über die Windows-Shell, Startzähler und zuletzt verwendet.
+- **NeroEdit** im Launcher-Manifest (7 Programme), in der Übersicht, Projektzuordnung (`.neroedit`) und Dateisuche.
+- **Pfadwahl** akzeptiert für Automatisierung einen Pfad ohne Dialog; ungültige Pfade werden abgelehnt.
+- **Backup** mit eindeutigem Zeitstempel und Erfolgsprüfung; Wiederherstellung nur gültiger Namen im Backups-Ordner.
+- **Automatisierter Integrationstest** (`Tests/smoke/run-launcher-suite.mjs`): Installation, Start, Fenster, Schließen und Deinstallation von NeroTabelle, NeroNotizen, NeroSlides, NeroPrint, NeroCut und NeroEdit; Pfadwahl, Backup/Wiederherstellung, Dateisuche, portable NeroCut-Installation und Spiele-&-Programme-Verwaltung; vollständiges Aufräumen und Abschlussprüfung auf Reste.
+- Statusfeld `windowOpen` (sichtbares Hauptfenster erkannt) neben `running`.
+
+### Behoben (während der Tests gefunden)
+- **NeroCut ließ sich über den Launcher nicht schließen:** Bei portablen Apps heißt der Entpack-Stub anders als der App-Prozess und hat zunächst kein Fenster. „Schließen“ spricht jetzt alle zugehörigen Prozessnamen an, sendet `CloseMainWindow` nur an Prozesse mit Fenster, wartet, versucht es erneut, wenn das Fenster erst während des Wartens erscheint, und beendet nur ohne Fenster (z. B. einen noch entpackenden Stub) zwangsweise.
+- **Deinstallation der portablen NeroCut-Kopie schlug fehl** (`app.getPath is not a function`): lokale Variable überdeckte das Electron-`app`-Modul; Desktop-Verknüpfung wird jetzt korrekt entfernt.
+- Test-Orchestrator blieb nach dem Testlauf hängen, weil gestartete Programme die geerbten Ausgabe-Pipes offen hielten (`stdio: 'ignore'`).
+- Test-Orchestrator entfernt Desktop-Verknüpfungen und Reste von Testprogrammen jetzt unabhängig davon, ob der Programmordner noch existiert.
+
+### Bekannte Einschränkungen
+- Reparatur/Aktualisieren sind in der aktuellen Suite nicht enthalten (früherer Test mit NeroText).
+- „Beenden erzwingen“ und „Im Ordner zeigen“ sind implementiert, aber nicht automatisiert geprüft.
+- Der portable NeroCut-Start dauert ca. 45–60 s, weil die 315-MB-EXE bei jedem Start entpackt wird.
+
 ## [Nero Launcher 1.0.0] – 2026-12-26
 
 ### Hinzugefügt

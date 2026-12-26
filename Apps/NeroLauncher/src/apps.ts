@@ -11,7 +11,7 @@ export interface AppDefinition {
   extensions: string[];
   portable: boolean;
   description: string;
-  iconKey: 'text' | 'table' | 'notes' | 'slides' | 'cut' | 'print';
+  iconKey: 'text' | 'table' | 'notes' | 'slides' | 'edit' | 'cut' | 'print';
   accent: string;
 }
 
@@ -76,6 +76,21 @@ export const APPS: AppDefinition[] = [
     description: 'Präsentationen – Folien, Designs, Animationen, PDF/PPTX.',
     iconKey: 'slides',
     accent: '#FF7AD9',
+  },
+  {
+    id: 'neroedit',
+    name: 'NeroEdit',
+    productName: 'NeroEdit',
+    packageName: 'app.nero.edit',
+    version: '1.0.0',
+    androidVersion: '1.0.0',
+    installer: 'NeroEdit-Setup-1.0.0.exe',
+    apk: 'NeroEdit-1.0.0-android.apk',
+    extensions: ['neroedit'],
+    portable: false,
+    description: 'Bildbearbeitung – Ebenen, Auswahl, Pinsel, Filter, .neroedit.',
+    iconKey: 'edit',
+    accent: '#B37BFF',
   },
   {
     id: 'nerocut',
