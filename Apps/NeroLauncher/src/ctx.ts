@@ -5,6 +5,7 @@ import type {
   ExtraItem,
   ExtraPatch,
   FoundFile,
+  ScanApp,
   LauncherConfig,
   LauncherState,
   UpdateCenter,
@@ -65,6 +66,8 @@ export interface LauncherCtx {
   askRemoveExtra: (ex: ExtraItem) => void;
   openAddExtra: () => void;
   openEditExtra: (ex: ExtraItem) => void;
+  openScanExtras: () => void;
+  scanExtras: { apps: ScanApp[]; durationMs: number; errors: string[] } | null;
   createBackup: () => void;
   askRestore: (name: string) => void;
   persistSettings: (patch: Partial<NeroSettings>) => void;

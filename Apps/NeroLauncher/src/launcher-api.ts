@@ -442,6 +442,44 @@ export async function pickExtra(): Promise<ExtraPickResult> {
   return host.admin('nero:launcher:extras-pick') as Promise<ExtraPickResult>;
 }
 
+/** Ergebnis-Eintrag des PC-Scans für „Spiele & Programme“. */
+export interface ScanApp {
+  name: string;
+  target: string;
+  args: string;
+  kind: ExtraKind;
+  source: string;
+  folder: string;
+  publisher: string;
+  already: boolean;
+}
+
+export interface ScanAppsResult {
+  ok: boolean;
+  count?: number;
+  apps?: ScanApp[];
+  durationMs?: number;
+  errors?: string[];
+  error?: string;
+}
+
+/** Sucht installierte Spiele und Programme (Startmenü, Desktop-Verknüpfungen, Registry). */
+export async function scanApps(): Promise<ScanAppsResult> {
+  if (!host.isDesktop) return { ok: false, error: 'Der PC-Scan ist nur unter Windows verfügbar.', apps: [] };
+  try {
+    const res = (await host.admin('nero:launcher:extras-scan')) as ScanAppsResult;
+    return res && typeof res === 'object' ? res : { ok: false, error: 'Keine Antwort vom Scan.', apps: [] };
+  } catch (e) {
+    return { ok: false, error: `Scan fehlgeschlagen: ${e instanceof Error ? e.message : String(e)}`, apps: [] };
+  }
+}
+
+/** Fügt mehrere gefundene Einträge auf einmal hinzu (überspringt bereits vorhandene). */
+export async function addExtras(items: ExtraInput[]): Promise<ActionResult & { added?: number }> {
+  if (!host.isDesktop) return { ok: false, error: 'Nur unter Windows verfügbar.' };
+  return host.admin('nero:launcher:extras-add-many', { items }) as Promise<ActionResult & { added?: number }>;
+}
+
 export async function addExtra(input: ExtraInput): Promise<ActionResult & { item?: ExtraItem }> {
   if (!host.isDesktop) return { ok: false, error: 'Nur unter Windows verfügbar.' };
   return host.admin('nero:launcher:extras-add', input) as Promise<ActionResult & { item?: ExtraItem }>;

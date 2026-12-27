@@ -39,6 +39,7 @@ Statusangaben:
 | Programmverwaltung (Installieren, Starten, Schließen, Aktualisieren, Reparieren, Deinstallieren, Pfad wählen) | Vollständig | End-to-End-Suite: Installation, Start, Fenster, Schließen, Deinstallation je Programm; Reparatur/Aktualisieren gleicher Mechanismus, in dieser Suite nicht enthalten |
 | „Im Ordner zeigen“ / „Beenden erzwingen“ | Teilweise | implementiert, nicht automatisiert geprüft |
 | Spiele & Programme (hinzufügen, bearbeiten, Favorit, starten, schließen, entfernen) | Vollständig | End-to-End-Suite (14 Prüfungen) |
+| Spiele & Programme: **PC scannen** (installierte Programme und Spiele finden und übernehmen) | Vollständig (nicht visuell geprüft) | `app-scan.cjs`: Startmenü-, Desktop-Verknüpfungen und Registry (Anzeigename/Icon-Pfad); Filter für Deinstaller, Setup/Update, Windows-Bordwerkzeuge und System-Apps; Spiel-Erkennung über Launcher-Ordner. 8 Unit-Tests; im verpackten Launcher per IPC getestet (60 Einträge in ~2,6 s, Sammelübernahme, Duplikat-Schutz, Testeintrag entfernt). Dialog nicht angesehen; Aufnahme aus dem Startmenü nur, nicht von Start-Kachel-Apps (UWP/MSIX) |
 | Projekte: Verlauf, Favoriten, entfernen, löschen, Filter | Vollständig (nicht visuell geprüft) | Shared-Verlauf; Öffnen per `--open/--recent`; nicht mit echten App-Dateien durchgeklickt |
 | Dateisuche im Nero-Ordner | Vollständig | Suite: Testdateien gefunden und zugeordnet, Backups ausgeschlossen |
 | Backup erstellen/wiederherstellen (ersetzend) | Vollständig | Suite (9 Prüfungen) |

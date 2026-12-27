@@ -1,4 +1,4 @@
-import { ArrowRight, FolderOpen, Gamepad2, Pencil, Play, Plus, Power, Star, Trash2 } from 'lucide-react';
+import { ArrowRight, FolderOpen, Gamepad2, Pencil, Play, Plus, Power, Star, Trash2, RefreshCw } from 'lucide-react';
 import { host } from '@nero/platform';
 import type { LauncherCtx } from '../ctx';
 import { EmptyState, ExtraIcon, PageHead } from '../ui/Brand';
@@ -13,9 +13,14 @@ export default function ExtrasPage({ ctx }: { ctx: LauncherCtx }) {
         description="Eigene Spiele, Werkzeuge und portable Programme an einem Ort starten – mit Startparametern, Favoriten und Schnellzugriff."
         actions={
           host.isDesktop ? (
-            <button type="button" className="n-btn primary" onClick={ctx.openAddExtra}>
-              <Plus size={15} /> Spiel oder Programm hinzufügen
-            </button>
+            <>
+              <button type="button" className="n-btn" onClick={ctx.openScanExtras}>
+                <RefreshCw size={15} /> PC scannen
+              </button>
+              <button type="button" className="n-btn primary" onClick={ctx.openAddExtra}>
+                <Plus size={15} /> Spiel oder Programm hinzufügen
+              </button>
+            </>
           ) : undefined
         }
       />
@@ -29,8 +34,8 @@ export default function ExtrasPage({ ctx }: { ctx: LauncherCtx }) {
 
       {host.isDesktop && extras.length === 0 && (
         <EmptyState icon={<Gamepad2 size={22} />}>
-          Noch keine eigenen Spiele oder Programme. Füge eine EXE oder Verknüpfung hinzu – der Launcher merkt sich Pfad, Argumente und
-          Favorit.
+          Noch keine eigenen Spiele oder Programme. Klicke auf „PC scannen“, um installierte Spiele und Programme zu finden, oder füge
+          eine EXE oder Verknüpfung hinzu – der Launcher merkt sich Pfad, Argumente und Favorit.
         </EmptyState>
       )}
 
@@ -92,8 +97,9 @@ export default function ExtrasPage({ ctx }: { ctx: LauncherCtx }) {
         <div className="n-panel tip-panel">
           <ArrowRight size={15} />
           <span className="n-small n-muted">
-            Tipp: Favorisierte Spiele und Programme erscheinen auf der Übersicht unter „Schnellzugriff“. Der Launcher führt nur die
-            von dir hinterlegten EXE-Dateien aus – er liest keine fremden Dateien ein.
+            Tipp: Favorisierte Spiele und Programme erscheinen auf der Übersicht unter „Schnellzugriff“. Mit „PC scannen“ findet der
+            Launcher installierte Programme und Spiele über Startmenü, Desktop-Verknüpfungen und die Windows-Registry; übernommen
+            wird nur, was du im Scan-Dialog auswählst. Gestartet werden nur die von dir hinterlegten Programme.
           </span>
         </div>
       )}

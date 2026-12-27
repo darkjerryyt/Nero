@@ -13,9 +13,9 @@ Dieser Bericht trennt klar zwischen **automatisiert geprüft**, **gebaut**, **ni
 | NeroTabelle | 2 | 76 | bestanden |
 | NeroNotizen | 3 | 72 | bestanden |
 | NeroSlides | 9 | 86 | bestanden |
-| NeroLauncher | 2 | 19 | bestanden |
+| NeroLauncher | 3 | 27 | bestanden |
 | NeroEdit (1.0, unverändert) | 3 | 67 | bestanden |
-| **Summe** | **26** | **382** | **alle bestanden** |
+| **Summe** | **27** | **390** | **alle bestanden** |
 
 Typprüfung (`npm run typecheck`): für NeroText, NeroTabelle, NeroNotizen, NeroSlides, NeroLauncher
 und NeroEdit fehlerfrei (nach allen Änderungen erneut ausgeführt).
@@ -25,7 +25,11 @@ Neu in 2.0 getestet (Auszug):
   `Tools/apps.json`-Abgleich, Änderungsprotokolle, `discovery.cjs` (Versionsvergleich,
   Installer-Versionen, Registry-Namen, EXE-Metadaten inkl. Ablehnung fremder Programme,
   Dateinamen-Hinweise, Prüfsummenparser, Rollback-Kandidaten nur älterer Versionen,
-  `batchUpdateTargets` ohne Launcher, Skip-Liste).
+  `batchUpdateTargets` ohne Launcher, Skip-Liste) und `app-scan.cjs` (PC-Scan für Spiele & Programme:
+  Icon-Pfade, Filter für Deinstaller/Setup/Windows-Bordwerkzeuge/System-Apps, Spiel-Erkennung,
+  Duplikate, bereits vorhandene Einträge). Im verpackten Launcher per IPC geprüft: 60 Treffer in
+  ~2,6 s, Sammelübernahme mit Testprogramm, Überspringen bereits vorhandener Einträge, Testeintrag
+  wieder entfernt (`extras.json` danach unverändert leer).
 - **NeroText:** Abschnitte/Seitenlayout, eigene Formatvorlagen, Fuß-/Endnoten inkl.
   DOCX-Roundtrip, Quellen/Zitierstile, Verzeichnisse, Vergleich/Zusammenführung, Lesbarkeit,
   Barrierefreiheit, Serienbrief, ODT/RTF/HTML/TXT/Markdown, Verschlüsselung/Schreibschutz,

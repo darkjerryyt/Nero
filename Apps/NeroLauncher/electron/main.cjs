@@ -10,6 +10,7 @@ const MANIFEST = require('./apps.cjs');
 const D = require('./discovery.cjs');
 const RELEASE_NOTES = require('./release-notes.cjs');
 const { createDiscoveryScanner } = require('./discovery-scan.cjs');
+const APP_SCAN = require('./app-scan.cjs');
 
 const isWin = process.platform === 'win32';
 
@@ -1631,6 +1632,41 @@ createNeroApp({
       return { ok: true, item };
     });
 
+    // Sammelübernahme aus dem PC-Scan: nur Klick im Dialog; vorhandene Einträge werden übersprungen.
+    ipcMain.handle('nero:launcher:extras-add-many', async (_ev, payload) => {
+      const list = Array.isArray(payload && payload.items) ? payload.items.slice(0, 200) : [];
+      if (!list.length) return { ok: false, error: 'Keine Einträge ausgewählt.' };
+      const items = loadExtras();
+      let added = 0;
+      for (const p of list) {
+        const filePath = String((p && p.path) || '').trim();
+        if (!filePath) continue;
+        try {
+          if (!fs.existsSync(filePath) || !fs.statSync(filePath).isFile()) continue;
+        } catch {
+          continue;
+        }
+        const kind = p.kind === 'game' ? 'game' : 'program';
+        const args = String(p.args || '').trim().slice(0, 500);
+        if (APP_SCAN.findExisting(items, { target: filePath, args })) continue;
+        items.push({
+          id: 'extra-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 7),
+          name: String(p.name || '').trim().slice(0, 80) || path.basename(filePath).replace(/\.(exe|lnk|bat|cmd)$/i, ''),
+          path: filePath,
+          args,
+          kind,
+          favorite: false,
+          addedAt: Date.now(),
+          lastLaunchedAt: null,
+          launchCount: 0,
+          icon: await iconDataUrl(filePath),
+        });
+        added++;
+      }
+      if (added) saveExtras(items);
+      return { ok: true, added, message: added ? `${added} Eintrag/Einträge hinzugefügt.` : 'Alle ausgewählten Einträge sind bereits vorhanden.' };
+    });
+
     ipcMain.handle('nero:launcher:extras-update', (_ev, payload) => {
       const p = payload || {};
       const items = loadExtras();
@@ -1718,6 +1754,19 @@ createNeroApp({
             : `${it.name} reagiert nicht auf Schließen – Fenster ist noch offen.`
           : `${it.name} wurde beendet.`,
       };
+    });
+
+    // Nach Spielen und Programmen suchen (Startmenü, Desktop-Verknüpfungen, Registry); übernommen wird nur auf Klick.
+    ipcMain.handle('nero:launcher:extras-scan', async () => {
+      let res = null;
+      try {
+        res = APP_SCAN.scanApps({});
+      } catch (e) {
+        return { ok: false, error: `Scan fehlgeschlagen: ${String((e && e.message) || e)}` };
+      }
+      const items = loadExtras();
+      const apps = res.apps.map((a) => ({ ...a, already: !!APP_SCAN.findExisting(items, a) }));
+      return { ok: true, count: apps.length, apps, durationMs: res.durationMs, errors: res.errors || [] };
     });
 
     ipcMain.handle('nero:launcher:extras-reveal', (_ev, payload) => {

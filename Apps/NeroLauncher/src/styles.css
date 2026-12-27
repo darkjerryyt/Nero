@@ -3078,6 +3078,94 @@
   flex-direction: column;
   gap: 12px;
 }
+
+/* PC-Scan für Spiele & Programme */
+.scan-extras {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  min-width: 0;
+}
+.scan-extras-bar {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.scan-extras-bar .n-input {
+  flex: 1;
+  min-width: 0;
+}
+.scan-extras-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 52vh;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+.scan-extras-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 8px 9px;
+  border-radius: 11px;
+  border: 1px solid transparent;
+  cursor: pointer;
+}
+.scan-extras-row:hover {
+  background: rgba(255, 255, 255, 0.03);
+  border-color: var(--line);
+}
+:root[data-theme='light'] .scan-extras-row:hover {
+  background: rgba(0, 0, 0, 0.03);
+}
+.scan-extras-row.already {
+  opacity: 0.6;
+  cursor: default;
+}
+.scan-extras-row input[type='checkbox'] {
+  margin-top: 3px;
+  flex: none;
+  accent-color: var(--accent);
+}
+.scan-extras-icon {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 9px;
+  display: grid;
+  place-items: center;
+  color: var(--accent-strong);
+  background: var(--panel2);
+  border: 1px solid var(--line);
+}
+.scan-extras-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.scan-extras-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 13.5px;
+}
+.scan-extras-path {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  direction: rtl;
+  text-align: left;
+}
+.scan-extras .loading-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
 .segmented {
   display: flex;
   gap: 5px;
