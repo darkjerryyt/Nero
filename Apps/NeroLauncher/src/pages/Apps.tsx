@@ -1,3 +1,4 @@
+import { useMemo, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -9,6 +10,7 @@ import {
   Play,
   Power,
   RefreshCw,
+  Search,
   ShieldCheck,
   Smartphone,
   Star,
@@ -17,6 +19,7 @@ import {
 } from 'lucide-react';
 import { formatBytes, formatDate } from '@nero/platform';
 import type { LauncherCtx } from '../ctx';
+import { APP_SORT_OPTIONS, filterAndSortApps, type AppSort } from '../apps-filter';
 import type { AppStatus } from '../launcher-api';
 import {
   AppGlyph,
@@ -32,6 +35,9 @@ import {
 export function AppsPage({ ctx }: { ctx: LauncherCtx }) {
   const { apps, status, settings, busyKey } = ctx;
   const favIds = settings.favorites as string[];
+  const [query, setQuery] = useState('');
+  const [sort, setSort] = useState<AppSort>('name-asc');
+  const visible = useMemo(() => filterAndSortApps(apps, query, sort, favIds), [apps, query, sort, favIds]);
 
   return (
     <div className="page">
@@ -85,8 +91,47 @@ export function AppsPage({ ctx }: { ctx: LauncherCtx }) {
         </div>
       )}
 
+      {apps.length > 0 && (
+        <div className="extras-toolbar n-panel">
+          <div className="search-field extras-search">
+            <Search size={15} />
+            <input
+              type="text"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Programme suchen (Name, Beschreibung, Status) …"
+              aria-label="Programme durchsuchen"
+            />
+            {query && (
+              <button type="button" className="n-btn ghost sm" onClick={() => setQuery('')} aria-label="Suche leeren">
+                Leeren
+              </button>
+            )}
+          </div>
+          <label className="extras-sort">
+            <span className="n-small n-muted">Sortieren</span>
+            <select className="n-input" value={sort} onChange={(e) => setSort(e.target.value as AppSort)} aria-label="Sortierung">
+              {APP_SORT_OPTIONS.map((o) => (
+                <option key={o.value} value={o.value}>
+                  {o.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <span className="n-small n-muted extras-count">
+            {visible.length} von {apps.length}
+          </span>
+        </div>
+      )}
+
+      {apps.length > 0 && visible.length === 0 && (
+        <EmptyState icon={<Search size={22} />}>
+          Keine Programme für „{query.trim()}“ gefunden.
+        </EmptyState>
+      )}
+
       <div className="manage-list">
-        {apps.map((a) => {
+        {visible.map((a) => {
           const st = statusLabel(a);
           const isBusy = (k: string) => busyKey === `${k}:${a.id}`;
           const anyBusy = busyKey !== null && busyKey.endsWith(`:${a.id}`);

@@ -1,10 +1,16 @@
-import { ArrowRight, FolderOpen, Gamepad2, Pencil, Play, Plus, Power, Star, Trash2, RefreshCw } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { ArrowRight, FolderOpen, Gamepad2, Pencil, Play, Plus, Power, RefreshCw, Search, Star, Trash2 } from 'lucide-react';
 import { host } from '@nero/platform';
 import type { LauncherCtx } from '../ctx';
+import { EXTRA_SORT_OPTIONS, filterAndSortExtras, type ExtraSort } from '../extras-filter';
 import { EmptyState, ExtraIcon, PageHead } from '../ui/Brand';
 
 export default function ExtrasPage({ ctx }: { ctx: LauncherCtx }) {
   const { extras } = ctx;
+  const [query, setQuery] = useState('');
+  const [sort, setSort] = useState<ExtraSort>('name-asc');
+  const visible = useMemo(() => filterAndSortExtras(extras, query, sort), [extras, query, sort]);
+
   return (
     <div className="page extras-page">
       <PageHead
@@ -40,8 +46,47 @@ export default function ExtrasPage({ ctx }: { ctx: LauncherCtx }) {
       )}
 
       {host.isDesktop && extras.length > 0 && (
+        <div className="extras-toolbar n-panel">
+          <div className="search-field extras-search">
+            <Search size={15} />
+            <input
+              type="text"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Spiele & Programme suchen (Name, Pfad, Steam-App-ID) …"
+              aria-label="Spiele und Programme durchsuchen"
+            />
+            {query && (
+              <button type="button" className="n-btn ghost sm" onClick={() => setQuery('')} aria-label="Suche leeren">
+                Leeren
+              </button>
+            )}
+          </div>
+          <label className="extras-sort">
+            <span className="n-small n-muted">Sortieren</span>
+            <select className="n-input" value={sort} onChange={(e) => setSort(e.target.value as ExtraSort)} aria-label="Sortierung">
+              {EXTRA_SORT_OPTIONS.map((o) => (
+                <option key={o.value} value={o.value}>
+                  {o.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <span className="n-small n-muted extras-count">
+            {visible.length} von {extras.length}
+          </span>
+        </div>
+      )}
+
+      {host.isDesktop && extras.length > 0 && visible.length === 0 && (
+        <EmptyState icon={<Search size={22} />}>
+          Keine Spiele oder Programme für „{query.trim()}“ gefunden.
+        </EmptyState>
+      )}
+
+      {host.isDesktop && visible.length > 0 && (
         <div className="extra-grid">
-          {extras.map((ex) => (
+          {visible.map((ex) => (
             <article key={ex.id} className={`n-panel extra-card ${ex.running ? 'running' : ''}`}>
               <div className="extra-head">
                 <span className="extra-icon">
