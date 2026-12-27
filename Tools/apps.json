@@ -6,12 +6,12 @@
       "productName": "NeroLauncher",
       "dir": "NeroLauncher",
       "package": "app.nero.launcher",
-      "version": "1.0.0",
-      "versionCode": 100,
-      "apk": "NeroLauncher-1.0.0-android.apk",
+      "version": "2.0.0",
+      "versionCode": 200,
+      "apk": "NeroLauncher-2.0.0-android.apk",
       "icon": "launcher",
       "extensions": [],
-      "description": "Zentrale Verwaltung für das gesamte Nero-Ökosystem."
+      "description": "Zentrale Plattform: Programme, PC-Erkennung, Update-Center, Backup, Spiele & Programme."
     },
     {
       "id": "nerotext",
@@ -19,12 +19,12 @@
       "productName": "NeroText",
       "dir": "NeroText",
       "package": "app.nero.text",
-      "version": "1.0.0",
-      "versionCode": 100,
-      "apk": "NeroText-1.0.0-android.apk",
+      "version": "2.0.0",
+      "versionCode": 200,
+      "apk": "NeroText-2.0.0-android.apk",
       "icon": "text",
       "extensions": ["nerotext", "docx"],
-      "description": "Textverarbeitung – Dokumente, Formatvorlagen, Tabellen, PDF/DOCX."
+      "description": "Textverarbeitung – Abschnitte, Fußnoten, Quellen, Serienbrief, DOCX/ODT/RTF/PDF."
     },
     {
       "id": "nerotabelle",
@@ -32,12 +32,12 @@
       "productName": "NeroTabelle",
       "dir": "NeroTabelle",
       "package": "app.nero.tabelle",
-      "version": "1.0.0",
-      "versionCode": 100,
-      "apk": "NeroTabelle-1.0.0-android.apk",
+      "version": "2.0.0",
+      "versionCode": 200,
+      "apk": "NeroTabelle-2.0.0-android.apk",
       "icon": "table",
-      "extensions": ["nerotabelle", "xlsx", "csv"],
-      "description": "Tabellenkalkulation – Formeln, Diagramme, XLSX/CSV."
+      "extensions": ["nerotabelle", "xlsx", "ods", "csv", "tsv", "txt", "json", "xml"],
+      "description": "Tabellenkalkulation – 100+ Funktionen, dynamische Arrays, Analyse, Diagramme, XLSX/ODS."
     },
     {
       "id": "neronotizen",
@@ -45,12 +45,12 @@
       "productName": "NeroNotizen",
       "dir": "NeroNotizen",
       "package": "app.nero.notizen",
-      "version": "1.0.0",
-      "versionCode": 100,
-      "apk": "NeroNotizen-1.0.0-android.apk",
+      "version": "2.0.0",
+      "versionCode": 200,
+      "apk": "NeroNotizen-2.0.0-android.apk",
       "icon": "notes",
       "extensions": ["neronotizen"],
-      "description": "Digitales Notizbuch – Notizbücher, Zeichnen, Suche, Anhänge."
+      "description": "Digitales Notizbuch – Aufgaben, Lernkarten, Papierkorb, Schutz, Zeichnen."
     },
     {
       "id": "neroslides",
@@ -58,12 +58,12 @@
       "productName": "NeroSlides",
       "dir": "NeroSlides",
       "package": "app.nero.slides",
-      "version": "1.0.0",
-      "versionCode": 100,
-      "apk": "NeroSlides-1.0.0-android.apk",
+      "version": "2.0.0",
+      "versionCode": 200,
+      "apk": "NeroSlides-2.0.0-android.apk",
       "icon": "slides",
       "extensions": ["neroslides", "pptx"],
-      "description": "Präsentationen – Folien, Designs, Animationen, PDF/PPTX."
+      "description": "Präsentationen – Master, Vorlagen, Animationen, Coach, PPTX/PDF."
     },
     {
       "id": "neroedit",

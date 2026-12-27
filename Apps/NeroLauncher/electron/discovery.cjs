@@ -1,0 +1,217 @@
+'use strict';
+/**
+ * Reine Hilfsfunktionen für PC-Erkennung (Discovery) und Update-Center.
+ * Framework-frei und ohne Dateisystemzugriffe, damit sie unit-testbar sind.
+ */
+
+function parseVersion(value) {
+  if (Array.isArray(value)) return value.map((n) => Math.max(0, Math.trunc(Number(n) || 0)));
+  const m = String(value == null ? '' : value).trim().replace(/^v/i, '').match(/(\d+)(?:\.(\d+))?(?:\.(\d+))?(?:\.(\d+))?/);
+  if (!m) return null;
+  const parts = [m[1], m[2], m[3], m[4]].filter((x) => x !== undefined).map((x) => parseInt(x, 10) || 0);
+  while (parts.length < 3) parts.push(0);
+  return parts;
+}
+
+/** Vergleicht zwei Versionsangaben. Liefert -1, 0 oder 1. */
+function compareVersions(a, b) {
+  const pa = parseVersion(a) || [0, 0, 0];
+  const pb = parseVersion(b) || [0, 0, 0];
+  const len = Math.max(pa.length, pb.length);
+  for (let i = 0; i < len; i++) {
+    const x = pa[i] || 0;
+    const y = pb[i] || 0;
+    if (x !== y) return x < y ? -1 : 1;
+  }
+  return 0;
+}
+
+function normalizeText(value) {
+  return String(value == null ? '' : value)
+    .toLowerCase()
+    .replace(/\.exe$/i, '')
+    .replace(/[^a-z0-9äöüß]+/g, ' ')
+    .trim();
+}
+
+/** Liest die Version aus einem Installer-Dateinamen (z. B. `NeroText-Setup-2.0.0.exe`). */
+function installerVersionFromName(name) {
+  const base = String(name || '').split(/[\\/]/).pop() || '';
+  let m = /-Setup-(\d+(?:\.\d+){1,3})\.exe$/i.exec(base);
+  if (m) return m[1];
+  m = /^NeroCut-(\d+(?:\.\d+){1,3})-win-x64\.exe$/i.exec(base);
+  if (m) return m[1];
+  m = /-(\d+(?:\.\d+){1,3})(?:-android[^/\\]*)?\.apk$/i.exec(base);
+  return m ? m[1] : null;
+}
+
+/** Ordnet einen Windows-Anzeigenamen (Registry) einer Nero-App zu. */
+function classifyInstallName(displayName, manifest) {
+  const dn = normalizeText(displayName);
+  if (!dn) return null;
+  for (const app of manifest) {
+    for (const candidate of [app.productName, app.name]) {
+      const n = normalizeText(candidate);
+      if (!n) continue;
+      if (dn === n || dn.startsWith(n + ' ')) return app.id;
+    }
+  }
+  return null;
+}
+
+/** Prüft, ob ein Metadatenfeld den App-Namen enthält. */
+function mentionsApp(text, app) {
+  const t = normalizeText(text);
+  if (!t) return false;
+  for (const candidate of [app.productName, app.name]) {
+    const n = normalizeText(candidate);
+    if (n && (t === n || t.startsWith(n + ' ') || t.includes(' ' + n + ' ') || t.endsWith(' ' + n))) return true;
+  }
+  return false;
+}
+
+/**
+ * Ordnet eine EXE anhand ihrer Windows-Versionsinformationen zu.
+ * Es wird NICHT ausschließlich auf den Dateinamen vertraut:
+ *  - Produktname muss exakt passen, ODER
+ *  - Hersteller ist „Nero Ecosystem“ und Produkt/Beschreibung nennt die App.
+ * Fremde Anwendungen werden nie als Nero-Programm eingestuft.
+ */
+function classifyExecutableMeta(meta, manifest) {
+  const m = meta || {};
+  const product = normalizeText(m.productName);
+  const company = normalizeText(m.companyName);
+  const isNeroCompany = company === 'nero ecosystem' || company.startsWith('nero ecosystem ');
+  for (const app of manifest) {
+    const names = [normalizeText(app.productName), normalizeText(app.name)].filter(Boolean);
+    if (product && names.includes(product)) {
+      // Exakter Produktname aus der Windows-Versionsinfo gilt als Bestätigung.
+      // Ältere Builds tragen als Hersteller noch den Electron-Standard („GitHub, Inc.“).
+      return { appId: app.id, confirmed: true, reason: 'Produktname' };
+    }
+  }
+  if (isNeroCompany) {
+    for (const app of manifest) {
+      const fields = [m.productName, m.fileDescription, m.originalFilename, m.internalName];
+      if (fields.some((f) => mentionsApp(f, app))) {
+        return { appId: app.id, confirmed: true, reason: 'Hersteller + Metadaten' };
+      }
+    }
+    return { appId: null, confirmed: false, reason: 'Nero-Hersteller, aber kein bekanntes Produkt' };
+  }
+  return { appId: null, confirmed: false, reason: 'Fremde oder fehlende Metadaten' };
+}
+
+/** Prüft, ob ein Dateiname auf ein Programm hindeutet (nur Vorauswahl, kein Beweis). */
+function filenameHintsApp(fileName, manifest) {
+  const base = normalizeText(String(fileName || '').replace(/^.*[\\/]/, ''));
+  if (!base) return null;
+  for (const app of manifest) {
+    const names = [normalizeText(app.productName), normalizeText(app.name)].filter(Boolean);
+    if (names.some((n) => base === n || base.startsWith(n + ' '))) return app.id;
+  }
+  return null;
+}
+
+/** Liest eine SHA256SUMS.txt (`<hash>  Windows/Datei.exe` oder `<hash> *Datei`). */
+function parseChecksums(text) {
+  const map = {};
+  for (const raw of String(text || '').split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line || line.startsWith('#')) continue;
+    const m = /^([a-fA-F0-9]{64})\s+\*?(.+)$/.exec(line);
+    if (!m) continue;
+    const file = m[2].trim().split(/[\\/]/).pop();
+    if (file) map[file.toLowerCase()] = m[1].toLowerCase();
+  }
+  return map;
+}
+
+function checksumFor(checksums, fileName) {
+  if (!checksums) return null;
+  const key = String(fileName || '').split(/[\\/]/).pop().toLowerCase();
+  return checksums[key] || null;
+}
+
+/** Findet ältere Installer einer App im Release-Ordner (für Rollback). Neuere oder gleiche Versionen sind kein Rollback-Ziel. */
+function rollbackCandidates(app, fileNames, currentVersion) {
+  const out = [];
+  for (const file of fileNames || []) {
+    const version = installerVersionFromName(file);
+    if (!version) continue;
+    const lower = String(file).toLowerCase();
+    let matches = false;
+    if (app.portable) {
+      matches = /^nerocut-.*-win-x64\.exe$/i.test(file);
+    } else {
+      const prefix = String(app.productName).toLowerCase() + '-setup-';
+      matches = lower.startsWith(prefix) && lower.endsWith('.exe');
+    }
+    if (!matches) continue;
+    if (currentVersion && compareVersions(version, currentVersion) >= 0) continue;
+    out.push({ file, version });
+  }
+  const seen = new Set();
+  return out
+    .sort((a, b) => compareVersions(b.version, a.version))
+    .filter((c) => {
+      const k = c.version + '|' + c.file.toLowerCase();
+      if (seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    });
+}
+
+/** Programme, die ein Sammel- oder automatisches Update still installieren darf. Der Launcher selbst wird nie still ersetzt. */
+function batchUpdateTargets(apps) {
+  return (Array.isArray(apps) ? apps : []).filter(
+    (a) => a && !a.selfUpdate && a.appId !== 'nerolauncher' && a.updateAvailable && a.installerAvailable,
+  );
+}
+
+/** Verzeichnisse, die ein erweiterter Laufwerksscan nie betritt. */
+const SKIP_DIR_NAMES = new Set([
+  'windows',
+  'winsxs',
+  'system32',
+  'syswow64',
+  'system volume information',
+  '$recycle.bin',
+  'recovery',
+  'perflogs',
+  'msocache',
+  'node_modules',
+  '.git',
+  'temp',
+  'tmp',
+  'cache',
+  'cachestorage',
+  'packages',
+  'windowsapps',
+  'onedrivetemp',
+  'searchindexer',
+]);
+
+function shouldSkipDir(name) {
+  const n = String(name || '').toLowerCase();
+  if (!n) return true;
+  if (n.startsWith('.')) return true;
+  if (SKIP_DIR_NAMES.has(n)) return true;
+  if (n.startsWith('$')) return true;
+  return false;
+}
+
+module.exports = {
+  parseVersion,
+  compareVersions,
+  installerVersionFromName,
+  classifyInstallName,
+  classifyExecutableMeta,
+  filenameHintsApp,
+  parseChecksums,
+  checksumFor,
+  rollbackCandidates,
+  batchUpdateTargets,
+  shouldSkipDir,
+  SKIP_DIR_NAMES,
+};

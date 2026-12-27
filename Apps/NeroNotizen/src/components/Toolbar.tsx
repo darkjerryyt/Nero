@@ -1,8 +1,10 @@
 import { useRef, useState } from 'react';
 import {
   Bold,
+  BookmarkPlus,
   Download,
   Eraser,
+  GraduationCap,
   Highlighter,
   Image as ImageIcon,
   Italic,
@@ -13,14 +15,16 @@ import {
   Pencil,
   Redo2,
   Save,
+  Shapes,
   Table2,
   Type,
   Underline,
   Undo2,
 } from 'lucide-react';
 import { allPages, makeChecklistBlock, makeLinkBlock, makeTableBlock, makeTextBlock } from '../model/notebook';
-import { currentPage, useApp, type Tool } from '../model/store';
-import { ExportDialog } from './Dialogs';
+import { currentNotebook, currentPage, useApp, type Tool } from '../model/store';
+import type { ShapeKind } from '../model/types';
+import { ExportDialog, StudyDialog, useDialogs } from './Dialogs';
 
 const PEN_COLORS = ['#00FF00', '#E7F0EA', '#FF5D5D', '#5DB6FF', '#FFB020', '#B37BFF'];
 
@@ -28,7 +32,15 @@ const TOOLS: { id: Tool; label: string; icon: typeof Pencil }[] = [
   { id: 'select', label: 'Auswahl', icon: MousePointer2 },
   { id: 'pen', label: 'Stift', icon: Pencil },
   { id: 'highlighter', label: 'Textmarker', icon: Highlighter },
+  { id: 'shape', label: 'Formen', icon: Shapes },
   { id: 'eraser', label: 'Radierer', icon: Eraser },
+];
+
+const SHAPE_OPTIONS: { id: ShapeKind; label: string }[] = [
+  { id: 'line', label: 'Linie' },
+  { id: 'arrow', label: 'Pfeil' },
+  { id: 'rect', label: 'Rechteck' },
+  { id: 'ellipse', label: 'Ellipse' },
 ];
 
 function execFormat(cmd: string, value?: string): void {
@@ -80,8 +92,11 @@ function focusTextBlock(): HTMLElement | null {
 export default function Toolbar() {
   const state = useApp();
   const page = currentPage(state);
+  const notebook = currentNotebook(state);
+  const dialogs = useDialogs();
   const selectedBlock = state.selectedBlockId ? page?.blocks.find((b) => b.id === state.selectedBlockId) ?? null : null;
   const [exportOpen, setExportOpen] = useState(false);
+  const [studyOpen, setStudyOpen] = useState(false);
   const [fontSize, setFontSize] = useState('3');
   const colorRef = useRef<HTMLInputElement>(null);
 
@@ -112,13 +127,25 @@ export default function Toolbar() {
   };
 
   const insertLink = () => {
-    const notebook = state.notebooks.find((n) => n.id === state.activeNotebookId);
     const pages = notebook ? allPages(notebook).map((p) => p.page.id).filter((id) => id !== page?.id) : [];
     const { x, y } = insertOffset();
     state.addBlock(makeLinkBlock(x, y, pages[0]));
   };
 
-  const showPenOptions = state.tool === 'pen' || state.tool === 'highlighter';
+  const saveAsTemplate = async () => {
+    if (!page) return;
+    const name = await dialogs.askText({
+      title: 'Aktuelle Seite als Vorlage speichern',
+      label: 'Name der Vorlage',
+      initial: page.title,
+      okLabel: 'Vorlage speichern',
+    });
+    if (!name || !name.trim()) return;
+    useApp.getState().saveCurrentPageAsTemplate(name.trim());
+  };
+
+  const showPenOptions = state.tool === 'pen' || state.tool === 'highlighter' || state.tool === 'shape';
+  const flashcardCount = notebook?.flashcards?.length ?? 0;
 
   return (
     <div className="n-toolbar nn-toolbar">
@@ -138,6 +165,21 @@ export default function Toolbar() {
             </button>
           );
         })}
+        {state.tool === 'shape' && (
+          <select
+            className="n-select nn-size-select"
+            title="Form"
+            aria-label="Form"
+            value={state.shapeKind}
+            onChange={(e) => state.setShapeKind(e.target.value as ShapeKind)}
+          >
+            {SHAPE_OPTIONS.map((o) => (
+              <option key={o.id} value={o.id}>
+                {o.label}
+              </option>
+            ))}
+          </select>
+        )}
       </div>
 
       {showPenOptions && (
@@ -155,7 +197,7 @@ export default function Toolbar() {
                 onClick={() => state.setPen(c)}
               />
             ))}
-            <label className="nn-width-wrap" title="Stiftbreite">
+            <label className="nn-width-wrap" title="Strichstärke">
               <input
                 type="range"
                 min={1}
@@ -163,7 +205,7 @@ export default function Toolbar() {
                 step={1}
                 value={state.penWidth}
                 onChange={(e) => state.setPen(state.penColor, Number(e.target.value))}
-                aria-label="Stiftbreite"
+                aria-label="Strichstärke"
               />
               <span className="nn-width-val">{state.penWidth}</span>
             </label>
@@ -268,7 +310,25 @@ export default function Toolbar() {
 
       <div className="nn-tool-spacer" />
 
-      <div className="nn-tool-group" role="group" aria-label="Verlauf und Datei">
+      <div className="nn-tool-group" role="group" aria-label="Lernen, Vorlagen, Verlauf und Datei">
+        <button
+          type="button"
+          className="n-btn sm"
+          title="Lernkarten und Lernmodus"
+          onClick={() => setStudyOpen(true)}
+        >
+          <GraduationCap size={15} /> <span className="nn-btn-label">Lernkarten</span>
+          {flashcardCount > 0 && <span className="nn-tool-count">{flashcardCount}</span>}
+        </button>
+        <button
+          type="button"
+          className="n-btn sm"
+          title="Aktuelle Seite als eigene Vorlage speichern"
+          disabled={!page}
+          onClick={() => void saveAsTemplate()}
+        >
+          <BookmarkPlus size={15} /> <span className="nn-btn-label">Vorlage</span>
+        </button>
         <button
           type="button"
           className="n-btn icon sm"
@@ -302,6 +362,7 @@ export default function Toolbar() {
       </div>
 
       {exportOpen && <ExportDialog onClose={() => setExportOpen(false)} />}
+      {studyOpen && <StudyDialog onClose={() => setStudyOpen(false)} />}
     </div>
   );
 }

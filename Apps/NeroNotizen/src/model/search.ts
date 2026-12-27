@@ -137,8 +137,10 @@ export function searchNotebooks(notebooks: Notebook[], query: string): SearchHit
   };
 
   for (const nb of notebooks) {
+    if (nb.deletedAt) continue;
     for (const { section } of orderedSections(nb.sections)) {
       for (const page of section.pages) {
+        if (page.deletedAt) continue;
         push(nb, section.id, section.name, page, 'title', page.title);
         for (const tag of page.tags) push(nb, section.id, section.name, page, 'tag', `#${tag}`);
         for (const block of page.blocks) {

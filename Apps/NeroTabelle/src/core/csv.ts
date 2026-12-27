@@ -1,7 +1,7 @@
 import type { SheetData, Workbook } from '../types';
 import { cellRef, colToLetters, colRowFromRef, parseRangeBounds } from './address';
 import { createContext, evalCell } from './engine';
-import { normalizeInput, formatValue } from './values';
+import { normalizeInput, formatValueWithStyle } from './values';
 import { createSheet, createWorkbook, sheetBounds } from './workbook';
 
 /** Erkennt das Trennzeichen an der ersten Zeile (außerhalb von Anführungszeichen). */
@@ -139,8 +139,8 @@ export function sheetToCsv(wb: Workbook, sheetIndex: number, delimiter = ';'): s
       const v = evalCell(ctx, sheetIndex, c, r);
       let text: string;
       if (v.t === 'number') {
-        if (cell?.style?.numFmt && cell.style.numFmt !== 'general') {
-          text = formatValue(v, cell.style.numFmt).replace(/\u00a0/g, ' ');
+        if ((cell?.style?.numFmt && cell.style.numFmt !== 'general') || cell?.style?.customNumFmt) {
+          text = formatValueWithStyle(v, cell.style).replace(/\u00a0/g, ' ');
           if (delimiter === ',') text = text.replace(/\./g, '').replace(',', '.');
         } else {
           text = String(Math.round(v.v * 1e10) / 1e10);

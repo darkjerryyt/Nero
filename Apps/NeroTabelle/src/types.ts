@@ -12,7 +12,11 @@ export interface CellStyle {
   valign?: 'top' | 'middle' | 'bottom';
   border?: 'none' | 'all' | 'outer' | 'bottom' | 'top' | 'left' | 'right';
   numFmt?: NumFmt;
+  /** Benutzerdefiniertes Formatmuster, z. B. `#.##0,00 "€"`, `0.0%` oder `TT.MM.JJJJ`. */
+  customNumFmt?: string;
   wrap?: boolean;
+  /** Zellschutz: false = Zelle bleibt bei geschütztem Blatt bearbeitbar. Standard: geschützt. */
+  locked?: boolean;
 }
 
 export interface Cell {
@@ -74,6 +78,15 @@ export interface SheetChart {
   h: number;
 }
 
+export interface SheetSparkline {
+  id: string;
+  /** Zielzelle, in der die Sparkline gezeichnet wird (z. B. D2). */
+  cell: string;
+  /** Quellbereich der Werte (z. B. B2:C2). */
+  range: string;
+  kind: 'line' | 'bar';
+}
+
 export interface SheetData {
   id: string;
   name: string;
@@ -86,12 +99,44 @@ export interface SheetData {
   hiddenRows: number[];
   charts: SheetChart[];
   filter?: FilterState | null;
+  /** Fixierte Zeilen am oberen Rand (Anzahl). */
+  freezeRows?: number;
+  /** Fixierte Spalten am linken Rand (Anzahl). */
+  freezeCols?: number;
+  /** Blattschutz aktiv: gesperrte Zellen können nicht geändert werden. */
+  protected?: boolean;
+  /** Farbe des Blattregisters (z. B. #00FF00) – dient auch zur Gruppenmarkierung. */
+  tabColor?: string;
+  /** Optionale Blattgruppe (freier Name, z. B. „Planung“). */
+  group?: string;
+  sparklines?: SheetSparkline[];
+}
+
+export interface NamedRange {
+  id: string;
+  name: string;
+  /** Zell- oder Bereichsbezug, z. B. `A1:A10` oder `Blatt2!B2:B20`. */
+  ref: string;
+  note?: string;
+}
+
+export interface Scenario {
+  id: string;
+  name: string;
+  note?: string;
+  /** Eingabezellen mit Werten (Eingaben wie in der Zelle, z. B. "42" oder "Text"). */
+  cells: { ref: string; value: string }[];
+  createdAt: number;
 }
 
 export interface Workbook {
   title: string;
   activeSheet: number;
   sheets: SheetData[];
+  /** Benannte Bereiche/Zellen (Namensmanager). */
+  names?: NamedRange[];
+  /** Gespeicherte Szenarien (Szenariomanager). */
+  scenarios?: Scenario[];
 }
 
 export interface Selection {

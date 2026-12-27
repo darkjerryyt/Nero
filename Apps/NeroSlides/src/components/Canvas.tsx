@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { SLIDE_H, SLIDE_W, type AssetMap, type Presentation, type Slide, type SlideElement, type SlideTheme } from '../types';
-import { updateElementInSlide } from '../model';
+import { SLIDE_H, SLIDE_W, type AssetMap, type InkElement, type Presentation, type Slide, type SlideElement, type SlideTheme } from '../types';
+import { newInkElement, updateElementInSlide } from '../model';
 import { ElementContent, TextContent } from './ElementContent';
 
 interface CanvasProps {
@@ -13,6 +13,12 @@ interface CanvasProps {
   onEditingChange: (id: string | null) => void;
   beginTransaction: () => void;
   liveUpdate: (updater: (pres: Presentation) => Presentation) => void;
+  masterElements?: SlideElement[];
+  background?: string;
+  drawMode?: boolean;
+  drawColor?: string;
+  drawWidth?: number;
+  onAddInk?: (el: InkElement) => void;
 }
 
 type Corner = 'nw' | 'ne' | 'sw' | 'se';
@@ -38,10 +44,18 @@ export function Canvas({
   onEditingChange,
   beginTransaction,
   liveUpdate,
+  masterElements,
+  background,
+  drawMode = false,
+  drawColor,
+  drawWidth = 6,
+  onAddInk,
 }: CanvasProps) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const surfaceRef = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(0.6);
+  const [liveStroke, setLiveStroke] = useState<{ x: number; y: number }[] | null>(null);
+  const drawRef = useRef<{ x: number; y: number }[] | null>(null);
   const scaleRef = useRef(scale);
   scaleRef.current = scale;
 
@@ -175,6 +189,73 @@ export function Canvas({
   const handleSize = 14 / scale;
   const borderW = 2 / scale;
 
+  const startDraw = useCallback(
+    (e: React.PointerEvent) => {
+      if (!drawMode || !onAddInk) return;
+      if (e.button !== 0 && e.pointerType === 'mouse') return;
+      e.stopPropagation();
+      e.preventDefault();
+      const first = toSlideCoords(e.clientX, e.clientY);
+      const pts: { x: number; y: number }[] = [first];
+      drawRef.current = pts;
+      setLiveStroke(pts.slice());
+      const color = drawColor || theme.accent;
+      const width = Math.max(1, drawWidth || 6);
+      const onMove = (ev: PointerEvent) => {
+        const p = toSlideCoords(ev.clientX, ev.clientY);
+        const last = pts[pts.length - 1];
+        if (last && Math.hypot(p.x - last.x, p.y - last.y) < 1.2) return;
+        pts.push(p);
+        setLiveStroke(pts.slice());
+      };
+      const finish = () => {
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', finish);
+        window.removeEventListener('pointercancel', finish);
+        drawRef.current = null;
+        setLiveStroke(null);
+        const all = pts.slice(0, 4000);
+        if (!all.length) return;
+        const pad = Math.ceil(width / 2);
+        let minX = Math.min(...all.map((p) => p.x));
+        let maxX = Math.max(...all.map((p) => p.x));
+        let minY = Math.min(...all.map((p) => p.y));
+        let maxY = Math.max(...all.map((p) => p.y));
+        minX -= pad;
+        minY -= pad;
+        maxX += pad;
+        maxY += pad;
+        if (maxX - minX < 16) maxX = minX + 16;
+        if (maxY - minY < 16) maxY = minY + 16;
+        const w = Math.max(8, Math.round(maxX - minX));
+        const h = Math.max(8, Math.round(maxY - minY));
+        const points = all.map((p) => ({
+          x: Math.max(0, Math.min(1, (p.x - minX) / w)),
+          y: Math.max(0, Math.min(1, (p.y - minY) / h)),
+        }));
+        const el = newInkElement(theme, {
+          x: Math.round(minX),
+          y: Math.round(minY),
+          w,
+          h,
+          points,
+          color,
+          strokeWidth: width,
+        });
+        onAddInk(el);
+      };
+      window.addEventListener('pointermove', onMove);
+      window.addEventListener('pointerup', finish);
+      window.addEventListener('pointercancel', finish);
+    },
+    [drawColor, drawMode, drawWidth, onAddInk, theme, toSlideCoords],
+  );
+
+  const liveMinX = liveStroke && liveStroke.length ? Math.min(...liveStroke.map((p) => p.x)) : 0;
+  const liveMinY = liveStroke && liveStroke.length ? Math.min(...liveStroke.map((p) => p.y)) : 0;
+  const liveMaxX = liveStroke && liveStroke.length ? Math.max(...liveStroke.map((p) => p.x)) : 0;
+  const liveMaxY = liveStroke && liveStroke.length ? Math.max(...liveStroke.map((p) => p.y)) : 0;
+
   return (
     <div ref={wrapRef} className="canvas-wrap">
       <div
@@ -194,7 +275,7 @@ export function Canvas({
             width: SLIDE_W,
             height: SLIDE_H,
             transform: `scale(${scale})`,
-            background: slide.background || theme.bg,
+            background: background || slide.background || theme.bg,
             fontFamily: theme.bodyFont,
           }}
           onPointerDown={(e) => {
@@ -204,6 +285,27 @@ export function Canvas({
             }
           }}
         >
+          {masterElements && masterElements.length > 0 && (
+            <div className="canvas-master-layer" aria-hidden="true" style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 0 }}>
+              {masterElements.map((el) => (
+                <div
+                  key={el.id}
+                  style={{
+                    position: 'absolute',
+                    left: el.x,
+                    top: el.y,
+                    width: el.w,
+                    height: el.h,
+                    opacity: el.opacity ?? 1,
+                    transform: el.rotation ? `rotate(${el.rotation}deg)` : undefined,
+                    transformOrigin: 'center center',
+                  }}
+                >
+                  <ElementContent el={el} theme={theme} assets={assets} />
+                </div>
+              ))}
+            </div>
+          )}
           {slide.elements.map((el) => {
             const isEditing = editingId === el.id && el.kind === 'text';
             return (
@@ -288,6 +390,35 @@ export function Canvas({
             );
           })}
 
+          {drawMode && (
+            <div
+              className="canvas-draw-layer"
+              style={{ position: 'absolute', inset: 0, zIndex: 80, cursor: 'crosshair' }}
+              onPointerDown={startDraw}
+            >
+              {liveStroke && liveStroke.length > 0 && (
+                <svg
+                  style={{ position: 'absolute', left: liveMinX, top: liveMinY, width: Math.max(1, liveMaxX - liveMinX), height: Math.max(1, liveMaxY - liveMinY), overflow: 'visible', pointerEvents: 'none' }}
+                  width={Math.max(1, liveMaxX - liveMinX)}
+                  height={Math.max(1, liveMaxY - liveMinY)}
+                >
+                  {liveStroke.length === 1 ? (
+                    <circle cx={liveStroke[0].x - liveMinX} cy={liveStroke[0].y - liveMinY} r={Math.max(1, drawWidth / 2)} fill={drawColor || theme.accent} />
+                  ) : (
+                    <polyline
+                      points={liveStroke.map((p) => `${(p.x - liveMinX).toFixed(2)},${(p.y - liveMinY).toFixed(2)}`).join(' ')}
+                      fill="none"
+                      stroke={drawColor || theme.accent}
+                      strokeWidth={Math.max(1, drawWidth)}
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  )}
+                </svg>
+              )}
+            </div>
+          )}
+
           {selected && selectedId !== editingId && (
             <div
               className="selection-frame"
@@ -335,6 +466,9 @@ export function Canvas({
       )}
       {editingId && slide.elements.some((e) => e.id === editingId && e.kind === 'text') && (
         <div className="canvas-edit-hint">Text bearbeiten · Esc beendet die Eingabe</div>
+      )}
+      {drawMode && (
+        <div className="canvas-edit-hint">Freihandstift aktiv · auf der Folie zeichnen · Esc beendet den Stift</div>
       )}
     </div>
   );

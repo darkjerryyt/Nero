@@ -1,6 +1,62 @@
 # Änderungsprotokoll – NERO ECOSYSTEM
 
-Format angelehnt an „Keep a Changelog“. Die neuen Anwendungen folgen SemVer und starten mit 1.0.0.
+Format angelehnt an „Keep a Changelog“. Die neuen Anwendungen folgen SemVer.
+
+## [NERO ECOSYSTEM 2.0.0] – 2026-12-27
+
+### Nero Shared Core 2.0.0
+- `secure.ts`: Passwortverschlüsselung mit AES-256-GCM und PBKDF2 (WebCrypto), Format `NEROSEC1|salt|iv|iterationen|cipher`, `encryptBytes`, `decryptBytes`, `isEncryptedBytes`, `passwordStrength`; von NeroText und NeroNotizen genutzt.
+- `interop.ts`: `ChartType` um `barh`, `area`, `doughnut`, `scatter` erweitert; `ChartSeries.x`, `dataLabels`, `trendline`; `chartToSvg` rendert alle Typen; `PLATFORM_VERSION = 2.0.0`.
+- Weiterhin gemeinsam: Designsystem, Profil/Einstellungen, Verlauf, Dateicontainer, Autosave, Logging, Benachrichtigungen, Electron-Fabrik.
+
+### Nero Launcher 2.0.0
+- **Redesign:** eigenes Nero-Logo (SVG), Graphit/Schwarz mit Neon-Grün #00FF00 als sparsamem Akzent, helle Variante, Splashscreen, Sidebar mit Markenblock und Profil, Topbar, Statusleiste, dezente Animationen, einheitliche Dialoge und Toasts.
+- **Dashboard:** Begrüßung, Schnellaktionen, Kennzahlen, Favoriten, Programmstatus, zuletzt verwendete Projekte, Updateübersicht, Speicherübersicht, Neuigkeiten.
+- **Kommandosuche (Strg+K):** Navigation, Programme, Projekte, Spiele & Programme, Dateisuche im Nero-Ordner und Schnellaktionen.
+- **Programmseiten:** eigene Detailseite je Programm mit Öffnen, Schließen, Version, Installationsstatus, letzten Projekten, Update, Reparatur, Pfad öffnen/wählen, Deinstallation, Favorit und Versionshistorie.
+- **NERO PC Discovery:** Schnellscan über Windows-Installationsinformationen, bekannte Installationsordner, Desktop-/Startmenü-Verknüpfungen und Release-Pakete; optionaler erweiterter Laufwerksscan (Systemlaufwerk, optional weitere lokale Laufwerke, keine Netzlaufwerke ohne ausdrückliche Ordnerauswahl). Live-Fortschritt, Abbruch, Liste gefundener Programme mit Quellen, Versionen, Pfaden, Duplikaten, unvollständigen Komponenten, Projekten, Konfiguration, Backups, Paketen und nicht bestätigten Funden. Übernahme nur auf Bestätigung und nur in den Launcher-Pfad – keine Datei wird gelöscht, verschoben, überschrieben oder ausgeführt; keine Dokumenteninhalte werden gelesen.
+- **NERO Update Center:** Übersicht je Programm und für den Launcher selbst, Einzel- und Sammelupdate, Prüfsummenprüfung (SHA-256 gegen `SHA256SUMS.txt`), Rollback auf frühere Installer im Release-Ordner, Update-Verlauf (`update-log.json`), Updateplanung (manuell/täglich/wöchentlich, optional Auto-Installation nur bei Plan), Changelog je Programm. Abweichende Prüfsumme bricht Update/Rollback ab.
+- **Einstellungen:** Profil, Theme (Dunkel/Hell/System), Akzentfarbe, Startseite, Splashscreen, Autostart mit Windows, Updateverhalten, Benachrichtigungen, Standard-Speicherorte, Datenschutzübersicht, Scan-Ordner, Backup-Plan, Geräteübersicht (Hostname, System, CPU, RAM, Laufwerk).
+- **Spiele & Programme, Projekte, Backup** aus 1.0 übernommen und neu gestaltet; automatisches Backup optional nach Tagen.
+- **Behoben bei der Prüfung:** Gebaute EXEs trugen als Hersteller „GitHub, Inc.“ (Electron-Standard), weil `author` fehlte → `author: { name: "Nero Ecosystem" }` ergänzt und alle fünf Windows-Pakete neu gebaut. Die PC-Erkennung bestätigt EXEs über den exakten Produktnamen aus der Windows-Versionsinfo (auch ältere Builds) oder über Hersteller „Nero Ecosystem“ plus Metadaten; fremde Programme mit ähnlichem Namen werden nicht zugeordnet. Weitere Prüf-Fixes: Sammel- und Auto-Update schließen den Launcher aus (`batchUpdateTargets`, Unit-Test), Update-Verlauf neueste zuerst, Rollback nur auf ältere Versionen, Prüfsummenprüfung auch für den Launcher-Installer, Discovery-Uninstaller-Filter vor der Metadatenprüfung, Fehlerzustand der PC-Erkennung, `secure.ts` ohne unsicheren Zufallsfallback, Zähler im Update-Center.
+- **Bekannte Einschränkungen:** Oberfläche nur auf Deutsch (Weitere Sprachen geplant); Updates ausschließlich aus lokalem Release-Ordner (kein Online-Download mit Wiederaufnahme); Launcher-Selbstupdate öffnet den Installer, installiert ihn nicht automatisch; Oberfläche nicht visuell geprüft, Android-APK nicht auf Gerät gestartet.
+
+### NeroText 2.0.0
+- Abschnitte mit eigenem Layout (Hoch-/Querformat, eigene Ränder, Spalten, Spaltenumbrüche, erste/gerade/ungerade Seite), Wasserzeichen, Seitenhintergrund und Seitenrahmen, Seitenzahlen und -formate.
+- Eigene Formatvorlagen, Dokumentdesigns, Format übertragen, erweiterte Listen und mehrstufige Nummerierungen.
+- Fuß- und Endnoten mit DOCX-Roundtrip, Quellenverwaltung mit APA/MLA/Chicago, Literatur-, Abbildungs- und Tabellenverzeichnis, Hyperlinks.
+- Dokumentvergleich und -zusammenführung, Lesbarkeitsanalyse, Barrierefreiheitsprüfung, Vorlesen (Systemstimmen), Wortzählung/Statistik.
+- Serienbrief mit CSV-/JSON-Empfängern und `{{Feld}}`-Platzhaltern, Umschläge/Etiketten nicht umgesetzt.
+- Zusätzliche Formate: ODT, RTF, HTML, TXT, Markdown (Import/Export, einfacher Funktionsumfang); Passwortschutz (AES-256-GCM) und Schreibschutz.
+- 7 Dokumentvorlagen; 62 Tests.
+- **Bekannte Einschränkungen:** ODT/RTF nur mit einfachem Funktionsumfang; DOCX ohne Abschnitte/Wasserzeichen/Rahmen; `.doc` wird abgelehnt; keine OCR, keine KI-gestützte Dokumenterzeugung, keine Spracheingabe, keine gemeinsame Bearbeitung.
+
+### NeroTabelle 2.0.0
+- Über 100 Funktionen auf Deutsch und Englisch, `;`/`,` als Trennzeichen, dynamische Arrays (FILTER, SORTIEREN, EINDEUTIG, SEQUENZ) mit Spill, Namensmanager, Fixierung, geteilte Fenster.
+- Blattschutz und Passwortschutz, benutzerdefinierte Zahlenformate, Zellstile, Gruppierung/Gliederung.
+- Zielwertsuche, Szenariomanager, Prognose, Datenanalyse, Text-zu-Formel, Datenbereinigung, Blitzvorschau, AutoAusfüllen, Sparklines, neue Diagrammtypen.
+- Import von JSON, TSV, XML und ODS; Export von ODS; XLSX/CSV weiterhin vorhanden.
+- 76 Tests.
+- **Bekannte Einschränkungen:** kein `.xls`; keine Makros/VBA, keine Pivot-Diagramme, kein Datenmodell/Power Query, kein Solver; Formeln werden bei Sortieren/Strukturänderungen nicht automatisch angepasst.
+
+### NeroNotizen 2.0.0
+- Aufgaben mit Priorität, Fälligkeit und Erinnerung inklusive Aufgabenübersicht; Papierkorb mit Wiederherstellung; Favoriten; Unterseiten.
+- Lernkarten mit Leitner-System und Lernmodus; Wiki-Links, Backlinks und verwandte Notizen; automatische Lernkarten aus Notizen.
+- Verschlüsselung und Sitzungssperre (die Anzeige wird verdeckt; die Bibliothek selbst bleibt unverschlüsselt gespeichert – ehrlicher Hinweis in der App), Seiten-Versionen, Markdown-Export/-Import, neue Vorlagen und eigene Vorlagen, Formwerkzeuge, Raster und Zoom.
+- 72 Tests.
+- **Bekannte Einschränkungen:** kein Lasso, keine OCR-/Handschrifterkennung, keine Audio-/Videoaufnahmen, keine Synchronisation oder Echtzeit-Zusammenarbeit, kein Kalenderabgleich.
+
+### NeroSlides 2.0.0
+- Abschnitte, Folienimport und -zusammenführung, Folienmaster mit Feldern (`{{nr}}`, `{{datum}}`, `{{fuss}}`, `{{titel}}`), 10 Vorlagen in 7 Kategorien, eigene Designsysteme.
+- Freihandstift, Video-/Audio-Assets, SmartArt-Generator (Prozess, Zyklus, Liste), weitere Formen.
+- Animationen: Eingang/Ausgang/Puls, mehrere je Objekt, Start bei Klick/mit/nach vorheriger, Dauer, Verzögerung; Übergänge Push, Wipe, Morph, Cover, Dissolve.
+- Präsentationsmodus: Laserpointer, Stift, Blackout, Zoom, Folienübersicht, Untertitel, Proben/Zeitmessung; Präsentationscoach (Design, Lesbarkeit, überflüssige Inhalte).
+- PPTX- und PDF-Export/-Import erweitert; 86 Tests.
+- **Bekannte Einschränkungen:** kein ODP, kein `.ppt`, kein MP4-Videoexport, keine Kamera-/Bildschirmaufzeichnung, keine Übergangstöne; PPTX nicht gegen Microsoft PowerPoint geprüft.
+
+### Builds und Prüfungen
+- Windows-Installer 2.0.0 für Launcher, NeroText, NeroTabelle, NeroNotizen, NeroSlides; Android-APKs 2.0.0; `Releases/SHA256SUMS.txt` neu erzeugt (26 Pakete inklusive 1.0.0-Bestand).
+- 382 Vitest-Tests bestanden, Typprüfung grün, unsichtbare Starttests bestanden, Launcher-2.0-Smoke 63/63, End-to-End-Launcher-Test bestanden (6 Programme, 98 Prüfungen, 608 s, keine Testreste; Details in `Documentation/TEST-REPORT.md`).
 
 ## [NeroEdit 1.0.0] – 2026-12-26
 

@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { uid } from '@nero/platform';
 import { eraseStrokesNearPath } from '../model/eraser';
-import type { Stroke, StrokePoint } from '../model/types';
+import type { ShapeKind, Stroke, StrokePoint } from '../model/types';
 import { PAGE_H, PAGE_W } from '../model/types';
 
 interface Props {
   strokes: Stroke[];
-  tool: 'select' | 'pen' | 'highlighter' | 'eraser';
+  tool: 'select' | 'pen' | 'highlighter' | 'shape' | 'eraser';
+  shapeKind: ShapeKind;
   color: string;
   width: number;
   onAddStroke: (stroke: Stroke) => void;
@@ -16,10 +17,74 @@ interface Props {
 
 const ERASER_RADIUS = 12;
 
+function arrowHeadPath(a: StrokePoint, b: StrokePoint, width: number): string {
+  const angle = Math.atan2(b.y - a.y, b.x - a.x);
+  const len = Math.max(12, width * 3.2);
+  const spread = Math.PI / 7;
+  const p1 = { x: b.x - len * Math.cos(angle - spread), y: b.y - len * Math.sin(angle - spread) };
+  const p2 = { x: b.x - len * Math.cos(angle + spread), y: b.y - len * Math.sin(angle + spread) };
+  return `M${p1.x.toFixed(1)} ${p1.y.toFixed(1)} L${b.x.toFixed(1)} ${b.y.toFixed(1)} L${p2.x.toFixed(1)} ${p2.y.toFixed(1)}`;
+}
+
 function drawStroke(ctx: CanvasRenderingContext2D, s: Stroke): void {
   const pts = s.points;
   if (!pts.length) return;
   ctx.save();
+  if (s.tool === 'shape') {
+    if (pts.length < 2) {
+      ctx.restore();
+      return;
+    }
+    const a = pts[0];
+    const b = pts[pts.length - 1];
+    ctx.globalAlpha = 1;
+    ctx.strokeStyle = s.color;
+    ctx.fillStyle = s.color;
+    ctx.lineWidth = s.width;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    switch (s.shape) {
+      case 'rect': {
+        const x = Math.min(a.x, b.x);
+        const y = Math.min(a.y, b.y);
+        const w = Math.max(1, Math.abs(b.x - a.x));
+        const h = Math.max(1, Math.abs(b.y - a.y));
+        ctx.beginPath();
+        ctx.rect(x, y, w, h);
+        ctx.stroke();
+        break;
+      }
+      case 'ellipse': {
+        const cx = (a.x + b.x) / 2;
+        const cy = (a.y + b.y) / 2;
+        const rx = Math.max(0.5, Math.abs(b.x - a.x) / 2);
+        const ry = Math.max(0.5, Math.abs(b.y - a.y) / 2);
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        break;
+      }
+      case 'arrow': {
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+        ctx.stroke();
+        const head = new Path2D(arrowHeadPath(a, b, s.width));
+        ctx.stroke(head);
+        break;
+      }
+      case 'line':
+      default: {
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+        ctx.stroke();
+        break;
+      }
+    }
+    ctx.restore();
+    return;
+  }
   ctx.globalAlpha = s.tool === 'highlighter' ? 0.35 : 1;
   ctx.strokeStyle = s.color;
   ctx.fillStyle = s.color;
@@ -47,10 +112,10 @@ function drawStroke(ctx: CanvasRenderingContext2D, s: Stroke): void {
 }
 
 /**
- * Zeichenebene der Seite: deckt die gesamte Seite ab und zeichnet alle Striche.
+ * Zeichenebene der Seite: deckt die gesamte Seite ab und zeichnet alle Striche/Formen.
  * Im Zeichenmodus fängt sie Pointer-Events (Maus, Finger, Stift) ab.
  */
-export default function DrawingCanvas({ strokes, tool, color, width, onAddStroke, onEraseStart, onEraseMove }: Props) {
+export default function DrawingCanvas({ strokes, tool, shapeKind, color, width, onAddStroke, onEraseStart, onEraseMove }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [draft, setDraft] = useState<Stroke | null>(null);
   const draftRef = useRef<Stroke | null>(null);
@@ -115,6 +180,19 @@ export default function DrawingCanvas({ strokes, tool, color, width, onAddStroke
       onEraseMove(next);
       return;
     }
+    if (tool === 'shape') {
+      const stroke: Stroke = {
+        id: uid('stroke'),
+        tool: 'shape',
+        shape: shapeKind,
+        color,
+        width,
+        points: [p, p],
+      };
+      draftRef.current = stroke;
+      setDraft({ ...stroke, points: [p, p] });
+      return;
+    }
     const stroke: Stroke = {
       id: uid('stroke'),
       tool: tool === 'highlighter' ? 'highlighter' : 'pen',
@@ -140,6 +218,11 @@ export default function DrawingCanvas({ strokes, tool, color, width, onAddStroke
     }
     const cur = draftRef.current;
     if (!cur) return;
+    if (cur.tool === 'shape') {
+      cur.points = [cur.points[0], p];
+      setDraft({ ...cur, points: [cur.points[0], p] });
+      return;
+    }
     const last = cur.points[cur.points.length - 1];
     if (last && Math.hypot(p.x - last.x, p.y - last.y) < 0.6) return;
     cur.points.push(p);
@@ -161,7 +244,12 @@ export default function DrawingCanvas({ strokes, tool, color, width, onAddStroke
     if (cur) {
       draftRef.current = null;
       setDraft(null);
-      onAddStroke({ ...cur, points: [...cur.points] });
+      if (cur.tool === 'shape') {
+        const a = cur.points[0];
+        const b = cur.points[cur.points.length - 1];
+        if (Math.hypot(b.x - a.x, b.y - a.y) < 4) return; // Klick ohne Ziehen erzeugt keine Form
+      }
+      onAddStroke({ ...cur, points: cur.points.map((p) => ({ ...p })) });
     }
   };
 

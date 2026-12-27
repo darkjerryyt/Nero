@@ -29,10 +29,14 @@ import {
 } from 'lucide-react';
 import {
   applyTheme,
+  CHART_TYPES,
   chartToSvg,
   clearAutosave,
+  decryptBytes,
+  encryptBytes,
   getSettings,
   host,
+  isEncryptedBytes,
   initPlatform,
   listAutosaves,
   loadRecent,
@@ -51,10 +55,11 @@ import {
 } from '@nero/platform';
 import Grid, { type EditingState } from './components/Grid';
 import { Modal } from './components/Modal';
-import { cellRef, colToLetters, parseRangeBounds, rangeText } from './core/address';
-import { createContext, evalCell } from './core/engine';
+import { cellRef, colRowFromRef, colToLetters, parseRangeBounds, rangeText } from './core/address';
+import { createContext, evalCell, spillOriginAt } from './core/engine';
 import {
   buildChartSpec,
+  exportOds,
   exportXlsx,
   loadWorkbookFromBytes,
   serializeWorkbook,
@@ -62,14 +67,31 @@ import {
   workbookToCsv,
   workbookToPrintHtml,
 } from './core/io';
+import { autofillRange, cleanRange, detectFlashFill, goalSeek, type CleanOp } from './core/analysis';
+import {
+  NamesDialog,
+  FreezeDialog,
+  GoalSeekDialog,
+  ScenarioDialog,
+  ForecastDialog,
+  AnalysisDialog,
+  CleanDialog,
+  FlashFillDialog,
+  AutofillDialog,
+  FunctionAssistantDialog,
+  PasswordDialog,
+  SheetOptionsDialog,
+} from './components/ToolsDialogs';
 import { addPivotSheet, computePivot, pivotFieldsFromRange, type PivotAgg } from './core/pivot';
 import type { Cell, CellStyle, FilterState, NumFmt, SheetChart, Workbook } from './types';
+import { formatValueWithStyle } from './core/values';
 import {
   activeSheet,
   addConditionalRule,
   addSheet,
   addValidationRule,
   applyFilter,
+  applyScenario,
   boundsOfSelection,
   clearFilter,
   cloneWorkbook,
@@ -77,23 +99,41 @@ import {
   createWorkbook,
   deleteCols,
   deleteRows,
+  deleteScenario,
   deleteSheet,
+  duplicateSheet,
   findMergeAt,
   insertCols,
   insertRows,
+  isCellLocked,
   mergeSelection,
+  moveSheet,
+  removeNamedRange,
   renameSheet,
+  saveScenario,
   setCellInput,
   setStyleInRange,
   sheetBounds,
   sortRangeValues,
   unmergeSelection,
+  upsertNamedRange,
+  PROTECTED_SHEET_ERROR,
   type SetCellResult,
 } from './core/workbook';
 import './styles.css';
 
 type DialogState =
-  | { type: 'chart'; chartId?: string; range: string; chartType: ChartType; title: string; firstRowHeader: boolean; firstColLabels: boolean }
+  | {
+      type: 'chart';
+      chartId?: string;
+      range: string;
+      chartType: ChartType;
+      title: string;
+      firstRowHeader: boolean;
+      firstColLabels: boolean;
+      dataLabels?: boolean;
+      trendline?: boolean;
+    }
   | { type: 'conditional' }
   | { type: 'validation' }
   | { type: 'pivot' }
@@ -103,7 +143,19 @@ type DialogState =
   | { type: 'print' }
   | { type: 'about' }
   | { type: 'autosave'; name: string; updatedAt: number }
-  | { type: 'sheet'; mode: 'rename' | 'delete' };
+  | { type: 'sheet'; mode: 'rename' | 'delete' }
+  | { type: 'sheetopts' }
+  | { type: 'names' }
+  | { type: 'freeze' }
+  | { type: 'goal' }
+  | { type: 'scenarios' }
+  | { type: 'forecast' }
+  | { type: 'analysis' }
+  | { type: 'clean' }
+  | { type: 'flashfill' }
+  | { type: 'autofill' }
+  | { type: 'functions' }
+  | { type: 'password'; mode: 'open' | 'save'; fileName?: string; error?: string };
 
 interface ToastItem {
   id: string;
@@ -120,7 +172,7 @@ const NUMFMT_LABELS: { value: NumFmt; label: string }[] = [
   { value: 'date', label: 'Datum' },
 ];
 
-const APP_VERSION = '1.0.0';
+const APP_VERSION = '2.0.0';
 
 export default function App() {
   const [wb, setWb] = useState<Workbook>(() => createWorkbook());
@@ -149,6 +201,14 @@ export default function App() {
 
   const [dialog, setDialog] = useState<DialogState | null>(null);
   const dialogRef = useRef<DialogState | null>(null);
+  const [pendingOpen, setPendingOpen] = useState<{
+    name: string;
+    data: Uint8Array;
+    path?: string;
+    opts: { record?: boolean; keepDirty?: boolean; docId?: string };
+  } | null>(null);
+  const filePasswordRef = useRef<string | null>(null);
+  const [passwordProtected, setPasswordProtected] = useState(false);
   const [settings, setSettings] = useState<NeroSettings>(() => getSettings());
   const [menuOpen, setMenuOpen] = useState(false);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
@@ -241,9 +301,21 @@ export default function App() {
   /* ------------------------- Dateioperationen ------------------------- */
 
   const openBytes = useCallback(
-    async (name: string, data: Uint8Array, path?: string, opts: { record?: boolean; keepDirty?: boolean; docId?: string } = {}) => {
+    async (
+      name: string,
+      data: Uint8Array,
+      path?: string,
+      opts: { record?: boolean; keepDirty?: boolean; docId?: string; password?: string | null } = {},
+    ) => {
+      if (isEncryptedBytes(data)) {
+        setPendingOpen({ name, data, path, opts });
+        setDialog({ type: 'password', mode: 'open', fileName: name });
+        return;
+      }
       try {
         const loaded = loadWorkbookFromBytes(name, data);
+        filePasswordRef.current = opts.password ?? null;
+        setPasswordProtected(!!filePasswordRef.current);
         setEditingBoth(null);
         wbRef.current = loaded;
         setWb(loaded);
@@ -278,7 +350,7 @@ export default function App() {
   const openFile = useCallback(async () => {
     if (editingRef.current) commitEditRef.current();
     try {
-      const file = await host.openFile({ extensions: ['nerotabelle', 'xlsx', 'csv'] });
+      const file = await host.openFile({ extensions: ['nerotabelle', 'xlsx', 'ods', 'csv', 'tsv', 'txt', 'json', 'xml'] });
       if (!file) return;
       await openBytes(file.name, file.data, file.path);
     } catch (e) {
@@ -287,16 +359,18 @@ export default function App() {
   }, [openBytes, toast]);
 
   const saveNero = useCallback(async () => {
-    const w = wbRef.current;
-    try {
-      const data = serializeWorkbook(w);
-      const res = await host.saveFile({
-        name: `${sanitizeFileName(w.title, 'Arbeitsmappe')}.nerotabelle`,
-        extensions: ['nerotabelle'],
-        data,
-        mime: 'application/x-nerotabelle',
-        subdir: 'NeroTabelle',
-      });
+          const w = wbRef.current;
+      try {
+        const plain = serializeWorkbook(w);
+        const pw = filePasswordRef.current;
+        const data = pw ? await encryptBytes(plain, pw) : plain;
+        const res = await host.saveFile({
+          name: `${sanitizeFileName(w.title, 'Arbeitsmappe')}.nerotabelle`,
+          extensions: ['nerotabelle'],
+          data,
+          mime: 'application/x-nerotabelle',
+          subdir: 'NeroTabelle',
+        });
       if (res.cancelled) return;
       setFilePath(res.path);
       filePathRef.current = res.path;
@@ -351,6 +425,70 @@ export default function App() {
     }
   }, [toast]);
 
+  const exportOdsFile = useCallback(async () => {
+    try {
+      const w = wbRef.current;
+      const data = exportOds(w);
+      const res = await host.saveFile({
+        name: `${sanitizeFileName(w.title, 'Arbeitsmappe')}.ods`,
+        extensions: ['ods'],
+        data,
+        mime: 'application/vnd.oasis.opendocument.spreadsheet',
+        subdir: 'NeroTabelle',
+      });
+      if (!res.cancelled) toast(`ODS exportiert: ${res.name}`);
+    } catch (e) {
+      toast(`ODS-Export fehlgeschlagen: ${e instanceof Error ? e.message : String(e)}`, 'err');
+    }
+  }, [toast]);
+
+  const saveWithPassword = useCallback(
+    async (pw: string) => {
+      try {
+        const w = wbRef.current;
+        const plain = serializeWorkbook(w);
+        const data = await encryptBytes(plain, pw);
+        const res = await host.saveFile({
+          name: `${sanitizeFileName(w.title, 'Arbeitsmappe')}.nerotabelle`,
+          extensions: ['nerotabelle'],
+          data,
+          mime: 'application/x-nerotabelle',
+          subdir: 'NeroTabelle',
+        });
+        if (res.cancelled) {
+          setDialog(null);
+          return;
+        }
+        setFilePath(res.path);
+        filePathRef.current = res.path;
+        filePasswordRef.current = pw;
+        setPasswordProtected(true);
+        markDirty(false);
+        await recordRecent({
+          app: 'nerotabelle',
+          name: res.name,
+          path: res.path,
+          data: res.path ? undefined : data,
+          meta: { title: w.title },
+        });
+        await clearAutosave('nerotabelle', docIdRef.current).catch(() => undefined);
+        setLastAutosave(null);
+        setDialog(null);
+        setPendingOpen(null);
+        toast(`Verschlüsselt gespeichert: ${res.name}`);
+        focusGrid();
+      } catch (e) {
+        setDialog({
+          type: 'password',
+          mode: 'save',
+          error: `Verschlüsseln fehlgeschlagen: ${e instanceof Error ? e.message : String(e)}`,
+        });
+      }
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    },
+    [toast],
+  );
+
   const exportPdf = useCallback(
     async (gridlines: boolean) => {
       try {
@@ -381,6 +519,8 @@ export default function App() {
     docIdRef.current = id;
     setFilePath(undefined);
     filePathRef.current = undefined;
+    filePasswordRef.current = null;
+    setPasswordProtected(false);
     markDirty(false);
     setLastAutosave(null);
     setSel({ col: 0, row: 0 }, { col: 0, row: 0 });
@@ -397,7 +537,17 @@ export default function App() {
   };
 
   const startEdit = (col: number, row: number, initial?: string, source: 'cell' | 'bar' = 'cell') => {
-    const cell = activeSheet(wbRef.current).cells[cellRef(col, row)];
+    const curSheet = activeSheet(wbRef.current);
+    if (isCellLocked(curSheet, col, row)) {
+      toast(PROTECTED_SHEET_ERROR, 'err');
+      return;
+    }
+    const sp = spillOriginAt(wbRef.current, wbRef.current.activeSheet, col, row);
+    if (sp) {
+      toast(`Die Zelle ist Teil eines dynamischen Arrays (Ursprung ${cellRef(sp.col, sp.row)}).`, 'err');
+      return;
+    }
+    const cell = curSheet.cells[cellRef(col, row)];
     const existing = rawCellText(cell);
     setEditingBoth({
       col,
@@ -514,6 +664,8 @@ export default function App() {
 
   const clearSelectionContent = () => {
     const b = selectionBounds();
+    const area = (b.c2 - b.c1 + 1) * (b.r2 - b.r1 + 1);
+    let skipped = 0;
     applyWorkbook((draft) => {
       const s = draft.sheets[draft.activeSheet];
       if (!s) return;
@@ -522,12 +674,17 @@ export default function App() {
           const addr = cellRef(c, r);
           const cell = s.cells[addr];
           if (!cell) continue;
+          if (isCellLocked(s, c, r) || (area <= 2000 && spillOriginAt(draft, draft.activeSheet, c, r))) {
+            skipped++;
+            continue;
+          }
           delete cell.v;
           delete cell.f;
           if (!cell.style || Object.keys(cell.style).length === 0) delete s.cells[addr];
         }
       }
     });
+    if (skipped > 0) toast(`${skipped} geschützte oder von dynamischen Arrays belegte Zelle(n) wurden nicht geändert.`, 'info');
   };
 
   const selectAllUsed = () => {
@@ -571,7 +728,9 @@ export default function App() {
     const cell = w.sheets[si].cells[cellRef(col, row)];
     const v = evalCell(c, si, col, row);
     if (v.t === 'number') {
-      const nf = cell?.style?.numFmt;
+      const st = cell?.style;
+      if (st?.customNumFmt && st.customNumFmt.trim()) return formatValueWithStyle(v, st);
+      const nf = st?.numFmt;
       if (nf && nf !== 'general' && nf !== 'date') {
         const t = formatDisplay(v, nf);
         return t;
@@ -748,7 +907,7 @@ export default function App() {
       const si = cur.activeSheet;
       const a = selRef.current.anchor;
       const draft = cloneWorkbook(cur);
-      if (internal && internal.text === text && internal.sheetIndex === si) {
+      if (internal && internal.text === text && internal.sheetIndex === si && !cur.sheets[si].protected && !spillOriginAt(cur, si, a.col, a.row)) {
         const s = draft.sheets[si];
         internal.cells.forEach((row, ri) => {
           row.forEach((cellSrc, ci) => {
@@ -867,6 +1026,8 @@ export default function App() {
       title: '',
       firstRowHeader: true,
       firstColLabels: true,
+      dataLabels: false,
+      trendline: false,
     });
   };
 
@@ -881,6 +1042,8 @@ export default function App() {
       title: d.title,
       firstRowHeader: d.firstRowHeader,
       firstColLabels: d.firstColLabels,
+      dataLabels: d.dataLabels,
+      trendline: d.trendline,
     });
     if (!spec.labels.length) {
       toast('Der gewählte Bereich enthält keine Daten.', 'err');
@@ -996,14 +1159,17 @@ export default function App() {
       const now = Date.now();
       if (now - lastAutosaveRef.current < Math.max(5, settings.autosaveSeconds) * 1000) return;
       lastAutosaveRef.current = now;
-      try {
-        const bytes = serializeWorkbook(wbRef.current);
-        writeAutosave('nerotabelle', docIdRef.current, wbRef.current.title, bytes)
-          .then(() => setLastAutosave(now))
-          .catch((e) => console.warn('[NeroTabelle] Autosave fehlgeschlagen', e));
-      } catch (e) {
-        console.warn('[NeroTabelle] Autosave fehlgeschlagen', e);
-      }
+      void (async () => {
+        try {
+          const plain = serializeWorkbook(wbRef.current);
+          const pw = filePasswordRef.current;
+          const bytes = pw ? await encryptBytes(plain, pw) : plain;
+          await writeAutosave('nerotabelle', docIdRef.current, wbRef.current.title, bytes);
+          setLastAutosave(now);
+        } catch (e) {
+          console.warn('[NeroTabelle] Autosave fehlgeschlagen', e);
+        }
+      })();
     }, 1000);
     return () => clearInterval(t);
   }, [settings.autosaveSeconds]);
@@ -1018,6 +1184,365 @@ export default function App() {
       window.removeEventListener('blur', close);
     };
   }, [menuOpen]);
+
+  /* ------------------------- Werkzeuge 2.0 ------------------------- */
+
+  const moveSelToRef = (ref: string): { col: number; row: number } | null => {
+    const pos = colRowFromRef(ref.replace(/^[^!]+!/, '').replace(/\$/g, '').toUpperCase());
+    return pos;
+  };
+
+  function toggleProtection() {
+    const next = !sheet.protected;
+    applyWorkbook((draft) => {
+      draft.sheets[draft.activeSheet].protected = next;
+    });
+    toast(
+      next
+        ? 'Blattschutz aktiviert: gesperrte Zellen sind schreibgeschützt. Einzelne Zellen lassen sich über den Zellschutz (locked) entsperren.'
+        : 'Blattschutz aufgehoben.',
+    );
+    focusGrid();
+  }
+
+  function handleNamedUpsert(input: { id?: string; name: string; ref: string; note?: string }): string | null {
+    const test = cloneWorkbook(wbRef.current);
+    const res = upsertNamedRange(test, input);
+    if (!res.ok) return res.error;
+    applyWorkbook(() => test);
+    toast(input.id ? 'Name aktualisiert' : `Name „${res.item.name}“ angelegt`);
+    return null;
+  }
+
+  function handleNamedDelete(id: string) {
+    applyWorkbook((draft) => {
+      removeNamedRange(draft, id);
+    });
+    toast('Name gelöscht');
+  }
+
+  function handleGoalSolve(inputRef: string, targetRef: string, targetValue: number, guess?: number) {
+    return goalSeek(wbRef.current, sheetIndex, inputRef, targetRef, targetValue, { guess });
+  }
+
+  function handleGoalApply(inputRef: string, value: number) {
+    const pos = moveSelToRef(inputRef);
+    if (!pos) {
+      toast('Ungültige Eingabezelle.', 'err');
+      return;
+    }
+    const test = cloneWorkbook(wbRef.current);
+    const res = setCellInput(test, test.activeSheet, pos.col, pos.row, String(Math.round(value * 1e10) / 1e10));
+    if (!res.ok) {
+      toast(res.error, 'err');
+      return;
+    }
+    applyWorkbook(() => test);
+    setSel({ col: pos.col, row: pos.row }, { col: pos.col, row: pos.row });
+    setDialog(null);
+    toast(`Zielwertsuche: ${inputRef.toUpperCase()} = ${String(Math.round(value * 1e10) / 1e10).replace('.', ',')}`);
+    focusGrid();
+  }
+
+  function handleScenarioSave(input: { name: string; note?: string; cells: { ref: string; value: string }[] }): string | null {
+    const test = cloneWorkbook(wbRef.current);
+    const res = saveScenario(test, input);
+    if (!res.ok) return res.error;
+    applyWorkbook(() => test);
+    toast(`Szenario „${res.item.name}“ gespeichert`);
+    return null;
+  }
+
+  function handleScenarioApply(id: string) {
+    const test = cloneWorkbook(wbRef.current);
+    const res = applyScenario(test, id);
+    if (!res.ok) {
+      toast(res.error, 'err');
+      return;
+    }
+    applyWorkbook(() => test);
+    toast('Szenario angewendet');
+    focusGrid();
+  }
+
+  function handleScenarioDelete(id: string) {
+    applyWorkbook((draft) => {
+      deleteScenario(draft, id);
+    });
+    toast('Szenario gelöscht');
+  }
+
+  function handleForecastFormula(formula: string, targetRef: string) {
+    const pos = moveSelToRef(targetRef);
+    if (!pos) {
+      toast('Ungültige Zielzelle.', 'err');
+      return;
+    }
+    const test = cloneWorkbook(wbRef.current);
+    const res = setCellInput(test, test.activeSheet, pos.col, pos.row, formula);
+    if (!res.ok) {
+      toast(res.error, 'err');
+      return;
+    }
+    applyWorkbook(() => test);
+    setSel({ col: pos.col, row: pos.row }, { col: pos.col, row: pos.row });
+    toast('Prognoseformel eingefügt');
+    focusGrid();
+  }
+
+  function handleForecastSeries(values: number[], startRef: string) {
+    const pos = moveSelToRef(startRef);
+    if (!pos) {
+      toast('Ungültige Startzelle.', 'err');
+      return;
+    }
+    const test = cloneWorkbook(wbRef.current);
+    let firstErr = '';
+    values.forEach((v, i) => {
+      const res = setCellInput(test, test.activeSheet, pos.col, pos.row + i, String(Math.round(v * 1e10) / 1e10));
+      if (!res.ok && !firstErr) firstErr = res.error;
+    });
+    if (firstErr) {
+      toast(firstErr, 'err');
+      return;
+    }
+    applyWorkbook(() => test);
+    toast(`${values.length} Prognosewert(e) eingefügt`);
+    focusGrid();
+  }
+
+  function handleInsertRecommendedChart(rec: { type: ChartType; title: string; range: string }) {
+    const bounds = parseRangeBounds(rec.range);
+    if (!bounds) {
+      toast('Ungültiger Diagrammbereich.', 'err');
+      return;
+    }
+    const spec = buildChartSpec(wbRef.current, sheetIndex, bounds, {
+      type: rec.type,
+      title: rec.title,
+      firstRowHeader: true,
+      firstColLabels: true,
+    });
+    if (!spec.labels.length) {
+      toast('Keine Daten für das Diagramm gefunden.', 'err');
+      return;
+    }
+    applyWorkbook((draft) => {
+      const s = draft.sheets[draft.activeSheet];
+      const offset = s.charts.length * 24;
+      s.charts.push({
+        id: uid('chart'),
+        spec,
+        range: rec.range,
+        options: { firstRowHeader: true, firstColLabels: true },
+        x: 90 + offset,
+        y: 60 + offset,
+        w: 560,
+        h: 350,
+      });
+    });
+    setDialog(null);
+    toast('Diagramm eingefügt');
+  }
+
+  function handleAddSparkline(range: string, cell: string, kind: 'line' | 'bar') {
+    const b = parseRangeBounds(range);
+    const pos = moveSelToRef(cell);
+    if (!b || !pos) {
+      toast('Ungültiger Datenbereich oder Zielzelle.', 'err');
+      return;
+    }
+    if (b.c1 !== b.c2 && b.r1 !== b.r2) {
+      toast('Eine Sparkline benötigt einen Bereich in einer Zeile oder Spalte.', 'err');
+      return;
+    }
+    const target = cellRef(pos.col, pos.row);
+    applyWorkbook((draft) => {
+      const s = draft.sheets[draft.activeSheet];
+      s.sparklines = (s.sparklines || []).filter((sp) => sp.cell.toUpperCase() !== target);
+      s.sparklines.push({ id: uid('spark'), cell: target, range: range.toUpperCase(), kind });
+    });
+    toast('Sparkline eingefügt');
+    focusGrid();
+  }
+
+  function handleRemoveSparkline(cell: string) {
+    const pos = moveSelToRef(cell);
+    if (!pos) return;
+    const target = cellRef(pos.col, pos.row);
+    applyWorkbook((draft) => {
+      const s = draft.sheets[draft.activeSheet];
+      s.sparklines = (s.sparklines || []).filter((sp) => sp.cell.toUpperCase() !== target);
+    });
+    toast('Sparkline entfernt');
+  }
+
+  function handleClean(range: string, ops: CleanOp[], hasHeader: boolean) {
+    const b = parseRangeBounds(range);
+    if (!b) {
+      toast('Ungültiger Bereich.', 'err');
+      return;
+    }
+    const res = cleanRange(wbRef.current, sheetIndex, b, ops, hasHeader);
+    applyWorkbook(() => res.workbook);
+    toast(`Bereinigt: ${res.changedCells} Zelle(n) geändert, ${Math.max(0, res.removedRows)} Zeile(n) entfernt`);
+    focusGrid();
+  }
+
+  function handleFlashFill(sourceRange: string, example: string, targetStart: string) {
+    const b = parseRangeBounds(sourceRange);
+    const pos = moveSelToRef(targetStart);
+    if (!b || !pos) {
+      toast('Ungültiger Quellbereich oder Zielzelle.', 'err');
+      return;
+    }
+    if (b.c1 !== b.c2 && b.r1 !== b.r2) {
+      toast('Bitte eine Spalte oder Zeile als Quellbereich wählen.', 'err');
+      return;
+    }
+    const horizontal = b.r1 === b.r2 && b.c1 !== b.c2;
+    const maxN = horizontal ? b.c2 - b.c1 + 1 : b.r2 - b.r1 + 1;
+    if (maxN > 500) {
+      toast('Der Quellbereich ist zu groß (maximal 500 Zellen).', 'err');
+      return;
+    }
+    const src = wbRef.current;
+    const c = createContext(src);
+    const sources: string[] = [];
+    for (let i = 0; i < maxN; i++) {
+      const v = horizontal ? evalCell(c, sheetIndex, b.c1 + i, b.r1) : evalCell(c, sheetIndex, b.c1, b.r1 + i);
+      sources.push(v.t === 'string' ? v.v : v.t === 'number' ? String(v.v) : '');
+    }
+    const rule = detectFlashFill(sources, example);
+    if (!rule) {
+      toast('Kein Muster erkannt. Bitte das Beispiel prüfen.', 'err');
+      return;
+    }
+    const test = cloneWorkbook(src);
+    let filled = 0;
+    let skipped = 0;
+    for (let i = 0; i < sources.length; i++) {
+      if (sources[i].trim() === '') continue;
+      const tc = horizontal ? pos.col + i : pos.col;
+      const tr = horizontal ? pos.row : pos.row + i;
+      const res = setCellInput(test, test.activeSheet, tc, tr, rule.fill(sources[i]));
+      if (res.ok) filled++;
+      else skipped++;
+    }
+    if (!filled) {
+      toast('Es wurde keine Zelle ausgefüllt (Zielbereich geschützt oder blockiert).', 'err');
+      return;
+    }
+    applyWorkbook(() => test);
+    toast(`Blitzvorschau: ${filled} Zelle(n) gefüllt (${rule.pattern})${skipped ? `, ${skipped} übersprungen` : ''}`);
+    focusGrid();
+  }
+
+  function handleAutofill(range: string, direction: 'down' | 'right') {
+    const b = parseRangeBounds(range);
+    if (!b) {
+      toast('Ungültiger Bereich.', 'err');
+      return;
+    }
+    const res = autofillRange(wbRef.current, sheetIndex, b, direction);
+    if (res.error) {
+      toast(res.error, 'err');
+      return;
+    }
+    applyWorkbook(() => res.workbook);
+    toast(`AutoAusfüllen: ${res.filled} Zelle(n) gefüllt`);
+    focusGrid();
+  }
+
+  function handleFunctionInsert(formula: string) {
+    const a = selRef.current.anchor;
+    const test = cloneWorkbook(wbRef.current);
+    const res = setCellInput(test, test.activeSheet, a.col, a.row, formula);
+    if (!res.ok) {
+      toast(res.error, 'err');
+      return;
+    }
+    applyWorkbook(() => test);
+    toast(`Formel eingefügt: ${formula}`);
+    focusGrid();
+  }
+
+  function handleSheetOptionsSave(opts: { name: string; tabColor?: string; group?: string }) {
+    const test = cloneWorkbook(wbRef.current);
+    const si = test.activeSheet;
+    const err = renameSheet(test, si, opts.name);
+    if (err) {
+      toast(err, 'err');
+      return;
+    }
+    const sh = test.sheets[si];
+    sh.tabColor = opts.tabColor;
+    sh.group = opts.group?.trim() || undefined;
+    applyWorkbook(() => test);
+    toast('Blattoptionen gespeichert');
+  }
+
+  function handleSheetMove(dir: -1 | 1) {
+    const from = wbRef.current.activeSheet;
+    const to = from + dir;
+    if (to < 0 || to >= wbRef.current.sheets.length) return;
+    applyWorkbook((draft) => {
+      moveSheet(draft, draft.activeSheet, to);
+      draft.activeSheet = to;
+    });
+    toast('Blatt verschoben');
+  }
+
+  function handleSheetDuplicate() {
+    let idx = -1;
+    applyWorkbook((draft) => {
+      idx = duplicateSheet(draft, draft.activeSheet);
+      if (idx >= 0) draft.activeSheet = idx;
+    });
+    setSel({ col: 0, row: 0 }, { col: 0, row: 0 });
+    toast(wbRef.current.sheets[idx]?.name ? `Blatt dupliziert: ${wbRef.current.sheets[idx].name}` : 'Blatt dupliziert');
+  }
+
+  function handleSheetOptionsDelete() {
+    if (wbRef.current.sheets.length <= 1) {
+      toast('Das letzte Blatt kann nicht gelöscht werden.', 'err');
+      return;
+    }
+    applyWorkbook((draft) => {
+      deleteSheet(draft, draft.activeSheet);
+    });
+    setSel({ col: 0, row: 0 }, { col: 0, row: 0 });
+    setDialog(null);
+    toast('Blatt gelöscht');
+    focusGrid();
+  }
+
+  async function handlePasswordConfirm(pw: string) {
+    const d = dialogRef.current;
+    if (!d || d.type !== 'password') return;
+    if (d.mode === 'save') {
+      await saveWithPassword(pw);
+      return;
+    }
+    const pending = pendingOpen;
+    if (!pending) {
+      setDialog(null);
+      return;
+    }
+    try {
+      const plain = await decryptBytes(pending.data, pw);
+      setPendingOpen(null);
+      setDialog(null);
+      await openBytes(pending.name, plain, pending.path, { ...pending.opts, password: pw });
+    } catch (e) {
+      setDialog({
+        type: 'password',
+        mode: 'open',
+        fileName: pending.name,
+        error: e instanceof Error ? e.message : 'Entsperren fehlgeschlagen.',
+      });
+    }
+  }
 
   /* ------------------------- Statusberechnung ------------------------- */
 
@@ -1151,11 +1676,43 @@ export default function App() {
                   className="n-menu-item"
                   onClick={() => {
                     setMenuOpen(false);
+                    void exportOdsFile();
+                  }}
+                >
+                  <FileSpreadsheet size={15} /> Als ODS exportieren (OpenDocument)
+                </button>
+                <button
+                  className="n-menu-item"
+                  onClick={() => {
+                    setMenuOpen(false);
                     setDialog({ type: 'print' });
                   }}
                 >
                   <Printer size={15} /> Druckansicht / PDF-Export
                 </button>
+                <div className="n-menu-sep" />
+                <button
+                  className="n-menu-item"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    setDialog({ type: 'password', mode: 'save' });
+                  }}
+                >
+                  <Save size={15} /> Mit Passwort speichern …
+                </button>
+                {passwordProtected ? (
+                  <button
+                    className="n-menu-item"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      filePasswordRef.current = null;
+                      setPasswordProtected(false);
+                      void saveNero();
+                    }}
+                  >
+                    <Save size={15} /> Schutz entfernen und ohne Passwort speichern
+                  </button>
+                ) : null}
                 <div className="n-menu-sep" />
                 <button
                   className="n-menu-item"
@@ -1371,11 +1928,66 @@ export default function App() {
         <button className="n-btn sm" title="Diagramm aus .nerochart.json einfügen" onClick={() => void importChartFile()}>
           <Download size={13} /> Diagramm laden
         </button>
+        <span className="n-sep" />
+        <input
+          key={`${selection.anchor.col}:${selection.anchor.row}:${curStyle.customNumFmt ?? ''}`}
+          className="n-input custom-fmt-input"
+          title="Benutzerdefiniertes Zahlenformat (z. B. #.##0,00 &quot;€&quot; oder 0.0%)"
+          placeholder="Eigenes Format …"
+          defaultValue={curStyle.customNumFmt ?? ''}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
+          }}
+          onBlur={(e) => {
+            const v = e.target.value.trim();
+            if (v !== (curStyle.customNumFmt ?? '')) setStyleProp({ customNumFmt: v || undefined });
+          }}
+        />
+        <span className="n-sep" />
+        <button className="n-btn sm" title="Namensmanager für benannte Bereiche" onClick={() => setDialog({ type: 'names' })}>
+          Namen
+        </button>
+        <button className="n-btn sm" title="Zeilen/Spalten fixieren" onClick={() => setDialog({ type: 'freeze' })}>
+          Fixieren
+        </button>
+        <button
+          className={`n-btn sm${sheet.protected ? ' active' : ''}`}
+          title="Blattschutz ein-/ausschalten"
+          onClick={toggleProtection}
+        >
+          Schutz
+        </button>
+        <button className="n-btn sm" title="Zielwertsuche" onClick={() => setDialog({ type: 'goal' })}>
+          Zielwert
+        </button>
+        <button className="n-btn sm" title="Szenariomanager" onClick={() => setDialog({ type: 'scenarios' })}>
+          Szenarien
+        </button>
+        <button className="n-btn sm" title="Prognose (lineare Regression)" onClick={() => setDialog({ type: 'forecast' })}>
+          Prognose
+        </button>
+        <button className="n-btn sm" title="Automatische Datenanalyse und Sparklines" onClick={() => setDialog({ type: 'analysis' })}>
+          Analyse
+        </button>
+        <button className="n-btn sm" title="Daten bereinigen" onClick={() => setDialog({ type: 'clean' })}>
+          Bereinigen
+        </button>
+        <button className="n-btn sm" title="Blitzvorschau (Flash Fill)" onClick={() => setDialog({ type: 'flashfill' })}>
+          Blitzvorschau
+        </button>
+        <button className="n-btn sm" title="AutoAusfüllen (Reihen)" onClick={() => setDialog({ type: 'autofill' })}>
+          AutoAusfüllen
+        </button>
+        <button className="n-btn sm" title="Funktionsassistent und Text zu Formel" onClick={() => setDialog({ type: 'functions' })}>
+          fx Assistent
+        </button>
       </div>
 
       <div className="formula-bar">
         <span className="formula-ref">{cellRef(selection.anchor.col, selection.anchor.row)}</span>
-        <span className="formula-fx">fx</span>
+        <button type="button" className="formula-fx" title="Funktionsassistent öffnen" onClick={() => setDialog({ type: 'functions' })}>
+          fx
+        </button>
         <input
           className="formula-input"
           value={formulaBarValue}
@@ -1499,6 +2111,8 @@ export default function App() {
               title: chart.spec.title ?? '',
               firstRowHeader: chart.options?.firstRowHeader ?? true,
               firstColLabels: chart.options?.firstColLabels ?? true,
+              dataLabels: !!chart.spec.dataLabels,
+              trendline: !!chart.spec.trendline,
             })
           }
         />
@@ -1511,10 +2125,11 @@ export default function App() {
         {wb.sheets.map((s, i) => (
           <button
             key={s.id}
-            className={`sheet-tab${i === sheetIndex ? ' active' : ''}`}
+            className={`sheet-tab${i === sheetIndex ? ' active' : ''}${s.protected ? ' protected' : ''}`}
+            style={s.tabColor ? { boxShadow: `inset 0 2px 0 ${s.tabColor}` } : undefined}
             onClick={() => switchSheet(i)}
             onDoubleClick={() => setDialog({ type: 'sheet', mode: 'rename' })}
-            title="Doppelklick zum Umbenennen"
+            title={`${s.name}${s.group ? ` · Gruppe: ${s.group}` : ''}${s.protected ? ' · geschützt' : ''}${s.freezeRows || s.freezeCols ? ' · fixiert' : ''} – Doppelklick zum Umbenennen`}
           >
             {s.name}
           </button>
@@ -1522,6 +2137,9 @@ export default function App() {
         <div className="sheet-tabs-right">
           <button className="n-btn sm ghost" title="Blatt umbenennen" onClick={() => setDialog({ type: 'sheet', mode: 'rename' })}>
             Umbenennen
+          </button>
+          <button className="n-btn sm ghost" title="Blattoptionen (Farbe, Gruppe, verschieben, duplizieren)" onClick={() => setDialog({ type: 'sheetopts' })}>
+            Optionen
           </button>
           <button
             className="n-btn sm ghost"
@@ -1553,6 +2171,12 @@ export default function App() {
         ) : (
           <span>{sheet.hiddenRows.length ? `${sheet.hiddenRows.length} gefilterte Zeile(n)` : 'Bereit'}</span>
         )}
+        {sheet.protected ? <span className="n-badge warn">Blattschutz</span> : null}
+        {(sheet.freezeRows || sheet.freezeCols) ? (
+          <span className="n-badge">Fixiert: {sheet.freezeRows || 0} Z / {sheet.freezeCols || 0} S</span>
+        ) : null}
+        {sheet.group ? <span className="n-badge">Gruppe: {sheet.group}</span> : null}
+        {passwordProtected ? <span className="n-badge warn">Passwortschutz</span> : null}
         {!host.isDesktop ? <span className="n-badge">{host.platform === 'android' ? 'Android' : 'Web'}</span> : null}
         <span>v{APP_VERSION}</span>
       </footer>
@@ -1746,9 +2370,11 @@ export default function App() {
             </div>
           </div>
           <p className="n-small n-muted" style={{ margin: 0 }}>
-            Tabellenkalkulation mit Formel-Engine (deutsche und englische Funktionsnamen), Diagrammen, Pivot-Tabellen,
-            XLSX- und CSV-Import/Export, Datenvalidierung und bedingter Formatierung. Unterstützte Dateiformate:
-            .nerotabelle (nativ), .xlsx, .csv.
+            Tabellenkalkulation 2.0 mit erweiterter Formel-Engine (deutsche und englische Funktionsnamen, dynamische Arrays mit
+            Spill, Finanz-, Statistik-, Datenbank- und Textfunktionen), Namensmanager, Blattschutz und Fixierung, benutzerdefinierten
+            Zahlenformaten, Zielwertsuche, Szenarien, Prognose, automatischer Datenanalyse, Sparklines, Diagrammen, Pivot-Tabellen,
+            Datenvalidierung und bedingter Formatierung. Dateiformate: .nerotabelle (nativ, optional verschlüsselt), .xlsx, .ods
+            (Import/Export), .csv, .tsv, .json, .xml, PDF. Das alte binäre .xls-Format wird nicht unterstützt.
           </p>
         </Modal>
       ) : null}
@@ -1835,6 +2461,140 @@ export default function App() {
         />
       ) : null}
 
+      {dialog?.type === 'names' ? (
+        <NamesDialog
+          wb={wb}
+          sheetIndex={sheetIndex}
+          selection={boundsOfSelection(selection.anchor, selection.focus)}
+          onUpsert={handleNamedUpsert}
+          onDelete={handleNamedDelete}
+          onClose={() => setDialog(null)}
+        />
+      ) : null}
+      {dialog?.type === 'freeze' ? (
+        <FreezeDialog
+          sheet={sheet}
+          onApply={(rows, cols) => {
+            applyWorkbook((draft) => {
+              const sh = draft.sheets[draft.activeSheet];
+              sh.freezeRows = rows;
+              sh.freezeCols = cols;
+            });
+            toast(rows || cols ? `Fixiert: ${rows} Zeile(n), ${cols} Spalte(n)` : 'Fixierung aufgehoben');
+          }}
+          onClose={() => setDialog(null)}
+        />
+      ) : null}
+      {dialog?.type === 'goal' ? (
+        <GoalSeekDialog
+          initialInput={cellRef(selection.anchor.col, selection.anchor.row)}
+          initialTarget={
+            selection.anchor.col !== selection.focus.col || selection.anchor.row !== selection.focus.row
+              ? cellRef(selection.focus.col, selection.focus.row)
+              : cellRef(selection.anchor.col, selection.anchor.row)
+          }
+          onSolve={handleGoalSolve}
+          onApplyValue={handleGoalApply}
+          onClose={() => setDialog(null)}
+        />
+      ) : null}
+      {dialog?.type === 'scenarios' ? (
+        <ScenarioDialog
+          wb={wb}
+          sheetIndex={sheetIndex}
+          selection={boundsOfSelection(selection.anchor, selection.focus)}
+          onSave={handleScenarioSave}
+          onApply={handleScenarioApply}
+          onDelete={handleScenarioDelete}
+          onClose={() => setDialog(null)}
+        />
+      ) : null}
+      {dialog?.type === 'forecast' ? (
+        <ForecastDialog
+          wb={wb}
+          sheetIndex={sheetIndex}
+          initialYRange={usedRange}
+          activeRef={cellRef(selection.anchor.col, selection.anchor.row)}
+          onInsertFormula={handleForecastFormula}
+          onInsertSeries={handleForecastSeries}
+          onClose={() => setDialog(null)}
+        />
+      ) : null}
+      {dialog?.type === 'analysis' ? (
+        <AnalysisDialog
+          wb={wb}
+          sheetIndex={sheetIndex}
+          initialRange={
+            selectionRangeText() !== cellRef(selection.anchor.col, selection.anchor.row) ? selectionRangeText() : usedRange
+          }
+          onInsertChart={handleInsertRecommendedChart}
+          onAddSparkline={handleAddSparkline}
+          onRemoveSparkline={handleRemoveSparkline}
+          onClose={() => setDialog(null)}
+        />
+      ) : null}
+      {dialog?.type === 'clean' ? (
+        <CleanDialog
+          initialRange={
+            selectionRangeText() !== cellRef(selection.anchor.col, selection.anchor.row) ? selectionRangeText() : usedRange
+          }
+          onApply={handleClean}
+          onClose={() => setDialog(null)}
+        />
+      ) : null}
+      {dialog?.type === 'flashfill' ? (
+        <FlashFillDialog
+          wb={wb}
+          sheetIndex={sheetIndex}
+          initialSourceRange={
+            selectionRangeText() !== cellRef(selection.anchor.col, selection.anchor.row) ? selectionRangeText() : usedRange
+          }
+          activeRef={cellRef(selection.anchor.col, selection.anchor.row)}
+          onApply={handleFlashFill}
+          onClose={() => setDialog(null)}
+        />
+      ) : null}
+      {dialog?.type === 'autofill' ? (
+        <AutofillDialog
+          initialRange={
+            selectionRangeText() !== cellRef(selection.anchor.col, selection.anchor.row) ? selectionRangeText() : usedRange
+          }
+          onApply={handleAutofill}
+          onClose={() => setDialog(null)}
+        />
+      ) : null}
+      {dialog?.type === 'functions' ? (
+        <FunctionAssistantDialog
+          activeRef={cellRef(selection.anchor.col, selection.anchor.row)}
+          onInsert={handleFunctionInsert}
+          onClose={() => setDialog(null)}
+        />
+      ) : null}
+      {dialog?.type === 'sheetopts' ? (
+        <SheetOptionsDialog
+          sheet={sheet}
+          canMoveLeft={sheetIndex > 0}
+          canMoveRight={sheetIndex < wb.sheets.length - 1}
+          onSave={handleSheetOptionsSave}
+          onMove={handleSheetMove}
+          onDuplicate={handleSheetDuplicate}
+          onDelete={handleSheetOptionsDelete}
+          onClose={() => setDialog(null)}
+        />
+      ) : null}
+      {dialog?.type === 'password' ? (
+        <PasswordDialog
+          mode={dialog.mode}
+          fileName={dialog.fileName}
+          error={dialog.error}
+          onConfirm={(pw) => void handlePasswordConfirm(pw)}
+          onCancel={() => {
+            if (dialog.mode === 'open') setPendingOpen(null);
+            setDialog(null);
+          }}
+        />
+      ) : null}
+
       <div className="n-toasts">
         {toasts.map((t) => (
           <div key={t.id} className={`n-toast${t.kind === 'err' ? ' err' : t.kind === 'info' ? '' : ''}`}>
@@ -1898,6 +2658,8 @@ function ChartDialog(props: {
         title: initial.title,
         firstRowHeader: initial.firstRowHeader,
         firstColLabels: initial.firstColLabels,
+        dataLabels: initial.dataLabels,
+        trendline: initial.trendline,
       });
       if (spec.labels.length) preview = chartToSvg(spec, { width: 520, height: 270 });
     } catch {
@@ -1942,14 +2704,14 @@ function ChartDialog(props: {
           </div>
           <div className="n-field">
             <label>Diagrammtyp</label>
-            <div className="n-row">
-              {(['bar', 'line', 'pie'] as ChartType[]).map((t) => (
+            <div className="n-row chart-type-row">
+              {CHART_TYPES.map((ct) => (
                 <button
-                  key={t}
-                  className={`n-btn sm${initial.chartType === t ? ' active' : ''}`}
-                  onClick={() => onChange({ ...initial, chartType: t })}
+                  key={ct.id}
+                  className={`n-btn sm${initial.chartType === ct.id ? ' active' : ''}`}
+                  onClick={() => onChange({ ...initial, chartType: ct.id })}
                 >
-                  {t === 'bar' ? 'Balken' : t === 'line' ? 'Linien' : 'Kreis'}
+                  {ct.name}
                 </button>
               ))}
             </div>
@@ -1970,6 +2732,27 @@ function ChartDialog(props: {
             />
             Erste Spalte als Beschriftung
           </label>
+          <label className="check-row">
+            <input
+              type="checkbox"
+              checked={!!initial.dataLabels}
+              onChange={(e) => onChange({ ...initial, dataLabels: e.target.checked })}
+            />
+            Datenbeschriftungen anzeigen
+          </label>
+          <label className="check-row">
+            <input
+              type="checkbox"
+              checked={!!initial.trendline}
+              onChange={(e) => onChange({ ...initial, trendline: e.target.checked })}
+            />
+            Lineare Trendlinie anzeigen
+          </label>
+          {initial.chartType === 'scatter' ? (
+            <div className="n-small n-muted">
+              Streudiagramm: Die erste Spalte (Zahlen) wird als X-Achse verwendet, die übrigen Zahlen spalten als Punkte.
+            </div>
+          ) : null}
           {!preview ? <div className="n-small n-muted">Der gewählte Bereich enthält keine darstellbaren Daten.</div> : null}
         </div>
         <div className="chart-preview" style={{ color: 'var(--text)' }}>

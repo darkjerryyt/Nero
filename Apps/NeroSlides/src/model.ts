@@ -1,4 +1,5 @@
 import {
+  CHART_TYPES,
   isChartSpec,
   packNeroFile,
   uid,
@@ -11,19 +12,26 @@ import {
   SLIDE_H,
   SLIDE_W,
   type AnimationSpec,
+  type AnimationTrigger,
   type AssetMap,
   type ChartElement,
   type DocData,
   type ElementKind,
+  type FlyDirection,
   type ImageElement,
+  type InkElement,
   type LayoutId,
+  type MediaElement,
   type Presentation,
   type ShapeElement,
   type ShapeKind,
   type Slide,
   type SlideElement,
+  type SlideFields,
+  type SlideMaster,
   type SlideTheme,
   type TableElement,
+  type TemplateCategory,
   type TemplateDef,
   type TextElement,
   type TransitionSpec,
@@ -40,6 +48,8 @@ export const LAYOUTS: { id: LayoutId; name: string }[] = [
   { id: 'twoCols', name: 'Zwei Spalten' },
   { id: 'imageText', name: 'Bild und Text' },
   { id: 'section', name: 'Abschnitt' },
+  { id: 'quote', name: 'Zitat' },
+  { id: 'chartFocus', name: 'Diagramm im Fokus' },
   { id: 'blank', name: 'Leer' },
 ];
 
@@ -47,14 +57,30 @@ export const TRANSITIONS: { id: TransitionSpec['type']; name: string }[] = [
   { id: 'none', name: 'Kein Übergang' },
   { id: 'fade', name: 'Überblenden' },
   { id: 'slide', name: 'Schieben' },
+  { id: 'push', name: 'Drücken' },
+  { id: 'wipe', name: 'Wischen' },
   { id: 'zoom', name: 'Zoomen' },
+  { id: 'morph', name: 'Morph-ähnlich' },
+  { id: 'cover', name: 'Aufdecken' },
+  { id: 'dissolve', name: 'Auflösen' },
 ];
 
-export const ANIMATIONS: { id: AnimationSpec['type']; name: string }[] = [
-  { id: 'none', name: 'Keine Animation' },
-  { id: 'appear', name: 'Erscheinen' },
-  { id: 'fade', name: 'Einblenden' },
-  { id: 'fly', name: 'Hereinfliegen' },
+export const ANIMATIONS: { id: AnimationSpec['type']; name: string; phase: 'enter' | 'exit' | 'emphasis' }[] = [
+  { id: 'none', name: 'Keine Animation', phase: 'enter' },
+  { id: 'appear', name: 'Erscheinen', phase: 'enter' },
+  { id: 'fade', name: 'Einblenden', phase: 'enter' },
+  { id: 'fly', name: 'Hereinfliegen', phase: 'enter' },
+  { id: 'wipe', name: 'Wischen', phase: 'enter' },
+  { id: 'zoom', name: 'Zoomen', phase: 'enter' },
+  { id: 'disappear', name: 'Verschwinden (Ausgang)', phase: 'exit' },
+  { id: 'fadeOut', name: 'Ausblenden (Ausgang)', phase: 'exit' },
+  { id: 'pulse', name: 'Puls (Hervorhebung)', phase: 'emphasis' },
+];
+
+export const ANIMATION_TRIGGERS: { id: AnimationTrigger; name: string }[] = [
+  { id: 'click', name: 'Bei Klick' },
+  { id: 'withPrevious', name: 'Mit vorheriger' },
+  { id: 'afterPrevious', name: 'Nach vorheriger' },
 ];
 
 export const SHAPES: { id: ShapeKind; name: string }[] = [
@@ -62,8 +88,21 @@ export const SHAPES: { id: ShapeKind; name: string }[] = [
   { id: 'roundRect', name: 'Abgerundetes Rechteck' },
   { id: 'ellipse', name: 'Ellipse' },
   { id: 'triangle', name: 'Dreieck' },
+  { id: 'diamond', name: 'Raute' },
+  { id: 'star', name: 'Stern' },
+  { id: 'callout', name: 'Sprechblase' },
   { id: 'line', name: 'Linie' },
   { id: 'arrow', name: 'Pfeil' },
+];
+
+export const TEMPLATE_CATEGORIES: { id: TemplateCategory; name: string }[] = [
+  { id: 'standard', name: 'Standard' },
+  { id: 'business', name: 'Business' },
+  { id: 'schule', name: 'Schule' },
+  { id: 'wissenschaft', name: 'Wissenschaft' },
+  { id: 'technik', name: 'Technik' },
+  { id: 'kreativ', name: 'Kreativ' },
+  { id: 'minimal', name: 'Minimal' },
 ];
 
 const FONT_HEADING = "'Segoe UI', system-ui, -apple-system, Arial, sans-serif";
@@ -129,6 +168,46 @@ export const THEMES: SlideTheme[] = [
     text: '#e8f0ff',
     muted: '#93a4c4',
     accent: '#4d8dff',
+    headingFont: FONT_HEADING,
+    bodyFont: FONT_BODY,
+  },
+  {
+    name: 'Wissenschaft',
+    bg: '#ffffff',
+    panel: '#eef7f5',
+    text: '#10231f',
+    muted: '#55706a',
+    accent: '#0f8f7f',
+    headingFont: "Georgia, 'Times New Roman', serif",
+    bodyFont: FONT_BODY,
+  },
+  {
+    name: 'Technik',
+    bg: '#0a0f14',
+    panel: '#121c24',
+    text: '#e6f4ff',
+    muted: '#8ba7bb',
+    accent: '#00c8ff',
+    headingFont: FONT_HEADING,
+    bodyFont: FONT_BODY,
+  },
+  {
+    name: 'Kreativ',
+    bg: '#fff8f0',
+    panel: '#ffe9d9',
+    text: '#2a1a22',
+    muted: '#7a5f68',
+    accent: '#e0457b',
+    headingFont: "'Trebuchet MS', 'Segoe UI', sans-serif",
+    bodyFont: FONT_BODY,
+  },
+  {
+    name: 'Natur',
+    bg: '#0c1a12',
+    panel: '#152a1d',
+    text: '#f0ffe8',
+    muted: '#a9c9ad',
+    accent: '#9bff4d',
     headingFont: FONT_HEADING,
     bodyFont: FONT_BODY,
   },
@@ -246,6 +325,44 @@ export function newTableElement(theme: SlideTheme, rows?: string[][], partial: P
     color: theme.text,
     borderColor: theme.muted,
     headerBg: theme.panel,
+    opacity: 1,
+    animation: { type: 'none' },
+    ...partial,
+  };
+}
+
+export function newInkElement(theme: SlideTheme, partial: Partial<InkElement> = {}): InkElement {
+  return {
+    id: uid('el'),
+    kind: 'ink',
+    x: 120,
+    y: 120,
+    w: 400,
+    h: 240,
+    points: [],
+    color: theme.accent,
+    strokeWidth: 6,
+    opacity: 1,
+    animation: { type: 'none' },
+    ...partial,
+  };
+}
+
+export function newMediaElement(
+  assetId: string,
+  mediaType: MediaElement['mediaType'],
+  theme: SlideTheme,
+  partial: Partial<MediaElement> = {},
+): MediaElement {
+  return {
+    id: uid('el'),
+    kind: 'media',
+    assetId,
+    mediaType,
+    x: 340,
+    y: 190,
+    w: mediaType === 'video' ? 600 : 520,
+    h: mediaType === 'video' ? 338 : 96,
     opacity: 1,
     animation: { type: 'none' },
     ...partial,
@@ -435,6 +552,49 @@ export function createSlide(layout: LayoutId, theme: SlideTheme, _index = 0): Sl
           }),
         ],
       };
+    case 'quote':
+      return {
+        ...base,
+        elements: [
+          newTextElement(theme, {
+            x: 170,
+            y: 190,
+            w: 940,
+            h: 250,
+            text: '„Ein inspirierendes Zitat, das die Kernaussage auf den Punkt bringt.“',
+            fontSize: 42,
+            italic: true,
+            color: theme.text,
+            align: 'center',
+            valign: 'middle',
+            fontFamily: theme.headingFont,
+          }),
+          accentBar(theme, 590, 470, 100, 6),
+          newTextElement(theme, {
+            x: 250,
+            y: 500,
+            w: 780,
+            h: 56,
+            text: 'Name der Person',
+            fontSize: 24,
+            color: theme.muted,
+            align: 'center',
+          }),
+        ],
+      };
+    case 'chartFocus':
+      return {
+        ...base,
+        elements: [
+          heading('Diagramm'),
+          accentBar(theme, 70, 128, 90, 6),
+          newChartElement(
+            { neroChart: 1, title: 'Daten im Überblick', type: 'bar', labels: ['A', 'B', 'C'], series: [{ name: 'Reihe 1', values: [12, 18, 9] }] },
+            theme,
+            { x: 150, y: 170, w: 980, h: 480 },
+          ),
+        ],
+      };
     case 'blank':
     default:
       return { ...base, layout: 'blank' };
@@ -559,11 +719,39 @@ function sampleDeck(theme: SlideTheme, title: string, subtitle: string, bullets:
   return [titleSlide, contentSlide, twoColsSlide];
 }
 
+function showcaseDeck(
+  theme: SlideTheme,
+  title: string,
+  subtitle: string,
+  bullets: string[],
+  sectionName: string,
+  quoteText: string,
+): Slide[] {
+  const slides = sampleDeck(theme, title, subtitle, bullets);
+  slides[1] = { ...slides[1], section: sectionName };
+  slides[2] = { ...slides[2], section: sectionName };
+  const quote = createSlide('quote', theme, slides.length);
+  const quoteTextEl = quote.elements.find((e): e is TextElement => e.kind === 'text');
+  const updatedQuote: Slide = {
+    ...quote,
+    section: sectionName,
+    transition: { type: 'fade', durationMs: 500 },
+    elements: quoteTextEl
+      ? quote.elements.map((e) => (e.id === quoteTextEl.id ? { ...quoteTextEl, text: quoteText } : e))
+      : quote.elements,
+  };
+  const chart = createSlide('chartFocus', theme, slides.length + 1);
+  chart.section = 'Ausblick';
+  chart.transition = { type: 'morph', durationMs: 500 };
+  return [...slides, updatedQuote, chart];
+}
+
 export const TEMPLATES: TemplateDef[] = [
   {
     id: 'neon',
     name: 'Neon Dunkel',
     description: 'Dunkles Design mit Neon-Grün – die Nero-Standardvorlage.',
+    category: 'standard',
     theme: THEMES[0],
     make: () => {
       const theme = clone(THEMES[0]);
@@ -615,6 +803,7 @@ export const TEMPLATES: TemplateDef[] = [
     id: 'business',
     name: 'Business Hell',
     description: 'Helles, sachliches Design für Berichte und Angebote.',
+    category: 'business',
     theme: THEMES[1],
     make: () =>
       sampleDeck(
@@ -628,6 +817,7 @@ export const TEMPLATES: TemplateDef[] = [
     id: 'minimal',
     name: 'Minimal',
     description: 'Reduziertes Design mit warmem Akzent.',
+    category: 'minimal',
     theme: THEMES[2],
     make: () =>
       sampleDeck(
@@ -641,6 +831,7 @@ export const TEMPLATES: TemplateDef[] = [
     id: 'bildung',
     name: 'Bildung',
     description: 'Freundliches Blau für Unterricht und Schulungen.',
+    category: 'schule',
     theme: THEMES[3],
     make: () =>
       sampleDeck(
@@ -651,9 +842,74 @@ export const TEMPLATES: TemplateDef[] = [
       ),
   },
   {
+    id: 'wissenschaft',
+    name: 'Wissenschaft',
+    description: 'Ruhiges Weiß mit Petrol und Serif-Überschriften für Forschung und Studium.',
+    category: 'wissenschaft',
+    theme: THEMES[5],
+    make: () =>
+      showcaseDeck(
+        clone(THEMES[5]),
+        'Forschungsergebnisse',
+        'Methodik, Daten und Schlussfolgerungen',
+        ['Fragestellung und Hypothese', 'Methodik und Stichprobe', 'Ergebnisse und Interpretation', 'Grenzen und Ausblick'],
+        'Ergebnisse',
+        '„Wissenschaft heißt, Fragen so zu stellen, dass die Antwort überprüfbar ist.“',
+      ),
+  },
+  {
+    id: 'technik',
+    name: 'Technik',
+    description: 'Dunkles Schiefergrau mit Cyan für technische Vorträge und Produktvorstellungen.',
+    category: 'technik',
+    theme: THEMES[6],
+    make: () =>
+      showcaseDeck(
+        clone(THEMES[6]),
+        'Systemarchitektur',
+        'Komponenten, Schnittstellen und Betrieb',
+        ['Anforderungen und Ziele', 'Architektur und Datenfluss', 'Sicherheit und Tests', 'Rollout und Betrieb'],
+        'Architektur',
+        '„Gute Technik ist unsichtbar – bis sie ausfällt.“',
+      ),
+  },
+  {
+    id: 'kreativ',
+    name: 'Kreativ',
+    description: 'Warme Töne mit Magenta-Akzent für Ideen, Kampagnen und Portfolios.',
+    category: 'kreativ',
+    theme: THEMES[7],
+    make: () =>
+      showcaseDeck(
+        clone(THEMES[7]),
+        'Kreativkonzept',
+        'Idee, Story und Umsetzung',
+        ['Ausgangsidee und Zielgruppe', 'Leitmotiv und Tonalität', 'Kanäle und Formate', 'Zeitplan und Nächste Schritte'],
+        'Konzept',
+        '„Kreativität ist Intelligenz, die Spaß hat.“',
+      ),
+  },
+  {
+    id: 'natur',
+    name: 'Natur',
+    description: 'Tiefes Waldgrün mit hellem Limettenakzent für Umwelt und Nachhaltigkeit.',
+    category: 'kreativ',
+    theme: THEMES[8],
+    make: () =>
+      showcaseDeck(
+        clone(THEMES[8]),
+        'Nachhaltigkeit',
+        'Maßnahmen, Wirkung und Ziele',
+        ['Ausgangslage', 'Unsere Maßnahmen', 'Messbare Wirkung', 'Nächste Schritte'],
+        'Maßnahmen',
+        '„Was wir heute tun, entscheidet über das Morgen.“',
+      ),
+  },
+  {
     id: 'blank',
     name: 'Leer',
     description: 'Ein leeres Dokument mit einer Folie im Neon-Design.',
+    category: 'standard',
     theme: THEMES[0],
     make: () => [createSlide('titleContent', clone(THEMES[0]))],
   },
@@ -669,6 +925,7 @@ export function createPresentation(templateId = 'neon', title = ''): Presentatio
     title: title.trim() || 'Präsentation',
     theme: clone(tpl.theme),
     slides: tpl.make(),
+    master: defaultMaster(),
   };
   return title.trim() ? applyTitleToFirstSlide(presentation, title.trim()) : presentation;
 }
@@ -868,12 +1125,8 @@ const str = (v: unknown, fallback: string): string => (typeof v === 'string' ? v
 const bool = (v: unknown, fallback: boolean): boolean => (typeof v === 'boolean' ? v : fallback);
 
 function cleanSpec(raw: unknown): ChartSpec | null {
-  if (!raw || typeof raw !== 'object') return null;
-  const r = raw as Partial<ChartSpec>;
-  if (r.type !== 'bar' && r.type !== 'line' && r.type !== 'pie') {
-    if (!Array.isArray(r.labels) || !Array.isArray(r.series)) return null;
-  }
-  if (!Array.isArray(r.labels) || !Array.isArray(r.series)) return null;
+  if (!isChartSpec(raw)) return null;
+  const r = raw;
   const labels = r.labels.map((l) => String(l ?? ''));
   const series = r.series
     .filter((s) => s && typeof s === 'object')
@@ -881,38 +1134,57 @@ function cleanSpec(raw: unknown): ChartSpec | null {
       name: String(s.name ?? ''),
       values: Array.isArray(s.values) ? s.values.map((v) => (Number.isFinite(Number(v)) ? Number(v) : 0)) : [],
       color: typeof s.color === 'string' ? s.color : undefined,
+      x: Array.isArray(s.x) ? s.x.map((v) => (Number.isFinite(Number(v)) ? Number(v) : 0)) : undefined,
     }));
+  const type = CHART_TYPES.some((t) => t.id === r.type) ? r.type : 'bar';
   return {
     neroChart: 1,
     title: typeof r.title === 'string' ? r.title : '',
-    type: r.type === 'bar' || r.type === 'line' || r.type === 'pie' ? r.type : 'bar',
+    type,
     labels,
     series,
+    dataLabels: !!r.dataLabels,
+    trendline: !!r.trendline,
   };
 }
 
-function cleanAnimation(raw: unknown): AnimationSpec {
+const ANIM_TYPES: AnimationSpec['type'][] = ['none', 'appear', 'fade', 'fly', 'wipe', 'zoom', 'disappear', 'fadeOut', 'pulse'];
+const ANIM_TRIGGERS: AnimationTrigger[] = ['click', 'withPrevious', 'afterPrevious'];
+const DIRECTIONS: FlyDirection[] = ['left', 'right', 'top', 'bottom'];
+
+export function cleanAnimation(raw: unknown): AnimationSpec {
   if (!raw || typeof raw !== 'object') return { type: 'none' };
   const a = raw as Partial<AnimationSpec>;
-  const type: AnimationSpec['type'] =
-    a.type === 'appear' || a.type === 'fade' || a.type === 'fly' ? a.type : 'none';
-  const dir: AnimationSpec['direction'] =
-    a.direction === 'left' || a.direction === 'right' || a.direction === 'top' || a.direction === 'bottom'
-      ? a.direction
-      : 'left';
+  const type: AnimationSpec['type'] = a.type && ANIM_TYPES.includes(a.type) ? a.type : 'none';
+  if (type === 'none') return { type: 'none' };
+  const dir: FlyDirection = a.direction && DIRECTIONS.includes(a.direction) ? a.direction : 'left';
+  const trigger: AnimationTrigger = a.trigger && ANIM_TRIGGERS.includes(a.trigger) ? a.trigger : 'click';
   return {
     type,
-    direction: type === 'fly' ? dir : undefined,
+    direction: type === 'fly' || type === 'wipe' ? dir : undefined,
     durationMs: clamp(num(a.durationMs, 500), 50, 10000),
     delayMs: clamp(num(a.delayMs, 0), 0, 10000),
+    trigger,
   };
+}
+
+/** Liefert alle wirksamen Animationen eines Elements (neue Liste oder Legacy-Einzelanimation). */
+export function animationsOf(el: { animation?: AnimationSpec; animations?: AnimationSpec[] }): AnimationSpec[] {
+  const list = Array.isArray(el.animations) && el.animations.length ? el.animations : el.animation ? [el.animation] : [];
+  return list.map(cleanAnimation).filter((a) => a.type !== 'none');
+}
+
+function cleanAnimationList(raw: unknown, legacy: unknown): AnimationSpec[] {
+  const src = Array.isArray(raw) ? raw : legacy ? [legacy] : [];
+  return src.map(cleanAnimation).filter((a) => a.type !== 'none');
 }
 
 function normalizeElement(raw: unknown): SlideElement | null {
   if (!raw || typeof raw !== 'object') return null;
   const r = raw as Record<string, unknown>;
   const kind = r.kind as ElementKind;
-  if (!['text', 'image', 'shape', 'chart', 'table'].includes(kind)) return null;
+  if (!['text', 'image', 'shape', 'chart', 'table', 'ink', 'media'].includes(kind)) return null;
+  const animList = cleanAnimationList(r.animations, r.animation);
   const base = {
     id: str(r.id, uid('el')),
     x: num(r.x, 100),
@@ -921,7 +1193,8 @@ function normalizeElement(raw: unknown): SlideElement | null {
     h: Math.max(8, num(r.h, 120)),
     rotation: clamp(num(r.rotation, 0), -360, 360),
     opacity: clamp(num(r.opacity, 1), 0, 1),
-    animation: cleanAnimation(r.animation),
+    animation: animList[0] ? { ...animList[0] } : { type: 'none' as const },
+    ...(animList.length ? { animations: animList } : {}),
   };
   if (kind === 'text') {
     return {
@@ -949,7 +1222,7 @@ function normalizeElement(raw: unknown): SlideElement | null {
     } as ImageElement;
   }
   if (kind === 'shape') {
-    const shapes: ShapeKind[] = ['rect', 'roundRect', 'ellipse', 'triangle', 'line', 'arrow'];
+    const shapes: ShapeKind[] = ['rect', 'roundRect', 'ellipse', 'triangle', 'diamond', 'star', 'callout', 'line', 'arrow'];
     return {
       ...base,
       kind: 'shape',
@@ -963,6 +1236,31 @@ function normalizeElement(raw: unknown): SlideElement | null {
     const spec = cleanSpec(r.spec);
     if (!spec) return null;
     return { ...base, kind: 'chart', spec } as ChartElement;
+  }
+  if (kind === 'ink') {
+    const rawPoints = Array.isArray(r.points) ? r.points : [];
+    const points = rawPoints
+      .filter((p): p is { x: number; y: number } => !!p && typeof p === 'object' && Number.isFinite(Number((p as { x?: unknown }).x)) && Number.isFinite(Number((p as { y?: unknown }).y)))
+      .slice(0, 4000)
+      .map((p) => ({ x: clamp(Number(p.x), 0, 1), y: clamp(Number(p.y), 0, 1) }));
+    if (points.length < 1) return null;
+    return {
+      ...base,
+      kind: 'ink',
+      points,
+      color: str(r.color, '#00ff00'),
+      strokeWidth: clamp(num(r.strokeWidth, 6), 1, 80),
+    } as InkElement;
+  }
+  if (kind === 'media') {
+    if (typeof r.assetId !== 'string' || !r.assetId) return null;
+    const mediaType: MediaElement['mediaType'] = r.mediaType === 'audio' ? 'audio' : 'video';
+    return {
+      ...base,
+      kind: 'media',
+      assetId: r.assetId,
+      mediaType,
+    } as MediaElement;
   }
   // table
   const rowsRaw = Array.isArray(r.rows) ? r.rows : [];
@@ -1004,19 +1302,63 @@ function normalizeTheme(raw: unknown): SlideTheme {
   };
 }
 
+const LAYOUT_IDS_ALL: LayoutId[] = ['title', 'titleContent', 'twoCols', 'blank', 'imageText', 'section', 'quote', 'chartFocus'];
+const TRANSITION_TYPES: TransitionSpec['type'][] = ['none', 'fade', 'slide', 'zoom', 'push', 'wipe', 'morph', 'cover', 'dissolve'];
+
+function normalizeFields(raw: unknown): SlideFields | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const f = raw as Record<string, unknown>;
+  const out: SlideFields = {};
+  if (typeof f.showSlideNumber === 'boolean') out.showSlideNumber = f.showSlideNumber;
+  if (typeof f.showFooter === 'boolean') out.showFooter = f.showFooter;
+  if (typeof f.showDate === 'boolean') out.showDate = f.showDate;
+  if (typeof f.footerText === 'string') out.footerText = f.footerText.slice(0, 300);
+  return Object.keys(out).length ? out : undefined;
+}
+
+function normalizeMaster(raw: unknown): SlideMaster {
+  const base = defaultMaster();
+  if (!raw || typeof raw !== 'object') return base;
+  const m = raw as Record<string, unknown>;
+  const elements = (Array.isArray(m.elements) ? m.elements : [])
+    .map(normalizeElement)
+    .filter((e): e is SlideElement => e !== null);
+  return {
+    background: typeof m.background === 'string' && m.background ? m.background : undefined,
+    elements,
+    brandText: typeof m.brandText === 'string' ? m.brandText.slice(0, 200) : undefined,
+    showSlideNumber: bool(m.showSlideNumber, false),
+    showFooter: bool(m.showFooter, false),
+    showDate: bool(m.showDate, false),
+    footerText: typeof m.footerText === 'string' ? m.footerText.slice(0, 300) : undefined,
+    dateFormat: m.dateFormat === 'long' ? 'long' : 'short',
+  };
+}
+
+export function defaultMaster(): SlideMaster {
+  return {
+    elements: [],
+    showSlideNumber: false,
+    showFooter: false,
+    showDate: false,
+    dateFormat: 'short',
+  };
+}
+
 function normalizeSlide(raw: unknown): Slide | null {
   if (!raw || typeof raw !== 'object') return null;
   const r = raw as Record<string, unknown>;
-  const layouts: LayoutId[] = ['title', 'titleContent', 'twoCols', 'blank', 'imageText', 'section'];
-  const layout = layouts.includes(r.layout as LayoutId) ? (r.layout as LayoutId) : 'blank';
+  const layout = LAYOUT_IDS_ALL.includes(r.layout as LayoutId) ? (r.layout as LayoutId) : 'blank';
   const tr = (r.transition && typeof r.transition === 'object' ? r.transition : {}) as Partial<TransitionSpec>;
   const transition: TransitionSpec = {
-    type: tr.type === 'fade' || tr.type === 'slide' || tr.type === 'zoom' ? tr.type : 'none',
+    type: tr.type && TRANSITION_TYPES.includes(tr.type) ? tr.type : 'none',
     durationMs: clamp(num(tr.durationMs, 400), 0, 10000),
   };
   const elements = (Array.isArray(r.elements) ? r.elements : [])
     .map(normalizeElement)
     .filter((e): e is SlideElement => e !== null);
+  const section = typeof r.section === 'string' && r.section.trim() ? r.section.trim().slice(0, 80) : undefined;
+  const rehearsalMs = typeof r.rehearsalMs === 'number' && Number.isFinite(r.rehearsalMs) && r.rehearsalMs > 0 ? Math.round(r.rehearsalMs) : undefined;
   return {
     id: str(r.id, uid('sl')),
     layout,
@@ -1024,6 +1366,9 @@ function normalizeSlide(raw: unknown): Slide | null {
     elements,
     notes: str(r.notes, ''),
     transition,
+    ...(section ? { section } : {}),
+    ...(normalizeFields(r.fields) ? { fields: normalizeFields(r.fields) } : {}),
+    ...(rehearsalMs ? { rehearsalMs } : {}),
   };
 }
 
@@ -1038,6 +1383,7 @@ export function normalizePresentation(raw: unknown): Presentation {
     title: str(r.title, 'Präsentation'),
     theme,
     slides,
+    master: normalizeMaster(r.master),
   };
 }
 
@@ -1051,7 +1397,7 @@ export function serializePresentation(pres: Presentation, assets: AssetMap): Uin
     const clean = name.replace(/[\\/]/g, '_');
     if (clean) assetBytes[clean] = asset.bytes;
   }
-  return packNeroFile({ app: APP_ID, kind: 'presentation', version: 1 }, pres, assetBytes);
+  return packNeroFile({ app: APP_ID, kind: 'presentation', version: 2 }, pres, assetBytes);
 }
 
 export function deserializePresentation(data: Uint8Array): DocData {
@@ -1212,6 +1558,476 @@ export function presentationToText(pres: Presentation): string {
     if (slide.notes) lines.push(`Notizen: ${slide.notes}`);
   });
   return lines.join('\n');
+}
+
+/* ------------------------------------------------------------------ */
+/* Abschnitte                                                          */
+/* ------------------------------------------------------------------ */
+
+/** Alle Abschnittsnamen in Reihenfolge des ersten Auftretens. */
+export function listSections(pres: Presentation): string[] {
+  const out: string[] = [];
+  for (const s of pres.slides) {
+    const sec = (s.section || '').trim();
+    if (sec && !out.includes(sec)) out.push(sec);
+  }
+  return out;
+}
+
+export interface SectionGroup {
+  /** null = Folien ohne Abschnitt. */
+  name: string | null;
+  items: { slide: Slide; index: number }[];
+}
+
+/** Gruppiert Folien nach Abschnitten; die Gruppen folgen dem ersten Auftreten. */
+export function sectionGroups(pres: Presentation): SectionGroup[] {
+  const groups = new Map<string | null, SectionGroup>();
+  pres.slides.forEach((slide, index) => {
+    const key = (slide.section || '').trim() || null;
+    let g = groups.get(key);
+    if (!g) {
+      g = { name: key, items: [] };
+      groups.set(key, g);
+    }
+    g.items.push({ slide, index });
+  });
+  return Array.from(groups.values()).sort((a, b) => a.items[0].index - b.items[0].index);
+}
+
+export function setSlideSection(pres: Presentation, index: number, section: string): Presentation {
+  const clean = section.trim().slice(0, 80);
+  return updateSlideAt(pres, index, (s) => {
+    if (clean) return { ...s, section: clean };
+    const { section: _removed, ...rest } = s;
+    return rest;
+  });
+}
+
+/** Benennt einen Abschnitt um; ein leerer neuer Name löst die Zuordnung auf. */
+export function renameSection(pres: Presentation, oldName: string, newName: string): Presentation {
+  const from = oldName.trim();
+  const to = newName.trim().slice(0, 80);
+  if (!from) return pres;
+  let changed = false;
+  const slides = pres.slides.map((s) => {
+    if ((s.section || '').trim() !== from) return s;
+    changed = true;
+    if (to) return { ...s, section: to };
+    const { section: _removed, ...rest } = s;
+    return rest;
+  });
+  return changed ? { ...pres, slides } : pres;
+}
+
+/** Fügt Folien in einen Abschnitt ein (name leer = ohne Abschnitt). */
+export function assignSectionToRange(pres: Presentation, from: number, to: number, name: string): Presentation {
+  const clean = name.trim().slice(0, 80);
+  const lo = Math.min(from, to);
+  const hi = Math.max(from, to);
+  return {
+    ...pres,
+    slides: pres.slides.map((s, i) => {
+      if (i < lo || i > hi) return s;
+      if (clean) return { ...s, section: clean };
+      const { section: _removed, ...rest } = s;
+      return rest;
+    }),
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* Folienmaster, Felder und Platzhalter                                */
+/* ------------------------------------------------------------------ */
+
+export interface EffectiveFields {
+  showSlideNumber: boolean;
+  showFooter: boolean;
+  showDate: boolean;
+  footerText: string;
+  dateFormat: 'short' | 'long';
+}
+
+export function effectiveFields(pres: Presentation, slide: Slide): EffectiveFields {
+  const m = pres.master ?? defaultMaster();
+  const f = slide.fields ?? {};
+  return {
+    showSlideNumber: f.showSlideNumber ?? m.showSlideNumber,
+    showFooter: f.showFooter ?? m.showFooter,
+    showDate: f.showDate ?? m.showDate,
+    footerText: (f.footerText ?? m.footerText ?? '').trim(),
+    dateFormat: m.dateFormat === 'long' ? 'long' : 'short',
+  };
+}
+
+export function effectiveSlideBackground(pres: Presentation, slide: Slide): string {
+  return slide.background || pres.master?.background || pres.theme.bg;
+}
+
+export function formatFieldDate(date: Date = new Date(), format: 'short' | 'long' = 'short'): string {
+  try {
+    if (format === 'long') {
+      return date.toLocaleDateString('de-DE', { day: 'numeric', month: 'long', year: 'numeric' });
+    }
+    return date.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' });
+  } catch {
+    return `${date.getDate()}.${date.getMonth() + 1}.${date.getFullYear()}`;
+  }
+}
+
+export interface MasterVars {
+  nr: string;
+  datum: string;
+  fuss: string;
+  titel: string;
+}
+
+export function applyMasterTokens(text: string, vars: MasterVars): string {
+  return String(text ?? '')
+    .replace(/\{\{\s*nr\s*\}\}/gi, vars.nr)
+    .replace(/\{\{\s*datum\s*\}\}/gi, vars.datum)
+    .replace(/\{\{\s*fuss\s*\}\}/gi, vars.fuss)
+    .replace(/\{\{\s*titel\s*\}\}/gi, vars.titel);
+}
+
+function withTokens(el: SlideElement, vars: MasterVars, prefix: string): SlideElement {
+  const copy = clone(el) as SlideElement;
+  copy.id = `${prefix}${el.id}`;
+  if (copy.kind === 'text') copy.text = applyMasterTokens(copy.text, vars);
+  return copy;
+}
+
+/**
+ * Liefert alle Master- und Feldelemente für eine Folie (Markentext, Master-Elemente,
+ * Fußzeile, Datum, Foliennummer) in der Reihenfolge, in der sie gezeichnet werden.
+ * Die Elemente liegen hinter den Folienelementen und haben eigene IDs mit Präfix `master-`.
+ */
+export function masterElementsForSlide(pres: Presentation, slideIndex: number): SlideElement[] {
+  const slide = pres.slides[slideIndex];
+  const master = pres.master ?? defaultMaster();
+  if (!slide || !master) return [];
+  const theme = pres.theme;
+  const f = effectiveFields(pres, slide);
+  const vars: MasterVars = {
+    nr: String(slideIndex + 1),
+    datum: formatFieldDate(new Date(), f.dateFormat),
+    fuss: f.footerText,
+    titel: pres.title,
+  };
+  const out: SlideElement[] = [];
+  for (const el of master.elements) out.push(withTokens(el, vars, 'master-'));
+  const label = (partial: Partial<TextElement>): TextElement =>
+    newTextElement(theme, {
+      bold: false,
+      italic: false,
+      underline: false,
+      bullets: false,
+      fontFamily: theme.bodyFont,
+      fontSize: 15,
+      color: theme.muted,
+      valign: 'middle',
+      ...partial,
+    });
+  if ((master.brandText || '').trim()) {
+    const el = label({
+      text: applyMasterTokens(master.brandText || '', vars),
+      x: 56,
+      y: 22,
+      w: 760,
+      h: 34,
+      fontSize: 15,
+      bold: true,
+      fontFamily: theme.headingFont,
+      color: theme.muted,
+    });
+    el.id = 'master-brand';
+    out.push(el);
+  }
+  if (f.showFooter && f.footerText) {
+    const el = label({ text: applyMasterTokens(f.footerText, vars), x: 56, y: 678, w: 760, h: 28 });
+    el.id = 'master-footer';
+    out.push(el);
+  }
+  if (f.showDate) {
+    const el = label({ text: vars.datum, x: 820, y: 678, w: 210, h: 28, align: 'right' });
+    el.id = 'master-date';
+    out.push(el);
+  }
+  if (f.showSlideNumber) {
+    const el = label({ text: `Folie ${vars.nr}`, x: 1040, y: 678, w: 184, h: 28, align: 'right' });
+    el.id = 'master-number';
+    out.push(el);
+  }
+  return out;
+}
+
+/* ------------------------------------------------------------------ */
+/* Mehrere Animationen pro Element                                     */
+/* ------------------------------------------------------------------ */
+
+export function setElementAnimations(slide: Slide, elementId: string, anims: AnimationSpec[]): Slide {
+  const cleaned = anims.map(cleanAnimation).filter((a) => a.type !== 'none');
+  const patch: Record<string, unknown> = {
+    animation: cleaned[0] ? { ...cleaned[0] } : { type: 'none' },
+  };
+  if (cleaned.length) patch.animations = cleaned.map((a) => ({ ...a }));
+  else patch.animations = undefined;
+  return updateElementInSlide(slide, elementId, patch);
+}
+
+/* ------------------------------------------------------------------ */
+/* SmartArt-ähnliche Grafiken                                          */
+/* ------------------------------------------------------------------ */
+
+export type SmartArtKind = 'process' | 'cycle' | 'list';
+
+export const SMARTART_KINDS: { id: SmartArtKind; name: string }[] = [
+  { id: 'process', name: 'Prozess (Schritte hintereinander)' },
+  { id: 'cycle', name: 'Zyklus (Kreislauf)' },
+  { id: 'list', name: 'Liste (nummerierte Punkte)' },
+];
+
+export function createSmartArtElements(kind: SmartArtKind, rawItems: string[], theme: SlideTheme): SlideElement[] {
+  const items = rawItems.map((s) => String(s ?? '').trim()).filter(Boolean).slice(0, 8);
+  const list = items.length ? items : ['Schritt 1', 'Schritt 2', 'Schritt 3'];
+  const out: SlideElement[] = [];
+  if (kind === 'process') {
+    const n = list.length;
+    const gap = 30;
+    const totalW = 1140;
+    const boxW = Math.max(90, (totalW - gap * (n - 1)) / n);
+    const y = 292;
+    const h = 136;
+    list.forEach((text, i) => {
+      const x = Math.round(70 + i * (boxW + gap));
+      out.push(
+        newShapeElement(theme, 'roundRect', {
+          x,
+          y,
+          w: Math.round(boxW),
+          h,
+          fill: theme.panel,
+          stroke: theme.accent,
+          strokeWidth: 2,
+        }),
+      );
+      out.push(
+        newShapeElement(theme, 'rect', {
+          x: x + 14,
+          y: y + 12,
+          w: 46,
+          h: 6,
+          fill: theme.accent,
+          stroke: 'transparent',
+          strokeWidth: 0,
+        }),
+      );
+      out.push(
+        newTextElement(theme, {
+          x: x + 10,
+          y: y + 26,
+          w: Math.round(boxW) - 20,
+          h: h - 34,
+          text,
+          fontSize: n > 4 ? 18 : 22,
+          bold: true,
+          color: theme.text,
+          align: 'center',
+          valign: 'middle',
+          fontFamily: theme.bodyFont,
+        }),
+      );
+      if (i < n - 1) {
+        out.push(
+          newShapeElement(theme, 'arrow', {
+            x: x + Math.round(boxW) + 3,
+            y: y + h / 2 - 10,
+            w: gap - 6,
+            h: 20,
+            fill: 'transparent',
+            stroke: theme.accent,
+            strokeWidth: 3,
+          }),
+        );
+      }
+    });
+    return out;
+  }
+  if (kind === 'cycle') {
+    const n = Math.max(3, list.length);
+    const itemsN = list.length >= 3 ? list : [...list, ...Array.from({ length: 3 - list.length }, (_, i) => `Schritt ${list.length + i + 1}`)];
+    const cx = 640;
+    const cy = 366;
+    const rx = 380;
+    const ry = 205;
+    const nodeW = 210;
+    const nodeH = 92;
+    const centers = itemsN.map((_, i) => {
+      const a = -Math.PI / 2 + (i * Math.PI * 2) / n;
+      return { x: cx + rx * Math.cos(a), y: cy + ry * Math.sin(a) };
+    });
+    itemsN.forEach((text, i) => {
+      const c = centers[i];
+      const x = Math.round(c.x - nodeW / 2);
+      const y = Math.round(c.y - nodeH / 2);
+      out.push(
+        newShapeElement(theme, 'roundRect', {
+          x,
+          y,
+          w: nodeW,
+          h: nodeH,
+          fill: theme.panel,
+          stroke: theme.accent,
+          strokeWidth: 2,
+        }),
+      );
+      out.push(
+        newTextElement(theme, {
+          x: x + 8,
+          y: y + 6,
+          w: nodeW - 16,
+          h: nodeH - 12,
+          text,
+          fontSize: 19,
+          bold: true,
+          color: theme.text,
+          align: 'center',
+          valign: 'middle',
+        }),
+      );
+    });
+    for (let i = 0; i < n; i++) {
+      const a = centers[i];
+      const b = centers[(i + 1) % n];
+      const dx = b.x - a.x;
+      const dy = b.y - a.y;
+      const len = Math.hypot(dx, dy) || 1;
+      const ux = dx / len;
+      const uy = dy / len;
+      const pad = 120;
+      const sx = a.x + ux * pad;
+      const sy = a.y + uy * pad;
+      const ex = b.x - ux * pad;
+      const ey = b.y - uy * pad;
+      const exLen = Math.max(24, Math.hypot(ex - sx, ey - sy));
+      const midX = (sx + ex) / 2;
+      const midY = (sy + ey) / 2;
+      out.push(
+        newShapeElement(theme, 'arrow', {
+          x: Math.round(midX - exLen / 2),
+          y: Math.round(midY - 9),
+          w: Math.round(exLen),
+          h: 18,
+          rotation: Math.round((Math.atan2(dy, dx) * 180) / Math.PI),
+          fill: 'transparent',
+          stroke: theme.accent,
+          strokeWidth: 3,
+        }),
+      );
+    }
+    return out;
+  }
+  // list
+  list.forEach((text, i) => {
+    const y = 196 + i * 84;
+    out.push(
+      newShapeElement(theme, 'roundRect', {
+        x: 110,
+        y,
+        w: 1060,
+        h: 66,
+        fill: theme.panel,
+        stroke: 'transparent',
+        strokeWidth: 0,
+      }),
+    );
+    out.push(
+      newShapeElement(theme, 'rect', {
+        x: 110,
+        y,
+        w: 8,
+        h: 66,
+        fill: theme.accent,
+        stroke: 'transparent',
+        strokeWidth: 0,
+      }),
+    );
+    out.push(
+      newTextElement(theme, {
+        x: 134,
+        y,
+        w: 60,
+        h: 66,
+        text: String(i + 1),
+        fontSize: 30,
+        bold: true,
+        color: theme.accent,
+        valign: 'middle',
+        align: 'center',
+      }),
+    );
+    out.push(
+      newTextElement(theme, {
+        x: 206,
+        y,
+        w: 940,
+        h: 66,
+        text,
+        fontSize: 24,
+        color: theme.text,
+        valign: 'middle',
+      }),
+    );
+  });
+  return out;
+}
+
+/* ------------------------------------------------------------------ */
+/* Folien aus anderen Präsentationen übernehmen / zusammenführen       */
+/* ------------------------------------------------------------------ */
+
+export function reIdSlides(slides: Slide[]): Slide[] {
+  return slides.map((slide) => {
+    const copy = clone(slide);
+    copy.id = uid('sl');
+    copy.elements = copy.elements.map((el) => ({ ...el, id: uid('el') }));
+    return copy;
+  });
+}
+
+/** Fügt die Folien einer anderen Präsentation nach `afterIndex` ein (Standard: am Ende). */
+export function insertSlidesFrom(current: Presentation, incoming: Presentation, afterIndex?: number): Presentation {
+  const added = reIdSlides(incoming.slides);
+  const slides = current.slides.slice();
+  const at = afterIndex == null ? slides.length : clamp(afterIndex + 1, 0, slides.length);
+  slides.splice(at, 0, ...added);
+  return { ...current, slides };
+}
+
+/** Führt zwei Präsentationen zusammen (Folien der zweiten werden angehängt). */
+export function mergePresentations(current: Presentation, incoming: Presentation): Presentation {
+  const added = reIdSlides(incoming.slides);
+  return { ...current, slides: [...current.slides, ...added] };
+}
+
+/** Sammelt alle Asset-IDs, die von den Folien und dem Master referenziert werden. */
+export function collectAssetIds(slides: Slide[], master?: SlideMaster): string[] {
+  const ids = new Set<string>();
+  const visit = (el: SlideElement) => {
+    if (el.kind === 'image' || el.kind === 'media') ids.add(el.assetId);
+  };
+  slides.forEach((s) => s.elements.forEach(visit));
+  master?.elements.forEach(visit);
+  return Array.from(ids);
+}
+
+/** Übernimmt benötigte Assets aus einer zweiten AssetMap (vorhandene Schlüssel bleiben). */
+export function mergeAssets(base: AssetMap, incoming: AssetMap, slides: Slide[], master?: SlideMaster): AssetMap {
+  const out: AssetMap = { ...base };
+  for (const id of collectAssetIds(slides, master)) {
+    if (!out[id] && incoming[id]) out[id] = incoming[id];
+  }
+  return out;
 }
 
 export { clone };

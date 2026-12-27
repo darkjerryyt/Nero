@@ -13,6 +13,7 @@ import {
   type Stroke,
   type TableBlock,
   type TextBlock,
+  type TrashedPage,
 } from './types';
 
 /* ------------------------------------------------------------------ */
@@ -36,6 +37,10 @@ export function createPage(title = 'Neue Seite', background: BackgroundType = 'b
     tags: [],
     createdAt: now,
     updatedAt: now,
+    parentId: null,
+    favorite: false,
+    deletedAt: null,
+    versions: [],
   };
 }
 
@@ -43,7 +48,95 @@ export function createNotebook(title: string): Notebook {
   const now = Date.now();
   const section = createSection('Allgemein');
   section.pages.push(createPage('Willkommen', 'lined'));
-  return { id: uid('nb'), title, sections: [section], createdAt: now, updatedAt: now };
+  return {
+    id: uid('nb'),
+    title,
+    sections: [section],
+    createdAt: now,
+    updatedAt: now,
+    favorite: false,
+    deletedAt: null,
+    trash: [],
+    lock: null,
+    flashcards: [],
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* Lebende Notizbücher und Papierkorb                                  */
+/* ------------------------------------------------------------------ */
+
+export function isNotebookLive(nb: Notebook): boolean {
+  return !nb.deletedAt;
+}
+
+export function liveNotebooks(notebooks: Notebook[]): Notebook[] {
+  return notebooks.filter((n) => !n.deletedAt);
+}
+
+export interface OrderedPage {
+  page: Page;
+  depth: number;
+}
+
+/** Seiten eines Abschnitts als Baum (Unterseiten über parentId, neueste Reihenfolge bleibt). */
+export function orderedPages(section: Section): OrderedPage[] {
+  const visible = section.pages.filter((p) => !p.deletedAt);
+  const ids = new Set(visible.map((p) => p.id));
+  const out: OrderedPage[] = [];
+  const visit = (parentId: string | null, depth: number) => {
+    for (const page of visible) {
+      const p = page.parentId && ids.has(page.parentId) ? page.parentId : null;
+      if (p !== parentId) continue;
+      out.push({ page, depth });
+      visit(page.id, depth + 1);
+    }
+  };
+  visit(null, 0);
+  return out;
+}
+
+/** Trägt eine Seite in den Papierkorb des Notizbuchs ein (entfernt sie aus dem Abschnitt). */
+export function trashPageInNotebook(notebook: Notebook, pageId: string, now = Date.now()): TrashedPage | null {
+  for (const section of notebook.sections) {
+    const idx = section.pages.findIndex((p) => p.id === pageId);
+    if (idx < 0) continue;
+    const [page] = section.pages.splice(idx, 1);
+    page.deletedAt = now;
+    // Unterseiten verlieren ihren Elternbezug, damit sie nicht verwaist sind.
+    for (const other of section.pages) {
+      if (other.parentId === pageId) other.parentId = null;
+    }
+    const entry: TrashedPage = { page, sectionId: section.id, deletedAt: now };
+    notebook.trash = [entry, ...(notebook.trash ?? [])];
+    notebook.updatedAt = now;
+    return entry;
+  }
+  return null;
+}
+
+/** Holt eine Seite aus dem Papierkorb zurück in ihren Abschnitt. */
+export function restorePageInNotebook(notebook: Notebook, pageId: string, now = Date.now()): Page | null {
+  const trash = notebook.trash ?? [];
+  const idx = trash.findIndex((t) => t.page.id === pageId);
+  if (idx < 0) return null;
+  const [entry] = trash.splice(idx, 1);
+  notebook.trash = trash;
+  const page = entry.page;
+  page.deletedAt = null;
+  page.updatedAt = now;
+  // Elternseite muss noch leben, sonst Seite an die Wurzel hängen.
+  if (page.parentId && !notebook.sections.some((s) => s.pages.some((p) => p.id === page.parentId))) {
+    page.parentId = null;
+  }
+  let section = notebook.sections.find((s) => s.id === entry.sectionId);
+  if (!section) {
+    section = notebook.sections[0] ?? createSection('Allgemein');
+    if (!notebook.sections.length) notebook.sections.push(section);
+  }
+  section.pages.push(page);
+  notebook.updatedAt = now;
+  return page;
 }
 
 /* ------------------------------------------------------------------ */
@@ -68,6 +161,19 @@ export function findPage(notebooks: Notebook[], pageId: string | null | undefine
       for (const page of section.pages) {
         if (page.id === pageId) return { notebook, section, page };
       }
+    }
+  }
+  return null;
+}
+
+export function findTrashedPage(
+  notebooks: Notebook[],
+  pageId: string | null | undefined,
+): { notebook: Notebook; entry: TrashedPage } | null {
+  if (!pageId) return null;
+  for (const notebook of notebooks) {
+    for (const entry of notebook.trash ?? []) {
+      if (entry.page.id === pageId) return { notebook, entry };
     }
   }
   return null;
@@ -156,15 +262,19 @@ export function movePageInSection(section: Section, pageId: string, dir: -1 | 1)
   return true;
 }
 
-export function allPages(notebook: Notebook): { section: Section; page: Page }[] {
+export function allPages(notebook: Notebook, includeDeleted = false): { section: Section; page: Page }[] {
   const out: { section: Section; page: Page }[] = [];
   for (const { section } of orderedSections(notebook.sections)) {
-    for (const page of section.pages) out.push({ section, page });
+    for (const page of section.pages) {
+      if (!includeDeleted && page.deletedAt) continue;
+      out.push({ section, page });
+    }
   }
   return out;
 }
 
 export function firstPageOfNotebook(notebook: Notebook): { section: Section; page: Page } | null {
+  if (notebook.deletedAt) return null;
   const list = allPages(notebook);
   return list.length ? list[0] : null;
 }
@@ -184,13 +294,13 @@ export function clonePageWithNewIds(page: Page, titleSuffix = ' (Kopie)'): Page 
   clone.title = `${page.title}${titleSuffix}`;
   clone.createdAt = now;
   clone.updatedAt = now;
+  clone.deletedAt = null;
+  clone.favorite = false;
+  clone.versions = [];
   clone.blocks = clone.blocks.map((b) => {
     const nb = { ...b, id: uid(b.type) };
     if (nb.type === 'checklist') {
       nb.items = nb.items.map((it) => ({ ...it, id: uid('item') }));
-    }
-    if (nb.type === 'link') {
-      // Interne Links zeigen weiterhin auf die Originalseite.
     }
     return nb;
   });
@@ -215,11 +325,19 @@ export function cloneBlockWithNewId(block: Block): Block {
 
 export function collectAssetIds(notebook: Notebook): Set<string> {
   const ids = new Set<string>();
-  for (const { page } of allPages(notebook)) {
+  const addPage = (page: Page) => {
     for (const block of page.blocks) {
       if (block.type === 'image' || block.type === 'attachment') ids.add(block.assetId);
     }
-  }
+    for (const version of page.versions ?? []) {
+      for (const block of version.blocks) {
+        if (block.type === 'image' || block.type === 'attachment') ids.add(block.assetId);
+      }
+    }
+  };
+  // Auch Papierkorb-Seiten und ältere Versionen behalten ihre Anhänge, bis sie endgültig gelöscht sind.
+  for (const { page } of allPages(notebook, true)) addPage(page);
+  for (const entry of notebook.trash ?? []) addPage(entry.page);
   return ids;
 }
 

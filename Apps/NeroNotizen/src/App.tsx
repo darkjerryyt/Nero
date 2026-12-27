@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react';
 import { FilePlus2, FolderOpen, PanelLeft, Save, Settings, X } from 'lucide-react';
-import { DialogProvider, SettingsDialog, TemplatePickerDialog, useDialogs } from './components/Dialogs';
+import { host } from '@nero/platform';
+import { DialogProvider, PendingUnlockDialog, SettingsDialog, TemplatePickerDialog, useDialogs } from './components/Dialogs';
 import PageView from './components/PageView';
 import Sidebar from './components/Sidebar';
 import Toolbar from './components/Toolbar';
 import { currentNotebook, useApp } from './model/store';
+import { dueReminders, formatDueLabel } from './model/tasks';
 
 function AppInner() {
   const state = useApp();
@@ -17,6 +19,24 @@ function AppInner() {
   useEffect(() => {
     void useApp.getState().init();
   }, []);
+
+  // Erinnerungen für Aufgaben prüfen (lokal, ohne Server) und einmalig melden.
+  useEffect(() => {
+    if (!state.ready) return;
+    const tick = () => {
+      const s = useApp.getState();
+      const due = dueReminders(s.notebooks, Date.now());
+      for (const d of due) {
+        const dueText = d.item.dueAt ? ` · fällig ${formatDueLabel(d.item.dueAt)}` : '';
+        s.toast(`Erinnerung: ${d.item.text} (${d.pageTitle})`, 'warn');
+        host.notify('NeroNotizen – Erinnerung', `${d.item.text} · ${d.pageTitle}${dueText}`);
+        s.markReminderNotified(d.notebookId, d.pageId, d.blockId, d.item.id);
+      }
+    };
+    tick();
+    const timer = setInterval(tick, 20000);
+    return () => clearInterval(timer);
+  }, [state.ready]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -165,6 +185,7 @@ function AppInner() {
 
       {settingsOpen && <SettingsDialog onClose={() => setSettingsOpen(false)} />}
       {templateOpen && <TemplatePickerDialog mode="new" onClose={() => setTemplateOpen(false)} />}
+      <PendingUnlockDialog />
     </div>
   );
 }

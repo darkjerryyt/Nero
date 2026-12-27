@@ -5,12 +5,15 @@ import type {
   ConditionalRule,
   FilterState,
   MergeRange,
+  NamedRange,
+  Scenario,
   SheetData,
   ValidationRule,
   Workbook,
 } from '../types';
 import { cellRef, colRowFromRef, colToLetters, lettersToCol, parseRangeBounds, type RangeBounds } from './address';
-import { createContext, evalCell, matchesCriteria } from './engine';
+import { createContext, evalCell, matchesCriteria, spillOriginAt } from './engine';
+import { parseFormula, FormulaParseError, type Node } from './parser';
 import { literalToValue, normalizeInput, compareValues, toText, numV, strV, isError, type Value } from './values';
 
 export const APP_ID = 'nerotabelle' as const;
@@ -28,11 +31,15 @@ export function createSheet(name: string): SheetData {
     hiddenRows: [],
     charts: [],
     filter: null,
+    freezeRows: 0,
+    freezeCols: 0,
+    protected: false,
+    sparklines: [],
   };
 }
 
 export function createWorkbook(title = 'Unbenannt'): Workbook {
-  return { title, activeSheet: 0, sheets: [createSheet('Blatt1')] };
+  return { title, activeSheet: 0, sheets: [createSheet('Blatt1')], names: [], scenarios: [] };
 }
 
 export function cloneWorkbook(wb: Workbook): Workbook {
@@ -51,6 +58,7 @@ export function normalizeWorkbook(raw: unknown): Workbook {
     .filter((s) => s && typeof s === 'object')
     .map((s, i) => {
       const base = createSheet(typeof s.name === 'string' && s.name.trim() ? s.name.slice(0, 31) : `Blatt${i + 1}`);
+      const clampFreeze = (v: unknown, max: number) => Math.min(max, Math.max(0, Math.trunc(Number(v) || 0)));
       return {
         ...base,
         id: typeof s.id === 'string' && s.id ? s.id : base.id,
@@ -63,13 +71,37 @@ export function normalizeWorkbook(raw: unknown): Workbook {
         hiddenRows: Array.isArray(s.hiddenRows) ? s.hiddenRows : [],
         charts: Array.isArray(s.charts) ? s.charts : [],
         filter: s.filter ?? null,
+        freezeRows: clampFreeze(s.freezeRows, 50),
+        freezeCols: clampFreeze(s.freezeCols, 20),
+        protected: !!s.protected,
+        tabColor: typeof s.tabColor === 'string' && /^#[0-9a-fA-F]{6}$/.test(s.tabColor) ? s.tabColor : undefined,
+        group: typeof s.group === 'string' && s.group.trim() ? s.group.trim().slice(0, 40) : undefined,
+        sparklines: Array.isArray(s.sparklines) ? s.sparklines.filter((sp) => sp && typeof sp.cell === 'string' && typeof sp.range === 'string') : [],
       };
     });
   if (!sheets.length) sheets.push(createSheet('Blatt1'));
+  const names: NamedRange[] = Array.isArray(src.names)
+    ? src.names
+        .filter((n): n is NamedRange => !!n && typeof n === 'object' && typeof n.name === 'string' && typeof n.ref === 'string')
+        .map((n) => ({ id: typeof n.id === 'string' && n.id ? n.id : uid('name'), name: n.name, ref: n.ref, note: typeof n.note === 'string' ? n.note : undefined }))
+    : [];
+  const scenarios: Scenario[] = Array.isArray(src.scenarios)
+    ? src.scenarios
+        .filter((sc): sc is Scenario => !!sc && typeof sc === 'object' && typeof sc.name === 'string' && Array.isArray(sc.cells))
+        .map((sc) => ({
+          id: typeof sc.id === 'string' && sc.id ? sc.id : uid('scenario'),
+          name: sc.name,
+          note: typeof sc.note === 'string' ? sc.note : undefined,
+          cells: sc.cells.filter((c) => c && typeof c.ref === 'string').map((c) => ({ ref: c.ref, value: typeof c.value === 'string' ? c.value : String(c.value ?? '') })),
+          createdAt: typeof sc.createdAt === 'number' ? sc.createdAt : Date.now(),
+        }))
+    : [];
   return {
     title: typeof src.title === 'string' && src.title ? src.title : 'Unbenannt',
     activeSheet: Math.min(Math.max(0, Number(src.activeSheet) || 0), sheets.length - 1),
     sheets,
+    names,
+    scenarios,
   };
 }
 
@@ -127,12 +159,31 @@ export type SetCellResult = { ok: true } | { ok: false; error: string };
  * Setzt eine Zelle aus einer Benutzereingabe (Text, Zahl, Formel mit "=").
  * Prüft Datenvalidierungsregeln, sofern es sich nicht um eine Formel handelt.
  */
+/** Prüft, ob eine Zelle bei aktivem Blattschutz geändert werden darf. */
+export function isCellLocked(sheet: SheetData, col: number, row: number): boolean {
+  if (!sheet.protected) return false;
+  const cell = sheet.cells[cellRef(col, row)];
+  return cell?.style?.locked !== false;
+}
+
+export const PROTECTED_SHEET_ERROR = 'Das Blatt ist geschützt. Gesperrte Zellen können nicht geändert werden.';
+
 export function setCellInput(wb: Workbook, sheetIndex: number, col: number, row: number, input: string): SetCellResult {
   const sheet = wb.sheets[sheetIndex];
   if (!sheet) return { ok: false, error: 'Blatt nicht gefunden' };
   const addr = cellRef(col, row);
   const existing = sheet.cells[addr];
   const trimmed = input ?? '';
+  if (sheet.protected && existing?.style?.locked !== false) {
+    return { ok: false, error: PROTECTED_SHEET_ERROR };
+  }
+  const spillOrigin = spillOriginAt(wb, sheetIndex, col, row);
+  if (spillOrigin) {
+    return {
+      ok: false,
+      error: `Die Zelle ist Teil eines dynamischen Arrays (Ursprung ${cellRef(spillOrigin.col, spillOrigin.row)}).`,
+    };
+  }
 
   if (trimmed.startsWith('=')) {
     const f = trimmed.slice(1).trim();
@@ -612,6 +663,191 @@ export function renameSheet(wb: Workbook, sheetIndex: number, name: string): str
   if (!sheet) return 'Blatt nicht gefunden.';
   sheet.name = clean;
   return null;
+}
+
+/* ---------------- Benannte Bereiche (Namensmanager) ---------------- */
+
+const NAME_RE = /^[\p{L}_][\p{L}\p{N}_.]*$/u;
+
+export function quoteSheetName(name: string): string {
+  return `'${name.replace(/'/g, "''")}'`;
+}
+
+/** Qualifiziert einen Bezug mit dem angegebenen Blatt, falls kein Blattname enthalten ist. */
+export function qualifySheetRef(wb: Workbook, ref: string, sheetIndex: number): string {
+  const clean = ref.trim().replace(/^=/, '');
+  try {
+    const ast = parseFormula(clean);
+    if ((ast.k === 'ref' || ast.k === 'range') && !ast.sheetName) {
+      const sheet = wb.sheets[sheetIndex];
+      if (!sheet) return clean;
+      return `${quoteSheetName(sheet.name)}!${clean}`;
+    }
+  } catch {
+    /* unverändert zurückgeben; Validierung meldet den Fehler */
+  }
+  return clean;
+}
+
+function validateRefAst(wb: Workbook, ast: Node): string | null {
+  if (ast.k === 'ref' || ast.k === 'range') {
+    if (ast.sheetName) {
+      const idx = wb.sheets.findIndex((s) => s.name.toLowerCase() === ast.sheetName!.toLowerCase());
+      if (idx < 0) return `Blatt „${ast.sheetName}“ existiert nicht.`;
+    }
+    return null;
+  }
+  return 'Der Bezug muss eine Zelle oder ein Bereich sein (z. B. A1:B10 oder Blatt2!A1).';
+}
+
+/** Prüft einen Namen und seinen Bezug; liefert eine Fehlermeldung oder null. */
+export function validateNamedRange(
+  wb: Workbook,
+  name: string,
+  ref: string,
+  exceptId?: string,
+): string | null {
+  const clean = name.trim();
+  if (!clean) return 'Bitte einen Namen eingeben.';
+  if (clean.length > 64) return 'Der Name darf höchstens 64 Zeichen lang sein.';
+  if (!NAME_RE.test(clean)) return 'Der Name muss mit einem Buchstaben oder Unterstrich beginnen und darf nur Buchstaben, Ziffern, Punkt und Unterstrich enthalten.';
+  if (/^[A-Za-z]{1,3}\d+$/.test(clean)) return 'Der Name darf nicht wie eine Zelladresse aussehen (z. B. A1).';
+  if (/^(WAHR|FALSCH|TRUE|FALSE)$/i.test(clean)) return 'Der Name ist reserviert.';
+  if ((wb.names || []).some((n) => n.id !== exceptId && n.name.toLowerCase() === clean.toLowerCase())) {
+    return 'Dieser Name ist bereits vergeben.';
+  }
+  const cleanRef = ref.trim().replace(/^=/, '');
+  if (!cleanRef) return 'Bitte einen Bezug eingeben.';
+  try {
+    const ast = parseFormula(cleanRef);
+    const err = validateRefAst(wb, ast);
+    if (err) return err;
+  } catch (e) {
+    return `Ungültiger Bezug: ${e instanceof FormulaParseError ? e.message : 'Syntaxfehler'}`;
+  }
+  return null;
+}
+
+export function upsertNamedRange(
+  wb: Workbook,
+  input: { id?: string; name: string; ref: string; note?: string },
+): { ok: true; item: NamedRange } | { ok: false; error: string } {
+  const existing = input.id ? (wb.names || []).find((n) => n.id === input.id) : undefined;
+  const err = validateNamedRange(wb, input.name, input.ref, existing?.id);
+  if (err) return { ok: false, error: err };
+  wb.names = wb.names || [];
+  const cleanRef = qualifySheetRef(wb, input.ref, wb.activeSheet);
+  if (existing) {
+    existing.name = input.name.trim();
+    existing.ref = cleanRef;
+    existing.note = input.note?.trim() || undefined;
+    return { ok: true, item: existing };
+  }
+  const item: NamedRange = {
+    id: uid('name'),
+    name: input.name.trim(),
+    ref: cleanRef,
+    note: input.note?.trim() || undefined,
+  };
+  wb.names.push(item);
+  return { ok: true, item };
+}
+
+export function removeNamedRange(wb: Workbook, id: string): boolean {
+  const before = (wb.names || []).length;
+  wb.names = (wb.names || []).filter((n) => n.id !== id);
+  return (wb.names || []).length !== before;
+}
+
+/** Erzeugt einen qualifizierten Bezugstext für einen Bereich (z. B. `'Blatt1'!A1:B5`). */
+export function qualifiedRangeRef(wb: Workbook, sheetIndex: number, bounds: RangeBounds): string {
+  const sheet = wb.sheets[sheetIndex];
+  const sheetName = sheet ? quoteSheetName(sheet.name) + '!' : '';
+  if (bounds.c1 === bounds.c2 && bounds.r1 === bounds.r2) return `${sheetName}${cellRef(bounds.c1, bounds.r1)}`;
+  return `${sheetName}${cellRef(bounds.c1, bounds.r1)}:${cellRef(bounds.c2, bounds.r2)}`;
+}
+
+/* ---------------- Szenarien ---------------- */
+
+export function saveScenario(
+  wb: Workbook,
+  input: { id?: string; name: string; note?: string; cells: { ref: string; value: string }[] },
+): { ok: true; item: Scenario } | { ok: false; error: string } {
+  const name = input.name.trim();
+  if (!name) return { ok: false, error: 'Bitte einen Szenarionamen eingeben.' };
+  if (wb.scenarios?.some((s) => s.id !== input.id && s.name.toLowerCase() === name.toLowerCase())) {
+    return { ok: false, error: 'Ein Szenario mit diesem Namen existiert bereits.' };
+  }
+  if (!input.cells.length) return { ok: false, error: 'Bitte mindestens eine Eingabezelle angeben.' };
+  wb.scenarios = wb.scenarios || [];
+  const existing = input.id ? wb.scenarios.find((s) => s.id === input.id) : undefined;
+  if (existing) {
+    existing.name = name;
+    existing.note = input.note?.trim() || undefined;
+    existing.cells = input.cells.map((c) => ({ ref: c.ref.toUpperCase(), value: c.value }));
+    return { ok: true, item: existing };
+  }
+  const item: Scenario = {
+    id: uid('scenario'),
+    name,
+    note: input.note?.trim() || undefined,
+    cells: input.cells.map((c) => ({ ref: c.ref.toUpperCase(), value: c.value })),
+    createdAt: Date.now(),
+  };
+  wb.scenarios.push(item);
+  return { ok: true, item };
+}
+
+export function applyScenario(wb: Workbook, scenarioId: string): { ok: true } | { ok: false; error: string } {
+  const sc = (wb.scenarios || []).find((s) => s.id === scenarioId);
+  if (!sc) return { ok: false, error: 'Szenario nicht gefunden.' };
+  for (const c of sc.cells) {
+    const ref = c.ref.replace(/^[^!]+!/, '').replace(/\$/g, '');
+    const pos = colRowFromRef(ref);
+    if (!pos) return { ok: false, error: `Ungültige Zelladresse im Szenario: ${c.ref}` };
+    const res = setCellInput(wb, wb.activeSheet, pos.col, pos.row, c.value);
+    if (!res.ok) return { ok: false, error: res.error };
+  }
+  return { ok: true };
+}
+
+export function deleteScenario(wb: Workbook, id: string): boolean {
+  const before = (wb.scenarios || []).length;
+  wb.scenarios = (wb.scenarios || []).filter((s) => s.id !== id);
+  return (wb.scenarios || []).length !== before;
+}
+
+/* ---------------- Blätter verschieben/duplizieren ---------------- */
+
+export function moveSheet(wb: Workbook, from: number, to: number): boolean {
+  if (from < 0 || from >= wb.sheets.length) return false;
+  const target = Math.min(wb.sheets.length - 1, Math.max(0, to));
+  if (target === from) return false;
+  const active = wb.sheets[wb.activeSheet];
+  const [sheet] = wb.sheets.splice(from, 1);
+  wb.sheets.splice(target, 0, sheet);
+  const idx = wb.sheets.indexOf(active);
+  if (idx >= 0) wb.activeSheet = idx;
+  return true;
+}
+
+export function duplicateSheet(wb: Workbook, index: number): number {
+  const src = wb.sheets[index];
+  if (!src) return -1;
+  const copy = structuredClone(src);
+  copy.id = uid('sheet');
+  const base = `${src.name} (Kopie)`;
+  let candidate = base.slice(0, 31);
+  let n = 2;
+  while (wb.sheets.some((s) => s.name.toLowerCase() === candidate.toLowerCase())) {
+    const suffix = ` (${n++})`;
+    candidate = base.slice(0, 31 - suffix.length) + suffix;
+  }
+  copy.name = candidate;
+  copy.charts = (copy.charts || []).map((c) => ({ ...c, id: uid('chart') }));
+  copy.sparklines = (copy.sparklines || []).map((sp) => ({ ...sp, id: uid('spark') }));
+  wb.sheets.splice(index + 1, 0, copy);
+  return index + 1;
 }
 
 export function addSheet(wb: Workbook, name?: string): number {

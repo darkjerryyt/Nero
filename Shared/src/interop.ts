@@ -77,12 +77,14 @@ export function outlineFromHtml(html: string): Outline {
 /* Diagramme als eigenständige Spezifikation + SVG-Renderer            */
 /* ------------------------------------------------------------------ */
 
-export type ChartType = 'bar' | 'line' | 'pie';
+export type ChartType = 'bar' | 'barh' | 'line' | 'area' | 'pie' | 'doughnut' | 'scatter';
 
 export interface ChartSeries {
   name: string;
   values: number[];
   color?: string;
+  /** Optionale X-Werte (nur für Streudiagramme); sonst werden die Beschriftungen bzw. der Index genutzt. */
+  x?: number[];
 }
 
 export interface ChartSpec {
@@ -92,6 +94,10 @@ export interface ChartSpec {
   type: ChartType;
   labels: string[];
   series: ChartSeries[];
+  /** Datenbeschriftungen an Balken/Linien/Flächen anzeigen. */
+  dataLabels?: boolean;
+  /** Lineare Trendlinie(n) für Balken/Linien/Flächen/Streudiagramme zeichnen. */
+  trendline?: boolean;
 }
 
 export const CHART_PALETTE = [
@@ -107,11 +113,21 @@ export const CHART_PALETTE = [
   '#4D8DFF',
 ];
 
+export const CHART_TYPES: { id: ChartType; name: string }[] = [
+  { id: 'bar', name: 'Säulen' },
+  { id: 'barh', name: 'Balken (horizontal)' },
+  { id: 'line', name: 'Linie' },
+  { id: 'area', name: 'Fläche' },
+  { id: 'pie', name: 'Kreis' },
+  { id: 'doughnut', name: 'Ring' },
+  { id: 'scatter', name: 'Punkte (XY)' },
+];
+
 export function isChartSpec(value: unknown): value is ChartSpec {
   if (!value || typeof value !== 'object') return false;
   const c = value as ChartSpec;
   return (
-    (c.type === 'bar' || c.type === 'line' || c.type === 'pie') &&
+    CHART_TYPES.some((t) => t.id === c.type) &&
     Array.isArray(c.labels) &&
     Array.isArray(c.series)
   );
@@ -155,8 +171,11 @@ export function chartToSvg(
           name: String(s.name ?? ''),
           values: Array.isArray(s.values) ? s.values.map((v) => Number(v) || 0) : [],
           color: s.color,
+          x: Array.isArray(s.x) ? s.x.map((v) => Number(v) || 0) : undefined,
         }))
       : [],
+    dataLabels: !!specInput?.dataLabels,
+    trendline: !!specInput?.trendline,
   };
   const width = opts.width ?? 720;
   const height = opts.height ?? 420;
@@ -179,11 +198,32 @@ export function chartToSvg(
     top = 44;
   }
 
+  const isPie = spec.type === 'pie' || spec.type === 'doughnut';
   const legendItems = spec.series.map((s, i) => ({ label: s.name || `Reihe ${i + 1}`, color: colorOf(i, s) }));
-  const showLegend = spec.type !== 'pie' && legendItems.length > 1;
+  const showLegend = !isPie && spec.type !== 'scatter' && legendItems.length > 1;
   const legendH = showLegend ? 26 : 0;
+  const labelFmt = (v: number) => escapeXml(fmt(v));
+  const linearTrend = (values: number[]): { a: number; b: number } | null => {
+    const n = values.length;
+    if (n < 2) return null;
+    let sx = 0;
+    let sy = 0;
+    let sxx = 0;
+    let sxy = 0;
+    for (let i = 0; i < n; i++) {
+      sx += i;
+      sy += values[i];
+      sxx += i * i;
+      sxy += i * values[i];
+    }
+    const den = n * sxx - sx * sx;
+    if (den === 0) return null;
+    const b = (n * sxy - sx * sy) / den;
+    const a = (sy - b * sx) / n;
+    return { a, b };
+  };
 
-  if (spec.type === 'pie') {
+  if (isPie) {
     const values = (spec.series[0]?.values ?? []).map((v) => Math.max(0, v));
     const total = values.reduce((a, b) => a + b, 0);
     const left = 24;
@@ -200,6 +240,7 @@ export function chartToSvg(
         `<text x="${cx}" y="${cy}" text-anchor="middle" font-size="13" fill="${ink}" fill-opacity="0.6">Keine Daten</text>`,
       );
     } else {
+      const wedgeParts: string[] = [];
       let angle = -Math.PI / 2;
       const count = values.length;
       for (let i = 0; i < count; i++) {
@@ -207,7 +248,7 @@ export function chartToSvg(
         if (v <= 0) continue;
         const frac = v / total;
         if (frac >= 0.9999) {
-          parts.push(
+          wedgeParts.push(
             `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${palette[i % palette.length]}" stroke="rgba(0,0,0,.25)" stroke-width="1"/>`,
           );
           angle += Math.PI * 2;
@@ -219,18 +260,30 @@ export function chartToSvg(
         const x2 = cx + r * Math.cos(a2);
         const y2 = cy + r * Math.sin(a2);
         const large = a2 - angle > Math.PI ? 1 : 0;
-        parts.push(
+        wedgeParts.push(
           `<path d="M${cx} ${cy} L${x1.toFixed(2)} ${y1.toFixed(2)} A${r} ${r} 0 ${large} 1 ${x2.toFixed(2)} ${y2.toFixed(2)} Z" fill="${palette[i % palette.length]}" stroke="rgba(0,0,0,.25)" stroke-width="1"/>`,
         );
         if (frac > 0.06) {
           const mid = (angle + a2) / 2;
           const lx = cx + r * 0.64 * Math.cos(mid);
           const ly = cy + r * 0.64 * Math.sin(mid);
-          parts.push(
+          wedgeParts.push(
             `<text x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" text-anchor="middle" font-size="12" font-weight="600" fill="rgba(0,0,0,.75)">${Math.round(frac * 100)}%</text>`,
           );
         }
         angle = a2;
+      }
+      if (spec.type === 'doughnut') {
+        const hole = r * 0.55;
+        parts.push(
+          `<defs><mask id="nero-donut-hole"><rect x="0" y="0" width="${width}" height="${height}" fill="white"/><circle cx="${cx}" cy="${cy}" r="${hole.toFixed(2)}" fill="black"/></mask></defs>`,
+        );
+        parts.push(`<g mask="url(#nero-donut-hole)">${wedgeParts.join('')}</g>`);
+        parts.push(
+          `<text x="${cx}" y="${cy + 5}" text-anchor="middle" font-size="15" font-weight="700" fill="${ink}">${labelFmt(total)}</text>`,
+        );
+      } else {
+        parts.push(wedgeParts.join(''));
       }
     }
     // Legende rechts
@@ -247,6 +300,159 @@ export function chartToSvg(
         `<text x="${lx + 17}" y="${ly}" font-size="12" fill="${ink}">${escapeXml(spec.labels[i] ?? '')} (${fmt(v)}${pct ? `, ${pct}` : ''})</text>`,
       );
       ly += step;
+    }
+  } else if (spec.type === 'scatter') {
+    const left = 58;
+    const right = 22;
+    const bottom = 52;
+    const plotLeft = left;
+    const plotTop = top + legendH + 8;
+    const plotW = Math.max(40, width - left - right);
+    const plotH = Math.max(40, height - plotTop - bottom);
+    const seriesX = (s: ChartSeries, i: number): number => {
+      if (s.x && s.x.length) return s.x[i] ?? 0;
+      const fromLabel = Number(String(spec.labels[i] ?? '').replace(',', '.'));
+      return Number.isFinite(fromLabel) && String(spec.labels[i] ?? '').trim() !== '' ? fromLabel : i + 1;
+    };
+    const allX: number[] = [];
+    const allY: number[] = [];
+    spec.series.forEach((s) => {
+      s.values.forEach((v, i) => {
+        allX.push(seriesX(s, i));
+        allY.push(v);
+      });
+    });
+    const xMaxRaw = allX.length ? Math.max(...allX) : 1;
+    const xMinRaw = allX.length ? Math.min(...allX) : 0;
+    const yMaxRaw = allY.length ? Math.max(...allY) : 0;
+    const yMinRaw = allY.length ? Math.min(...allY) : 0;
+    const yMax = niceMax(Math.max(0, yMaxRaw));
+    const yMin = yMinRaw < 0 ? -niceMax(Math.abs(yMinRaw)) : 0;
+    const xMin = xMinRaw < 0 ? -niceMax(Math.abs(xMinRaw)) : 0;
+    const xMax = xMaxRaw === xMin ? xMin + 1 : niceMax(Math.max(0, xMaxRaw));
+    const xSpan = xMax - xMin || 1;
+    const ySpan = yMax - yMin || 1;
+    const xOf = (v: number) => plotLeft + ((v - xMin) / xSpan) * plotW;
+    const yOf = (v: number) => plotTop + plotH - ((v - yMin) / ySpan) * plotH;
+    const gridCount = 5;
+    for (let g = 0; g <= gridCount; g++) {
+      const yv = yMin + (ySpan * g) / gridCount;
+      const xv = xMin + (xSpan * g) / gridCount;
+      const y = yOf(yv);
+      const x = xOf(xv);
+      parts.push(
+        `<line x1="${plotLeft}" y1="${y.toFixed(1)}" x2="${plotLeft + plotW}" y2="${y.toFixed(1)}" stroke="${ink}" stroke-opacity="${yv === 0 ? 0.35 : 0.12}" stroke-width="1"/>`,
+      );
+      parts.push(
+        `<text x="${plotLeft - 8}" y="${(y + 4).toFixed(1)}" text-anchor="end" font-size="11" fill="${ink}" fill-opacity="0.75">${escapeXml(fmt(yv))}</text>`,
+      );
+      parts.push(
+        `<line x1="${x.toFixed(1)}" y1="${plotTop}" x2="${x.toFixed(1)}" y2="${plotTop + plotH}" stroke="${ink}" stroke-opacity="0.08" stroke-width="1"/>`,
+      );
+      parts.push(
+        `<text x="${x.toFixed(1)}" y="${(plotTop + plotH + 18).toFixed(1)}" text-anchor="middle" font-size="11" fill="${ink}" fill-opacity="0.75">${escapeXml(fmt(xv))}</text>`,
+      );
+    }
+    spec.series.forEach((s, si) => {
+      const color = colorOf(si, s);
+      s.values.forEach((v, i) => {
+        const xv = seriesX(s, i);
+        const px = xOf(xv);
+        const py = yOf(v);
+        parts.push(
+          `<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="4.5" fill="${color}" fill-opacity="0.9" stroke="${bg === 'transparent' ? '#ffffff' : bg}" stroke-width="1"><title>${escapeXml(`${s.name || `Reihe ${si + 1}`}: (${fmt(xv)} | ${fmt(v)})`)}</title></circle>`,
+        );
+      });
+      if (spec.trendline && s.values.length >= 2) {
+        const tr = linearTrend(s.values);
+        if (tr) {
+          const pts: string[] = [];
+          const n = s.values.length;
+          for (let i = 0; i < n; i++) {
+            const xv = seriesX(s, i);
+            pts.push(`${xOf(xv).toFixed(1)},${yOf(tr.a + tr.b * i).toFixed(1)}`);
+          }
+          parts.push(
+            `<polyline points="${pts.join(' ')}" fill="none" stroke="${color}" stroke-width="1.8" stroke-dasharray="6 4" stroke-opacity="0.85"/>`,
+          );
+        }
+      }
+    });
+    if (spec.series.length > 1) {
+      let lx = plotLeft;
+      spec.series.forEach((s, si) => {
+        parts.push(`<circle cx="${lx + 6}" cy="${plotTop - 16}" r="5" fill="${colorOf(si, s)}"/>`);
+        const label = s.name || `Reihe ${si + 1}`;
+        parts.push(
+          `<text x="${lx + 16}" y="${plotTop - 12}" font-size="11.5" fill="${ink}">${escapeXml(label)}</text>`,
+        );
+        lx += 28 + label.length * 6.6;
+      });
+    }
+  } else if (spec.type === 'barh') {
+    const left = 96;
+    const right = 28;
+    const topPad = top + legendH + 8;
+    const bottom = 38;
+    const plotLeft = left;
+    const plotW = Math.max(40, width - left - right);
+    const plotH = Math.max(40, height - topPad - bottom);
+    const allValues = spec.series.flatMap((s) => s.values);
+    const maxVal = allValues.length ? Math.max(...allValues) : 0;
+    const minVal = allValues.length ? Math.min(...allValues) : 0;
+    const xMax = niceMax(Math.max(0, maxVal));
+    const xMin = minVal < 0 ? -niceMax(Math.abs(minVal)) : 0;
+    const span = xMax - xMin || 1;
+    const xOf = (v: number) => plotLeft + ((v - xMin) / span) * plotW;
+    const zeroX = xOf(0);
+    for (let g = 0; g <= 5; g++) {
+      const val = xMin + (span * g) / 5;
+      const x = xOf(val);
+      parts.push(
+        `<line x1="${x.toFixed(1)}" y1="${topPad}" x2="${x.toFixed(1)}" y2="${topPad + plotH}" stroke="${ink}" stroke-opacity="${val === 0 ? 0.35 : 0.12}" stroke-width="1"/>`,
+      );
+      parts.push(
+        `<text x="${x.toFixed(1)}" y="${(topPad + plotH + 18).toFixed(1)}" text-anchor="middle" font-size="11" fill="${ink}" fill-opacity="0.75">${escapeXml(fmt(val))}</text>`,
+      );
+    }
+    const count = Math.max(1, spec.labels.length);
+    const groupH = plotH / count;
+    const seriesCount = Math.max(1, spec.series.length);
+    const groupPad = groupH * 0.18;
+    const innerH = groupH - groupPad * 2;
+    const barH = Math.max(2, innerH / seriesCount - 2);
+    for (let li = 0; li < count; li++) {
+      const gy = topPad + li * groupH + groupPad;
+      const raw = spec.labels[li] ?? '';
+      const label = raw.length > 14 ? raw.slice(0, 13) + '…' : raw;
+      parts.push(
+        `<text x="${plotLeft - 8}" y="${(topPad + li * groupH + groupH / 2 + 4).toFixed(1)}" text-anchor="end" font-size="11" fill="${ink}" fill-opacity="0.8">${escapeXml(label)}</text>`,
+      );
+      for (let si = 0; si < spec.series.length; si++) {
+        const v = spec.series[si].values[li] ?? 0;
+        const x = xOf(v);
+        const bx = Math.min(x, zeroX);
+        const bw = Math.max(1, Math.abs(x - zeroX));
+        const y = gy + si * (innerH / seriesCount);
+        parts.push(
+          `<rect x="${bx.toFixed(1)}" y="${y.toFixed(1)}" width="${bw.toFixed(1)}" height="${barH.toFixed(1)}" rx="2" fill="${colorOf(si, spec.series[si])}"><title>${escapeXml(`${spec.series[si].name}: ${spec.labels[li]} = ${fmt(v)}`)}</title></rect>`,
+        );
+        if (spec.dataLabels) {
+          parts.push(
+            `<text x="${(x + (v >= 0 ? 5 : -5)).toFixed(1)}" y="${(y + barH / 2 + 4).toFixed(1)}" text-anchor="${v >= 0 ? 'start' : 'end'}" font-size="10.5" fill="${ink}">${labelFmt(v)}</text>`,
+          );
+        }
+      }
+    }
+    if (showLegend) {
+      let lx = plotLeft;
+      for (const item of legendItems) {
+        parts.push(`<rect x="${lx}" y="${topPad - 22}" width="11" height="11" rx="3" fill="${item.color}"/>`);
+        parts.push(
+          `<text x="${lx + 16}" y="${topPad - 12}" font-size="11.5" fill="${ink}">${escapeXml(item.label)}</text>`,
+        );
+        lx += 26 + item.label.length * 6.6;
+      }
     }
   } else {
     const left = 58;
@@ -301,9 +507,27 @@ export function chartToSvg(
           parts.push(
             `<rect x="${x.toFixed(1)}" y="${barY.toFixed(1)}" width="${barW.toFixed(1)}" height="${barH.toFixed(1)}" rx="2" fill="${colorOf(si, spec.series[si])}"><title>${escapeXml(`${spec.series[si].name}: ${spec.labels[li]} = ${fmt(v)}`)}</title></rect>`,
           );
+          if (spec.dataLabels) {
+            parts.push(
+              `<text x="${(x + barW / 2).toFixed(1)}" y="${(barY - 4).toFixed(1)}" text-anchor="middle" font-size="10.5" fill="${ink}">${labelFmt(v)}</text>`,
+            );
+          }
         }
       }
+      if (spec.trendline) {
+        spec.series.forEach((s, si) => {
+          if (s.values.length < 2) return;
+          const tr = linearTrend(s.values.slice(0, count));
+          if (!tr) return;
+          const x1 = plotLeft + groupW * 0.5;
+          const x2 = plotLeft + groupW * (count - 0.5);
+          parts.push(
+            `<line x1="${x1.toFixed(1)}" y1="${yOf(tr.a).toFixed(1)}" x2="${x2.toFixed(1)}" y2="${yOf(tr.a + tr.b * (count - 1)).toFixed(1)}" stroke="${colorOf(si, s)}" stroke-width="1.8" stroke-dasharray="6 4" stroke-opacity="0.85"/>`,
+          );
+        });
+      }
     } else {
+      // line oder area
       for (let si = 0; si < spec.series.length; si++) {
         const s = spec.series[si];
         const pts: string[] = [];
@@ -313,10 +537,27 @@ export function chartToSvg(
           const y = yOf(v);
           pts.push(`${x.toFixed(1)},${y.toFixed(1)}`);
         }
+        if (pts.length && spec.type === 'area') {
+          const firstX = (plotLeft + groupW * 0.5).toFixed(1);
+          const lastX = (plotLeft + groupW * (count - 0.5)).toFixed(1);
+          parts.push(
+            `<polygon points="${firstX},${baseline.toFixed(1)} ${pts.join(' ')} ${lastX},${baseline.toFixed(1)}" fill="${colorOf(si, s)}" fill-opacity="0.28" stroke="none"/>`,
+          );
+        }
         if (pts.length) {
           parts.push(
             `<polyline points="${pts.join(' ')}" fill="none" stroke="${colorOf(si, s)}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>`,
           );
+        }
+        if (spec.trendline && s.values.length >= 2) {
+          const tr = linearTrend(s.values.slice(0, count));
+          if (tr) {
+            const x1 = plotLeft + groupW * 0.5;
+            const x2 = plotLeft + groupW * (count - 0.5);
+            parts.push(
+              `<line x1="${x1.toFixed(1)}" y1="${yOf(tr.a).toFixed(1)}" x2="${x2.toFixed(1)}" y2="${yOf(tr.a + tr.b * (count - 1)).toFixed(1)}" stroke="${colorOf(si, s)}" stroke-width="1.8" stroke-dasharray="6 4" stroke-opacity="0.85"/>`,
+            );
+          }
         }
         for (let li = 0; li < count; li++) {
           const v = s.values[li] ?? 0;
@@ -325,6 +566,11 @@ export function chartToSvg(
           parts.push(
             `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.5" fill="${colorOf(si, s)}"><title>${escapeXml(`${s.name}: ${spec.labels[li]} = ${fmt(v)}`)}</title></circle>`,
           );
+          if (spec.dataLabels) {
+            parts.push(
+              `<text x="${x.toFixed(1)}" y="${(y - 7).toFixed(1)}" text-anchor="middle" font-size="10.5" fill="${ink}">${labelFmt(v)}</text>`,
+            );
+          }
         }
       }
     }
@@ -369,5 +615,7 @@ export function makeChartSpec(partial: Partial<ChartSpec>): ChartSpec {
     type: partial.type ?? 'bar',
     labels: partial.labels ?? [],
     series: partial.series ?? [],
+    dataLabels: partial.dataLabels,
+    trendline: partial.trendline,
   };
 }

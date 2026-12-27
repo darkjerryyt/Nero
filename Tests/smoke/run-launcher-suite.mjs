@@ -91,6 +91,18 @@ function killImage(imageName) {
   spawnSync('taskkill', ['/IM', imageName, '/F', '/T'], { windowsHide: true, encoding: 'utf8' });
 }
 
+// Laufende Nero-Prozesse als "Name:PID" (für den Vorher/Nachher-Vergleich der Restprüfung).
+function listNeroProcesses() {
+  const out = runPowerShell(
+    "Get-Process | Where-Object { $_.ProcessName -like 'Nero*' -or $_.ProcessName -eq 'NeroTestSpiel' } | ForEach-Object { $_.ProcessName + ':' + $_.Id }",
+    15000,
+  ).stdout;
+  return out
+    .split(/\r?\n/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
 function registryNeroEntries() {
   const script =
     "$ErrorActionPreference='SilentlyContinue'; " +
@@ -326,12 +338,17 @@ fs.rmSync(outFile, { force: true });
 
 /* ---------------- 3) Test ausführen ---------------- */
 
+// Bereits laufende Nero-Prozesse (z. B. ein vom Nutzer geöffneter Launcher) sind keine Testreste.
+const preRunningIds = new Set(listNeroProcesses().map((x) => x.split(':').pop()));
 let evalResult = null;
 let evalError = null;
 let raw = null;
 const startedAt = Date.now();
 try {
-  const run = spawnSync(launcherExe, [], {
+  // Eigenes Chromium-Profil im Temp-Ordner: So stört ein bereits laufender, installierter
+  // Launcher (gleicher Single-Instance-Schutz) den Test nicht; die App-Daten bleiben `%APPDATA%/NeroEcosystem`.
+  const profileDir = path.join(TMP_ROOT, 'profile');
+  const run = spawnSync(launcherExe, [`--user-data-dir=${profileDir}`], {
     env: { ...ENV, NERO_SMOKE_OUT: outFile, NERO_SMOKE_EVAL_FILE: evalFile },
     // stdio 'ignore': Der Launcher startet Programme, die sonst die geerbten Ausgabe-Pipes
     // offen halten und spawnSync erst nach deren Beenden zurückkehren lassen würden.
@@ -467,11 +484,8 @@ const backupsNow = listDirSafe(BACKUP_DIR).filter((f) => f.toLowerCase().endsWit
 if (backupsNow.some((f) => !preBackups.includes(f))) leftovers.push('Test-Backup-ZIP noch vorhanden');
 // Bei --keep bleiben die Fixtures absichtlich liegen (Fehlersuche) und zählen nicht als Rest.
 if (!keepFixtures && (fs.existsSync(extraExe) || fs.existsSync(extrasDir))) leftovers.push('Test-Programm noch vorhanden');
-const runningCheck = runPowerShell(
-  "Get-Process | Where-Object { $_.ProcessName -like 'Nero*' -or $_.ProcessName -eq 'NeroTestSpiel' } | Select-Object -ExpandProperty ProcessName",
-  15000,
-).stdout;
-if (runningCheck) leftovers.push(`Testprozesse laufen noch: ${runningCheck.replace(/\r?\n/g, ', ')}`);
+const runningNow = listNeroProcesses().filter((x) => !preRunningIds.has(x.split(':').pop()));
+if (runningNow.length) leftovers.push(`Testprozesse laufen noch: ${runningNow.map((x) => x.split(':')[0]).join(', ')}`);
 if (appDataExisted && !fs.existsSync(path.join(APPDATA_DIR, 'kv')) && fs.existsSync(path.join(DATA_SNAPSHOT, 'kv'))) {
   leftovers.push('AppData-Schnappschuss nicht vollständig zurückgespielt');
 }

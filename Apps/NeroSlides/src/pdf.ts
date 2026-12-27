@@ -3,6 +3,8 @@ import {
   SLIDE_H,
   SLIDE_W,
   type AssetMap,
+  type InkElement,
+  type MediaElement,
   type Presentation,
   type ShapeElement,
   type Slide,
@@ -11,6 +13,7 @@ import {
   type TableElement,
   type TextElement,
 } from './types';
+import { effectiveSlideBackground, masterElementsForSlide } from './model';
 
 function valignFlex(v: TextElement['valign']): string {
   return v === 'middle' ? 'center' : v === 'bottom' ? 'flex-end' : 'flex-start';
@@ -22,6 +25,16 @@ function displayText(el: TextElement): string {
     .split('\n')
     .map((line) => (line.trim() ? `• ${line}` : ''))
     .join('\n');
+}
+
+function starSvg(w: number, h: number, fill: string, stroke: string, sw: number): string {
+  const pts: string[] = [];
+  for (let i = 0; i < 10; i++) {
+    const angle = -Math.PI / 2 + (i * Math.PI) / 5;
+    const r = i % 2 === 0 ? 1 : 0.42;
+    pts.push(`${(w / 2 + (w / 2) * r * Math.cos(angle)).toFixed(2)},${(h / 2 + (h / 2) * r * Math.sin(angle)).toFixed(2)}`);
+  }
+  return `<svg width="100%" height="100%" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" style="overflow:visible"><polygon points="${pts.join(' ')}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"/></svg>`;
 }
 
 function shapeHtml(el: ShapeElement, pos: string): string {
@@ -40,8 +53,48 @@ function shapeHtml(el: ShapeElement, pos: string): string {
   if (el.shape === 'triangle') {
     return `<div style="${pos}"><svg width="100%" height="100%" viewBox="0 0 ${el.w} ${el.h}" preserveAspectRatio="none" style="overflow:visible"><polygon points="${el.w / 2},0 ${el.w},${el.h} 0,${el.h}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"/></svg></div>`;
   }
+  if (el.shape === 'diamond') {
+    return `<div style="${pos}"><svg width="100%" height="100%" viewBox="0 0 ${el.w} ${el.h}" preserveAspectRatio="none" style="overflow:visible"><polygon points="${el.w / 2},0 ${el.w},${el.h / 2} ${el.w / 2},${el.h} 0,${el.h / 2}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"/></svg></div>`;
+  }
+  if (el.shape === 'star') {
+    return `<div style="${pos}">${starSvg(el.w, el.h, fill, stroke, sw)}</div>`;
+  }
+  if (el.shape === 'callout') {
+    const w = el.w;
+    const h = el.h;
+    const r = Math.min(30, w * 0.14);
+    const d = `M${r} 0 H${w - r} Q${w} 0 ${w} ${Math.min(30, h * 0.2)} V${h * 0.72} Q${w} ${h * 0.86} ${w - r} ${h * 0.86} H${w * 0.34} L${w * 0.2} ${h} L${w * 0.22} ${h * 0.86} H${r} Q0 ${h * 0.86} 0 ${h * 0.72} V${Math.min(30, h * 0.2)} Q0 0 ${r} 0 Z`;
+    return `<div style="${pos}"><svg width="100%" height="100%" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" style="overflow:visible"><path d="${d}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"/></svg></div>`;
+  }
   const radius = el.shape === 'ellipse' ? '50%' : el.shape === 'roundRect' ? `${Math.min(el.w, el.h) * 0.12}px` : '0';
   return `<div style="${pos}background:${fill};border:${sw > 0 && stroke !== 'transparent' ? `${sw}px solid ${stroke}` : 'none'};border-radius:${radius};"></div>`;
+}
+
+function inkHtml(el: InkElement, theme: SlideTheme): string {
+  const pts = el.points || [];
+  if (!pts.length) return '';
+  const w = Math.max(1, el.w);
+  const h = Math.max(1, el.h);
+  const sw = Math.max(1, el.strokeWidth || 6);
+  const pos = `position:absolute;left:${el.x}px;top:${el.y}px;width:${w}px;height:${h}px;opacity:${el.opacity ?? 1};`;
+  const mark =
+    pts.length === 1
+      ? `<circle cx="${(pts[0].x * w).toFixed(2)}" cy="${(pts[0].y * h).toFixed(2)}" r="${(sw / 2).toFixed(2)}" fill="${escapeHtml(el.color || theme.accent)}"/>`
+      : `<polyline points="${pts.map((p) => `${(p.x * w).toFixed(2)},${(p.y * h).toFixed(2)}`).join(' ')}" fill="none" stroke="${escapeHtml(el.color || theme.accent)}" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round"/>`;
+  return `<div style="${pos}"><svg width="100%" height="100%" viewBox="0 0 ${w} ${h}" style="overflow:visible;display:block">${mark}</svg></div>`;
+}
+
+function mediaHtml(el: MediaElement, theme: SlideTheme, assets: AssetMap): string {
+  const pos = `position:absolute;left:${el.x}px;top:${el.y}px;width:${el.w}px;height:${el.h}px;opacity:${el.opacity ?? 1};`;
+  const asset = assets[el.assetId];
+  const isVideo = el.mediaType === 'video';
+  if (asset && !isVideo) {
+    return `<div style="${pos}"><audio controls src="${bytesToDataUrl(asset.bytes, asset.mime)}" style="width:100%"></audio></div>`;
+  }
+  if (asset && isVideo) {
+    return `<div style="${pos}background:#000;"><video controls src="${bytesToDataUrl(asset.bytes, asset.mime)}" style="width:100%;height:100%;object-fit:contain"></video></div>`;
+  }
+  return `<div style="${pos}border:1px dashed ${theme.muted};display:flex;align-items:center;justify-content:center;color:${theme.muted};font-family:Segoe UI,Arial,sans-serif;font-size:18px;">${isVideo ? 'Video' : 'Audio'} fehlt</div>`;
 }
 
 function tableHtml(el: TableElement, pos: string): string {
@@ -63,14 +116,12 @@ function tableHtml(el: TableElement, pos: string): string {
 }
 
 function chartSvgHtml(spec: ChartSpec, el: { w: number; h: number }, theme: SlideTheme): string {
-  const svg = chartToSvg(spec, {
+  return chartToSvg(spec, {
     width: Math.max(120, Math.round(el.w)),
     height: Math.max(80, Math.round(el.h)),
     textColor: theme.text,
     background: 'transparent',
   });
-  // chartToSvg liefert reines SVG-Markup (ohne foreignObject) – direkt einbetten.
-  return svg;
 }
 
 function elementHtml(el: SlideElement, theme: SlideTheme, assets: AssetMap): string {
@@ -89,6 +140,8 @@ function elementHtml(el: SlideElement, theme: SlideTheme, assets: AssetMap): str
     );
   }
   if (el.kind === 'shape') return shapeHtml(el, pos);
+  if (el.kind === 'ink') return inkHtml(el, theme);
+  if (el.kind === 'media') return mediaHtml(el, theme, assets);
   if (el.kind === 'image') {
     const asset = assets[el.assetId];
     if (!asset) {
@@ -103,15 +156,24 @@ function elementHtml(el: SlideElement, theme: SlideTheme, assets: AssetMap): str
   return tableHtml(el, pos);
 }
 
-export function slideToHtml(slide: Slide, theme: SlideTheme, assets: AssetMap): string {
-  const bg = slide.background || theme.bg;
+export function slideToHtml(
+  slide: Slide,
+  theme: SlideTheme,
+  assets: AssetMap,
+  masterElements: SlideElement[] = [],
+  backgroundOverride?: string,
+): string {
+  const bg = backgroundOverride || slide.background || theme.bg;
+  const master = masterElements.map((el) => elementHtml(el, theme, assets)).join('');
   const body = slide.elements.map((el) => elementHtml(el, theme, assets)).join('');
-  return `<div class="slide" style="background:${bg};">${body}</div>`;
+  return `<div class="slide" style="background:${bg};">${master}${body}</div>`;
 }
 
 export function presentationToPdfHtml(pres: Presentation, assets: AssetMap): string {
   const title = escapeHtml(pres.title || 'Präsentation');
-  const slidesHtml = pres.slides.map((s) => slideToHtml(s, pres.theme, assets)).join('\n');
+  const slidesHtml = pres.slides
+    .map((s, i) => slideToHtml(s, pres.theme, assets, masterElementsForSlide(pres, i), effectiveSlideBackground(pres, s)))
+    .join('\n');
   return `<!doctype html>
 <html lang="de">
 <head>

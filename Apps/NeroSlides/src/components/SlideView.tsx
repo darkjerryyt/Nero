@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { SLIDE_H, SLIDE_W, type AssetMap, type Slide, type SlideTheme } from '../types';
+import { SLIDE_H, SLIDE_W, type AssetMap, type Slide, type SlideElement, type SlideTheme } from '../types';
 import { ElementContent } from './ElementContent';
 
 export interface RevealInfo {
@@ -7,6 +7,7 @@ export interface RevealInfo {
   animClass?: string;
   durationMs?: number;
   delayMs?: number;
+  key?: string;
 }
 
 interface SlideViewProps {
@@ -17,6 +18,24 @@ interface SlideViewProps {
   height?: number;
   className?: string;
   reveal?: Record<string, RevealInfo>;
+  /** Aufgelöste Master- und Feldelemente (hinter den Folienelementen). */
+  masterElements?: SlideElement[];
+  /** Effektiver Folienhintergrund (Folie > Master > Design). */
+  background?: string;
+  interactive?: boolean;
+}
+
+function absoluteBox(el: SlideElement): React.CSSProperties {
+  return {
+    position: 'absolute',
+    left: el.x,
+    top: el.y,
+    width: el.w,
+    height: el.h,
+    opacity: el.opacity ?? 1,
+    transform: el.rotation ? `rotate(${el.rotation}deg)` : undefined,
+    transformOrigin: 'center center',
+  };
 }
 
 /** Statische Folienansicht (für Miniaturansichten, Präsentation, Vorschau). */
@@ -28,8 +47,12 @@ export function SlideView({
   height = SLIDE_H,
   className,
   reveal,
+  masterElements,
+  background,
+  interactive = false,
 }: SlideViewProps) {
   const k = width / SLIDE_W;
+  const bg = background || slide.background || theme.bg;
   return (
     <div
       className={`slide-view${className ? ` ${className}` : ''}`}
@@ -38,7 +61,7 @@ export function SlideView({
         height,
         position: 'relative',
         overflow: 'hidden',
-        background: slide.background || theme.bg,
+        background: bg,
         flex: 'none',
       }}
     >
@@ -55,13 +78,22 @@ export function SlideView({
           fontFamily: theme.bodyFont,
         }}
       >
+        {masterElements && masterElements.length > 0 && (
+          <div className="slide-master-layer" aria-hidden="true" style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}>
+            {masterElements.map((el) => (
+              <div key={el.id} style={absoluteBox(el)}>
+                <ElementContent el={el} theme={theme} assets={assets} />
+              </div>
+            ))}
+          </div>
+        )}
         {slide.elements.map((el) => {
           const rev = reveal?.[el.id];
           if (rev && !rev.visible) return null;
           const animClass = rev?.animClass;
           return (
             <div
-              key={el.id}
+              key={`${el.id}-${rev?.key ?? 'static'}`}
               className={animClass ? `anim-outer ${animClass}` : undefined}
               style={{
                 position: 'absolute',
@@ -86,7 +118,7 @@ export function SlideView({
                   transformOrigin: 'center center',
                 }}
               >
-                <ElementContent el={el} theme={theme} assets={assets} />
+                <ElementContent el={el} theme={theme} assets={assets} interactive={interactive} />
               </div>
             </div>
           );
@@ -103,12 +135,18 @@ export function AutoSlide({
   assets,
   reveal,
   className,
+  masterElements,
+  background,
+  interactive,
 }: {
   slide: Slide;
   theme: SlideTheme;
   assets: AssetMap;
   reveal?: Record<string, RevealInfo>;
   className?: string;
+  masterElements?: SlideElement[];
+  background?: string;
+  interactive?: boolean;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
@@ -143,6 +181,9 @@ export function AutoSlide({
           width={width}
           height={Math.round((width * SLIDE_H) / SLIDE_W)}
           reveal={reveal}
+          masterElements={masterElements}
+          background={background}
+          interactive={interactive}
         />
       ) : (
         <div style={{ width: '100%', aspectRatio: '16 / 9' }} />

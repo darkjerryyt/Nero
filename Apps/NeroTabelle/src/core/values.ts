@@ -1,4 +1,4 @@
-import type { NumFmt } from '../types';
+import type { CellStyle, NumFmt } from '../types';
 
 export type ErrorCode = '#DIV/0!' | '#WERT!' | '#BEZUG!' | '#NAME?' | '#NV!' | '#ZAHL!' | '#ZYKLUS!';
 
@@ -161,7 +161,7 @@ export function formatGeneral(v: number): string {
   return rounded.toLocaleString('de-DE', { maximumFractionDigits: 10, useGrouping: false });
 }
 
-export function formatValue(v: Value, numFmt: NumFmt = 'general'): string {
+export function formatValue(v: Value, numFmt: NumFmt = 'general', customNumFmt?: string): string {
   switch (v.t) {
     case 'empty':
       return '';
@@ -173,6 +173,7 @@ export function formatValue(v: Value, numFmt: NumFmt = 'general'): string {
       return v.v;
     case 'number': {
       const n = v.v;
+      if (customNumFmt && customNumFmt.trim()) return formatCustomNumber(n, customNumFmt);
       switch (numFmt) {
         case 'number':
           return n.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: false });
@@ -189,6 +190,358 @@ export function formatValue(v: Value, numFmt: NumFmt = 'general'): string {
       }
     }
   }
+}
+
+/** Formatiert einen Wert mit dem vollständigen Zellstil (inkl. benutzerdefiniertem Muster). */
+export function formatValueWithStyle(v: Value, style: CellStyle | undefined): string {
+  return formatValue(v, style?.numFmt ?? 'general', style?.customNumFmt);
+}
+
+/* ---------------- Benutzerdefinierte Zahlen- und Datumsformate ---------------- */
+
+function stripQuotedLiterals(pattern: string): string {
+  return pattern.replace(/"[^"]*"/g, '').replace(/\\./g, '');
+}
+
+function isDatePattern(pattern: string): boolean {
+  const bare = stripQuotedLiterals(pattern).replace(/\[[^\]]*\]/g, '');
+  return /(JJJJ|YYYY|TT|DD)/.test(bare.toUpperCase());
+}
+
+function formatDatePattern(serial: number, pattern: string): string {
+  if (!Number.isFinite(serial)) return '#ZAHL!';
+  const d = serialToDate(serial);
+  const dd = String(d.getUTCDate()).padStart(2, '0');
+  const mm = String(d.getUTCMonth() + 1).padStart(2, '0');
+  const yyyy = String(d.getUTCFullYear());
+  const hh = String(d.getUTCHours()).padStart(2, '0');
+  const mi = String(d.getUTCMinutes()).padStart(2, '0');
+  const ss = String(d.getUTCSeconds()).padStart(2, '0');
+  let out = '';
+  let i = 0;
+  const p = pattern;
+  while (i < p.length) {
+    const ch = p[i];
+    if (ch === '"') {
+      const end = p.indexOf('"', i + 1);
+      if (end < 0) {
+        out += p.slice(i + 1);
+        break;
+      }
+      out += p.slice(i + 1, end);
+      i = end + 1;
+      continue;
+    }
+    if (ch === '\\' && i + 1 < p.length) {
+      out += p[i + 1];
+      i += 2;
+      continue;
+    }
+    const rest = p.slice(i);
+    const upper = rest.toUpperCase();
+    const tokens: [RegExp, string][] = [
+      [/^(JJJJ|YYYY)/, yyyy],
+      [/^(JJ|YY)/, yyyy.slice(-2)],
+      [/^(TT|DD)/, dd],
+      [/^(MM)/, mm],
+      [/^(HH)/, hh],
+      [/^MIN/, mi],
+      [/^(SS)/, ss],
+      [/^(T|D)/, String(d.getUTCDate())],
+      [/^M/, String(d.getUTCMonth() + 1)],
+      [/^H/, String(d.getUTCHours())],
+    ];
+    let matched = false;
+    for (const [re, value] of tokens) {
+      if (re.test(upper)) {
+        const m = re.exec(upper)!;
+        out += value;
+        i += m[0].length;
+        matched = true;
+        break;
+      }
+    }
+    if (!matched) {
+      out += ch;
+      i += 1;
+    }
+  }
+  return out;
+}
+
+/** Zerlegt mehrere Formatabschnitte (positiv;negativ;null;text) unter Beachtung von Anführungszeichen. */
+function splitFormatSections(pattern: string): string[] {
+  const out: string[] = [];
+  let cur = '';
+  let inQuote = false;
+  let inBracket = false;
+  for (let i = 0; i < pattern.length; i++) {
+    const ch = pattern[i];
+    if (ch === '"') inQuote = !inQuote;
+    else if (ch === '\\' && i + 1 < pattern.length) {
+      cur += ch + pattern[i + 1];
+      i++;
+      continue;
+    } else if (!inQuote && ch === '[') inBracket = true;
+    else if (!inQuote && ch === ']') inBracket = false;
+    else if (!inQuote && !inBracket && ch === ';') {
+      out.push(cur);
+      cur = '';
+      continue;
+    }
+    cur += ch;
+  }
+  out.push(cur);
+  return out;
+}
+
+interface FormatSection {
+  prefix: string;
+  suffix: string;
+  integerPattern: string;
+  fractionPattern: string;
+  hasDecimal: boolean;
+  grouping: boolean;
+  percent: boolean;
+  minIntegerDigits: number;
+  minFractionDigits: number;
+  maxFractionDigits: number;
+}
+
+function parseFormatSection(raw: string): FormatSection {
+  // Farb-/Bedingungscodes in eckigen Klammern entfernen
+  let section = raw.replace(/\[[^\]]*\]/g, '');
+  let prefix = '';
+  let suffix = '';
+  let percent = false;
+  // Tokenisieren: Platzhalter, Trennzeichen und Literale
+  type Tok = { t: 'placeholder' | 'sep' | 'literal' | 'percent'; v: string };
+  const toks: Tok[] = [];
+  for (let i = 0; i < section.length; i++) {
+    const ch = section[i];
+    if (ch === '"') {
+      const end = section.indexOf('"', i + 1);
+      const lit = end < 0 ? section.slice(i + 1) : section.slice(i + 1, end);
+      if (lit) toks.push({ t: 'literal', v: lit });
+      i = end < 0 ? section.length : end;
+      continue;
+    }
+    if (ch === '\\' && i + 1 < section.length) {
+      toks.push({ t: 'literal', v: section[i + 1] });
+      i++;
+      continue;
+    }
+    if (ch === '0' || ch === '#' || ch === '?') toks.push({ t: 'placeholder', v: ch });
+    else if (ch === '.' || ch === ',') toks.push({ t: 'sep', v: ch });
+    else if (ch === '%') {
+      toks.push({ t: 'percent', v: '%' });
+      percent = true;
+    } else if (ch === '_' || ch === '*') {
+      i++; // Füllzeichen ignorieren
+    } else toks.push({ t: 'literal', v: ch });
+  }
+  const firstPh = toks.findIndex((t) => t.t === 'placeholder' || (t.t === 'sep' && toks.some((x) => x.t === 'placeholder')));
+  const lastPh = [...toks].reverse().findIndex((t) => t.t === 'placeholder');
+  if (firstPh < 0 || lastPh < 0) {
+    // Kein Platzhalter: statischer Text
+    return {
+      prefix: toks.map((t) => t.v).join(''),
+      suffix: '',
+      integerPattern: '',
+      fractionPattern: '',
+      hasDecimal: false,
+      grouping: false,
+      percent: false,
+      minIntegerDigits: 1,
+      minFractionDigits: 0,
+      maxFractionDigits: 0,
+    };
+  }
+  const lastIdx = toks.length - 1 - lastPh;
+  // Literale vor dem ersten und nach dem letzten Platzhalter (Prozent zählt zum Literal)
+  prefix = toks.slice(0, firstPh).map((t) => t.v).join('');
+  suffix = toks.slice(lastIdx + 1).map((t) => t.v).join('');
+  const core = toks.slice(firstPh, lastIdx + 1).filter((t) => t.t === 'placeholder' || t.t === 'sep');
+  const sepIndices = core.map((t, i) => (t.t === 'sep' ? i : -1)).filter((i) => i >= 0);
+  let decimalIdx = -1;
+  let grouping = false;
+  if (sepIndices.length) {
+    const seps = sepIndices.map((i) => core[i].v);
+    if (seps.includes('.') && seps.includes(',')) {
+      // Der zuletzt stehende Trenner ist der Dezimaltrenner (deutsche wie englische Schreibweise)
+      const lastSep = sepIndices[sepIndices.length - 1];
+      decimalIdx = lastSep;
+      grouping = core.slice(0, lastSep).some((t) => t.t === 'sep');
+    } else {
+      const only = seps[0];
+      const lastSep = sepIndices[sepIndices.length - 1];
+      const after = core.slice(lastSep + 1).filter((t) => t.t === 'placeholder').length;
+      const total = core.filter((t) => t.t === 'placeholder').length;
+      const integerPart = core.slice(0, sepIndices[0]).map((t) => t.v).join('');
+      // Gruppierung nur bei typischem Muster mit optionalen Stellen (z. B. #.##0 / #,##0);
+      // 0,000 oder 0.000 sind Dezimalstellen.
+      if (after === 3 && total > 3 && integerPart.includes('#')) {
+        grouping = true;
+      } else {
+        decimalIdx = lastSep;
+      }
+      void only;
+    }
+  }
+  const intTokens = decimalIdx >= 0 ? core.slice(0, decimalIdx) : core;
+  const fracTokens = decimalIdx >= 0 ? core.slice(decimalIdx + 1) : [];
+  const integerPattern = intTokens.map((t) => t.v).join('');
+  const fractionPattern = fracTokens.map((t) => t.v).join('');
+  const minIntegerDigits = Math.max(1, intTokens.filter((t) => t.v === '0').length);
+  const fracPlaceholders = fracTokens.filter((t) => t.t === 'placeholder');
+  const minFractionDigits = fracPlaceholders.filter((t) => t.v === '0').length;
+  const maxFractionDigits = fracPlaceholders.length;
+  return {
+    prefix,
+    suffix,
+    integerPattern,
+    fractionPattern,
+    hasDecimal: decimalIdx >= 0,
+    grouping,
+    percent,
+    minIntegerDigits,
+    minFractionDigits,
+    maxFractionDigits,
+  };
+}
+
+function roundHalfAway(n: number, digits: number): number {
+  const factor = Math.pow(10, digits);
+  const scaled = n * factor;
+  const eps = Math.abs(scaled) * Number.EPSILON * 4;
+  const r = Math.sign(scaled) * Math.round(Math.abs(scaled) + eps) / factor;
+  return Object.is(r, -0) ? 0 : r;
+}
+
+/**
+ * Formatiert eine Zahl mit einem benutzerdefinierten Muster.
+ * Unterstützt deutsche und englische Schreibweise (`#.##0,00 "€"`, `#,##0.00 "€"`, `0.0%`),
+ * mehrere Abschnitte (`positiv;negativ;null`), Gruppierung, Pflicht-/Optionalstellen und Datumsmuster
+ * (`TT.MM.JJJJ`, `JJJJ-MM-TT`, `TT.MM.JJ`).
+ */
+export function formatCustomNumber(n: number, pattern: string): string {
+  if (!Number.isFinite(n)) return '#ZAHL!';
+  const pat = (pattern || '').trim();
+  if (!pat) return formatGeneral(n);
+  if (isDatePattern(pat)) return formatDatePattern(n, pat);
+  const sections = splitFormatSections(pat);
+  let sectionRaw: string;
+  let negative = n < 0;
+  if (n < 0 && sections.length >= 2) {
+    sectionRaw = sections[1];
+    negative = false;
+  } else if (n === 0 && sections.length >= 3) {
+    sectionRaw = sections[2];
+  } else {
+    sectionRaw = sections[0];
+  }
+  const sec = parseFormatSection(sectionRaw);
+  const hasPlaceholders = /[0#?]/.test(
+    stripQuotedLiterals(sectionRaw)
+      .replace(/\\./g, '')
+      .replace(/\[[^\]]*\]/g, ''),
+  );
+  if (!hasPlaceholders) return sec.prefix;
+  const rawValue = sec.percent ? n * 100 : n;
+  const abs = Math.abs(rawValue);
+  const rounded = roundHalfAway(abs, sec.maxFractionDigits);
+  const fixed = rounded.toFixed(sec.maxFractionDigits);
+  const [intRaw, fracRaw = ''] = fixed.split('.');
+  let intStr = intRaw;
+  while (intStr.length < sec.minIntegerDigits) intStr = '0' + intStr;
+  if (intStr === '0' && sec.minIntegerDigits === 0 && sec.integerPattern.includes('#')) intStr = '';
+  if (sec.grouping) {
+    intStr = intStr.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  }
+  let fracStr = fracRaw;
+  if (sec.maxFractionDigits > sec.minFractionDigits) {
+    // optionale Stellen (#) am Ende abschneiden
+    let end = fracStr.length;
+    while (end > sec.minFractionDigits && fracStr[end - 1] === '0') end--;
+    fracStr = fracStr.slice(0, end);
+  }
+  const numberText = `${intStr}${sec.hasDecimal && fracStr !== '' ? ',' + fracStr : ''}`;
+  const sign = negative ? '-' : '';
+  return `${sign}${sec.prefix}${numberText}${sec.suffix}`;
+}
+
+/** Erkennt Dezimal- und Gruppierungstrenner im Zahlenabschnitt eines Musters. */
+function detectFormatSeparators(pattern: string): { decimal: ',' | '.' | null; grouping: ',' | '.' | null } {
+  const firstSection = splitFormatSections(pattern)[0] ?? pattern;
+  const bare = firstSection.replace(/"[^"]*"/g, '').replace(/\\./g, '').replace(/\[[^\]]*\]/g, '');
+  const seps: { ch: ',' | '.'; idx: number }[] = [];
+  for (let i = 0; i < bare.length; i++) if (bare[i] === ',' || bare[i] === '.') seps.push({ ch: bare[i] as ',' | '.', idx: i });
+  if (!seps.length) return { decimal: null, grouping: null };
+  const hasComma = seps.some((s) => s.ch === ',');
+  const hasDot = seps.some((s) => s.ch === '.');
+  if (hasComma && hasDot) {
+    const last = seps[seps.length - 1].ch;
+    return { decimal: last, grouping: last === ',' ? '.' : ',' };
+  }
+  const ch = seps[0].ch;
+  const firstIdx = seps[0].idx;
+  const lastIdx = seps[seps.length - 1].idx;
+  const after = bare.slice(lastIdx + 1).replace(/[^0#?]/g, '').length;
+  const total = bare.replace(/[^0#?]/g, '').length;
+  const integerPart = bare.slice(0, firstIdx);
+  if (after === 3 && total > 3 && integerPart.includes('#')) {
+    return { decimal: null, grouping: ch };
+  }
+  return { decimal: ch, grouping: null };
+}
+
+function convertFormatSeparators(pattern: string, target: 'excel' | 'german'): string {
+  const sep = detectFormatSeparators(pattern);
+  if (!sep.decimal && !sep.grouping) return pattern;
+  const decTarget = target === 'excel' ? '.' : ',';
+  const grpTarget = target === 'excel' ? ',' : '.';
+  const sections = splitFormatSections(pattern);
+  const out = sections.map((section) => {
+    let res = '';
+    let inQuote = false;
+    let i = 0;
+    while (i < section.length) {
+      const ch = section[i];
+      if (ch === '"') {
+        inQuote = !inQuote;
+        res += ch;
+      } else if (!inQuote && ch === '\\' && i + 1 < section.length) {
+        res += ch + section[i + 1];
+        i += 2;
+        continue;
+      } else if (!inQuote && (ch === ',' || ch === '.')) {
+        if (sep.decimal === ch) res += decTarget;
+        else if (sep.grouping === ch) res += grpTarget;
+        else res += ch;
+      } else {
+        res += ch;
+      }
+      i++;
+    }
+    return res;
+  });
+  return out.join(';');
+}
+
+/** Wandelt ein Formatmuster in Excel-Schreibweise um (für XLSX-Export). */
+export function germanFormatToExcel(pattern: string): string {
+  if (isDatePattern(pattern)) {
+    return pattern.replace(/JJJJ/g, 'YYYY').replace(/JJ/g, 'YY').replace(/TT/g, 'DD');
+  }
+  return convertFormatSeparators(pattern, 'excel');
+}
+
+/** Wandelt eine Excel-Formatvorlage in ein deutsches Muster um (für XLSX-Import). */
+export function excelFormatToGerman(code: string): string {
+  if (isDatePattern(code)) {
+    return code.replace(/YYYY/g, 'JJJJ').replace(/YY/g, 'JJ').replace(/DD/g, 'TT');
+  }
+  return convertFormatSeparators(code, 'german');
 }
 
 /* ---------------- Literale aus Zelleingaben ---------------- */

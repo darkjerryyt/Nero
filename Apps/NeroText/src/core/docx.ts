@@ -7,7 +7,7 @@ import {
   unzipSync,
   zipSync,
 } from '@nero/platform';
-import { defaultPageLayout, pageSizePx, type DocumentContent, type PageLayout } from './model';
+import { defaultPageLayout, normalizeDocument, pageSizePx, type DocumentContent, type Footnote, type PageLayout } from './model';
 
 const W_NS = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
 const REL_NS = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
@@ -84,6 +84,9 @@ interface ExporterState {
   relCounter: number;
   media: { relId: string; name: string; bytes: Uint8Array; mime: string }[];
   drawingCounter: number;
+  footnotes: { id: string; text: string }[];
+  footnoteMap: Map<string, string>;
+  footnoteIds: Set<string>;
 }
 
 function runXml(text: string, ctx: RunCtx): string {
@@ -189,6 +192,22 @@ function inlineToXml(node: Node, ctx: RunCtx, out: string[], state: ExporterStat
   }
   if (tag === 'del' && el.classList.contains('nero-del')) return;
   if (tag === 'script' || tag === 'style') return;
+
+  // Fußnoten-Markierung → echte Word-Fußnote (w:footnoteReference)
+  if (tag === 'sup' && (el.getAttribute('class') || '').includes('nero-footnote-ref')) {
+    const fnId = el.getAttribute('data-footnote-id') || '';
+    const text = fnId ? state.footnoteMap.get(fnId) : undefined;
+    if (fnId && text !== undefined) {
+      let num = state.footnotes.findIndex((f) => f.id === fnId) + 1;
+      if (!num) {
+        state.footnotes.push({ id: fnId, text });
+        state.footnoteIds.add(fnId);
+        num = state.footnotes.length;
+      }
+      out.push(`<w:r><w:rPr><w:vertAlign w:val="superscript"/></w:rPr><w:footnoteReference w:id="${num}"/></w:r>`);
+    }
+    return;
+  }
 
   const next: RunCtx = { ...ctx };
   const cls = el.getAttribute('class') || '';
@@ -423,10 +442,21 @@ function inlineBlockXml(nodes: Node[], state: ExporterState, maxWidthPx: number)
   return paraXml(runs.join(''), {});
 }
 
-export function htmlToDocxBody(html: string, layout: PageLayout = defaultPageLayout()): { bodyXml: string; state: ExporterState } {
+export function htmlToDocxBody(
+  html: string,
+  layout: PageLayout = defaultPageLayout(),
+  footnotes: Footnote[] = [],
+): { bodyXml: string; state: ExporterState } {
   const size = pageSizePx(layout);
   const maxWidthPx = Math.max(120, size.w - (layout.marginMm.left + layout.marginMm.right) * (96 / 25.4));
-  const state: ExporterState = { relCounter: 1, media: [], drawingCounter: 0 };
+  const state: ExporterState = {
+    relCounter: 1,
+    media: [],
+    drawingCounter: 0,
+    footnotes: [],
+    footnoteMap: new Map(footnotes.map((f) => [f.id, f.text])),
+    footnoteIds: new Set(),
+  };
   const doc = new DOMParser().parseFromString(`<div id="docx-root">${html || ''}</div>`, 'text/html');
   const root = doc.getElementById('docx-root');
   if (!root) return { bodyXml: '', state };
@@ -474,7 +504,8 @@ function headerFooterXml(kind: 'hdr' | 'ftr', text: string): string {
 
 export function buildDocx(content: DocumentContent): Uint8Array {
   const layout = content.page ?? defaultPageLayout();
-  const { bodyXml, state } = htmlToDocxBody(content.html || '', layout);
+  const { bodyXml, state } = htmlToDocxBody(content.html || '', layout, content.footnotes ?? []);
+  const hasFootnotes = state.footnotes.length > 0;
   const size = pageSizePx(layout);
   const landscape = layout.orientation === 'landscape';
   // A4/Letter in Twips
@@ -499,6 +530,13 @@ export function buildDocx(content: DocumentContent): Uint8Array {
   const relItems: string[] = [
     `<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>`,
   ];
+  let footnoteRel = '';
+  if (hasFootnotes) {
+    footnoteRel = `rId${++state.relCounter}`;
+    relItems.push(
+      `<Relationship Id="${footnoteRel}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footnotes" Target="footnotes.xml"/>`,
+    );
+  }
   for (const img of state.media) {
     relItems.push(
       `<Relationship Id="${img.relId}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/${img.name}"/>`,
@@ -518,7 +556,7 @@ export function buildDocx(content: DocumentContent): Uint8Array {
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${relItems.join('')}</Relationships>`;
 
   const contentTypes = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Default Extension="jpeg" ContentType="image/jpeg"/><Default Extension="jpg" ContentType="image/jpeg"/><Default Extension="gif" ContentType="image/gif"/><Default Extension="bmp" ContentType="image/bmp"/><Default Extension="webp" ContentType="image/webp"/><Default Extension="svg" ContentType="image/svg+xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>${hasHeader ? '<Override PartName="/word/header1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/>' : ''}${hasFooter ? '<Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/>' : ''}</Types>`;
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Default Extension="jpeg" ContentType="image/jpeg"/><Default Extension="jpg" ContentType="image/jpeg"/><Default Extension="gif" ContentType="image/gif"/><Default Extension="bmp" ContentType="image/bmp"/><Default Extension="webp" ContentType="image/webp"/><Default Extension="svg" ContentType="image/svg+xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>${hasFootnotes ? '<Override PartName="/word/footnotes.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footnotes+xml"/>' : ''}${hasHeader ? '<Override PartName="/word/header1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/>' : ''}${hasFooter ? '<Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/>' : ''}</Types>`;
 
   const rootRels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>`;
@@ -533,6 +571,16 @@ export function buildDocx(content: DocumentContent): Uint8Array {
   for (const img of state.media) files[`word/media/${img.name}`] = img.bytes;
   if (hasHeader) files['word/header1.xml'] = strToU8(headerFooterXml('hdr', content.header));
   if (hasFooter) files['word/footer1.xml'] = strToU8(headerFooterXml('ftr', content.footer));
+  if (hasFootnotes) {
+    const fnBody = state.footnotes
+      .map(
+        (f, i) =>
+          `<w:footnote w:id="${i + 1}"><w:p><w:r><w:rPr><w:vertAlign w:val="superscript"/></w:rPr><w:footnoteRef/></w:r>${runXml(` ${f.text}`, {})}</w:p></w:footnote>`,
+      )
+      .join('');
+    const footnotesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<w:footnotes xmlns:w="${W_NS}"><w:footnote w:type="separator" w:id="-1"><w:p><w:r><w:separator/></w:r></w:p></w:footnote><w:footnote w:type="continuationSeparator" w:id="0"><w:p><w:r><w:continuationSeparator/></w:r></w:p></w:footnote>${fnBody}</w:footnotes>`;
+    files['word/footnotes.xml'] = strToU8(footnotesXml);
+  }
   return zipSync(files, { level: 6 });
 }
 
@@ -597,12 +645,9 @@ function parseRun(r: Element, media: Map<string, string>, rels: Record<string, s
     if (c && /^[0-9A-Fa-f]{6}$/.test(c)) style += `color:#${c};`;
     const s = wAttr(sz, 'val');
     if (s && Number(s) > 0) style += `font-size:${Math.round(Number(s) / 1.5)}px;`;
-    if (va) {
-      const v = wAttr(va, 'val');
-      if (v === 'superscript') html += '<sup>';
-      else if (v === 'subscript') html += '<sub>';
-    }
   }
+  const vaEl = rPr ? childByName(rPr, 'vertAlign') : null;
+  const vertAlign = vaEl ? wAttr(vaEl, 'val') : null;
   const openTag = style ? `<span style="${style}">` : '';
   const closeTag = style ? '</span>' : '';
 
@@ -613,6 +658,11 @@ function parseRun(r: Element, media: Map<string, string>, rels: Record<string, s
       html += '&emsp;';
     } else if (c.localName === 'br') {
       html += '<br>';
+    } else if (c.localName === 'footnoteReference') {
+      const fid = wAttr(c, 'id');
+      if (fid && fid !== '-1' && fid !== '0') {
+        html += `<sup class="nero-footnote-ref" data-footnote-id="fn-docx-${fid}" data-footnote-kind="foot" contenteditable="false">?</sup>`;
+      }
     } else if (c.localName === 'drawing') {
       const blip = c.getElementsByTagName('*');
       for (const node of Array.from(blip)) {
@@ -642,11 +692,10 @@ function parseRun(r: Element, media: Map<string, string>, rels: Record<string, s
     }
   }
   if (!html) return '';
-  const supIdx = html.lastIndexOf('<sup>');
-  if (supIdx >= 0 && !html.includes('</sup>')) html += '</sup>';
-  const subIdx = html.lastIndexOf('<sub>');
-  if (subIdx >= 0 && !html.includes('</sub>')) html += '</sub>';
-  return `${openTag}${html}${closeTag}`;
+  let wrapped = html;
+  if (vertAlign === 'superscript') wrapped = `<sup>${wrapped}</sup>`;
+  else if (vertAlign === 'subscript') wrapped = `<sub>${wrapped}</sub>`;
+  return `${openTag}${wrapped}${closeTag}`;
 }
 
 function parseParagraph(p: Element, media: Map<string, string>, rels: Record<string, string>, files: Record<string, Uint8Array>): { tag: string; inner: string; style: string } {
@@ -788,7 +837,28 @@ export function importDocx(data: Uint8Array): DocumentContent {
   }
   closeList();
 
-  return {
+  // Fußnoten aus word/footnotes.xml übernehmen
+  const footnotes: Footnote[] = [];
+  const fnXml = files['word/footnotes.xml'] ? strFromU8(files['word/footnotes.xml']) : '';
+  if (fnXml) {
+    try {
+      const fnDoc = new DOMParser().parseFromString(fnXml, 'application/xml');
+      for (const fn of Array.from(fnDoc.getElementsByTagName('*')).filter((e) => e.localName === 'footnote')) {
+        const fid = wAttr(fn, 'id');
+        if (!fid || fid === '-1' || fid === '0') continue;
+        const text = Array.from(fn.getElementsByTagName('*'))
+          .filter((e) => e.localName === 't')
+          .map((e) => e.textContent || '')
+          .join('')
+          .trim();
+        if (text) footnotes.push({ id: `fn-docx-${fid}`, kind: 'foot', text });
+      }
+    } catch {
+      /* Fußnoten sind optional */
+    }
+  }
+
+  return normalizeDocument({
     title: 'Importiertes Dokument',
     html: blocks.join('') || '<p><br></p>',
     page: defaultPageLayout(),
@@ -796,7 +866,8 @@ export function importDocx(data: Uint8Array): DocumentContent {
     footer: '',
     showPageNumbers: false,
     comments: [],
-  };
+    footnotes,
+  });
 }
 
 export { W_NS, REL_NS };

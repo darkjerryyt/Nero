@@ -18,6 +18,88 @@ export interface CommentItem {
   quote?: string;
 }
 
+/** Layout-Einstellungen eines Abschnitts. Abschnitt 0 wird aus den Top-Level-Feldern gebildet. */
+export interface SectionSpec {
+  page: PageLayout;
+  header: string;
+  footer: string;
+  showPageNumbers: boolean;
+  /** Spaltenanzahl 1–3. */
+  columns: number;
+  /** Eigene Kopfzeile für die erste Seite des Abschnitts. */
+  firstPageHeader: string;
+  differentFirstPage: boolean;
+}
+
+export interface Watermark {
+  text: string;
+  opacity: number;
+  color: string;
+}
+
+export type PageBorderStyle = 'none' | 'line' | 'double' | 'dashed' | 'dotted';
+
+export interface PageBorder {
+  style: PageBorderStyle;
+  color: string;
+  width: number;
+}
+
+export interface Footnote {
+  id: string;
+  kind: 'foot' | 'end';
+  text: string;
+}
+
+export type SourceType = 'book' | 'article' | 'web' | 'chapter';
+
+export interface StorySource {
+  id: string;
+  type: SourceType;
+  authors: string[];
+  year: string;
+  title: string;
+  container?: string;
+  publisher?: string;
+  place?: string;
+  edition?: string;
+  pages?: string;
+  url?: string;
+  accessed?: string;
+}
+
+export type CitationStyle = 'apa' | 'mla' | 'chicago';
+
+export interface StyleProps {
+  fontFamily?: string;
+  fontSize?: string;
+  fontWeight?: 'normal' | 'bold';
+  fontStyle?: 'normal' | 'italic';
+  color?: string;
+  backgroundColor?: string;
+  textAlign?: 'left' | 'center' | 'right' | 'justify';
+  lineHeight?: string;
+  marginTop?: string;
+  marginBottom?: string;
+  marginLeft?: string;
+  textDecoration?: 'none' | 'underline';
+  textTransform?: 'none' | 'uppercase';
+}
+
+export interface CustomStyle {
+  id: string;
+  name: string;
+  basedOn?: string;
+  props: StyleProps;
+}
+
+export interface DocProtection {
+  /** Schreibschutz: Bearbeitung gesperrt, bis entsperrt. */
+  readOnly: boolean;
+  /** SHA-256-Hash eines optionalen Entsperr-Passworts (nur für den Schreibschutz, nicht für Verschlüsselung). */
+  unlockHash?: string;
+}
+
 export interface DocumentContent {
   title: string;
   html: string;
@@ -26,6 +108,20 @@ export interface DocumentContent {
   footer: string;
   showPageNumbers: boolean;
   comments: CommentItem[];
+  /** Zusätzliche Abschnitte nach Abschnitt 0 (durch Abschnittswechsel im Text getrennt). */
+  sections: SectionSpec[];
+  /** Spalten im ersten Abschnitt (1–3). */
+  columns: number;
+  firstPageHeader: string;
+  differentFirstPage: boolean;
+  watermark: Watermark;
+  background: string;
+  pageBorder: PageBorder;
+  customStyles: CustomStyle[];
+  footnotes: Footnote[];
+  sources: StorySource[];
+  citationStyle: CitationStyle;
+  protection: DocProtection;
 }
 
 export const PAGE_DIMENSIONS_MM: Record<PageFormat, { w: number; h: number }> = {
@@ -54,6 +150,18 @@ export function defaultPageLayout(): PageLayout {
   };
 }
 
+export function defaultWatermark(): Watermark {
+  return { text: '', opacity: 0.12, color: '#808080' };
+}
+
+export function defaultPageBorder(): PageBorder {
+  return { style: 'none', color: '#7a8a80', width: 1 };
+}
+
+export function defaultProtection(): DocProtection {
+  return { readOnly: false };
+}
+
 export function createEmptyDocument(): DocumentContent {
   return {
     title: 'Unbenannt',
@@ -63,6 +171,18 @@ export function createEmptyDocument(): DocumentContent {
     footer: '',
     showPageNumbers: false,
     comments: [],
+    sections: [],
+    columns: 1,
+    firstPageHeader: '',
+    differentFirstPage: false,
+    watermark: defaultWatermark(),
+    background: '',
+    pageBorder: defaultPageBorder(),
+    customStyles: [],
+    footnotes: [],
+    sources: [],
+    citationStyle: 'apa',
+    protection: defaultProtection(),
   };
 }
 
@@ -70,6 +190,19 @@ function clampNumber(v: unknown, min: number, max: number, fallback: number): nu
   const n = Number(v);
   if (!Number.isFinite(n)) return fallback;
   return Math.min(max, Math.max(min, n));
+}
+
+function clampColumns(v: unknown): number {
+  const n = Math.round(Number(v));
+  return Number.isFinite(n) ? Math.min(3, Math.max(1, n)) : 1;
+}
+
+function safeHex(v: unknown, fallback: string): string {
+  return typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v.trim()) ? v.trim() : fallback;
+}
+
+function str(v: unknown, max = 500): string {
+  return typeof v === 'string' ? v.slice(0, max) : '';
 }
 
 export function normalizePageLayout(raw: unknown): PageLayout {
@@ -88,6 +221,124 @@ export function normalizePageLayout(raw: unknown): PageLayout {
   };
 }
 
+export function normalizeSectionSpec(raw: unknown): SectionSpec {
+  const r = (raw ?? {}) as Partial<SectionSpec>;
+  return {
+    page: normalizePageLayout(r.page),
+    header: typeof r.header === 'string' ? r.header.slice(0, 2000) : '',
+    footer: typeof r.footer === 'string' ? r.footer.slice(0, 2000) : '',
+    showPageNumbers: !!r.showPageNumbers,
+    columns: clampColumns(r.columns),
+    firstPageHeader: typeof r.firstPageHeader === 'string' ? r.firstPageHeader.slice(0, 2000) : '',
+    differentFirstPage: !!r.differentFirstPage,
+  };
+}
+
+const WATERMARK_OPACITY_DEFAULT = 0.12;
+const BORDER_STYLES: PageBorderStyle[] = ['none', 'line', 'double', 'dashed', 'dotted'];
+const CITATION_STYLES: CitationStyle[] = ['apa', 'mla', 'chicago'];
+const SOURCE_TYPES: SourceType[] = ['book', 'article', 'web', 'chapter'];
+
+function normalizeWatermark(raw: unknown): Watermark {
+  const r = (raw ?? {}) as Partial<Watermark>;
+  return {
+    text: str(r.text, 120),
+    opacity: clampNumber(r.opacity, 0.02, 0.6, WATERMARK_OPACITY_DEFAULT),
+    color: safeHex(r.color, '#808080'),
+  };
+}
+
+function normalizePageBorder(raw: unknown): PageBorder {
+  const r = (raw ?? {}) as Partial<PageBorder>;
+  return {
+    style: BORDER_STYLES.includes(r.style as PageBorderStyle) ? (r.style as PageBorderStyle) : 'none',
+    color: safeHex(r.color, '#7a8a80'),
+    width: clampNumber(r.width, 1, 8, 1),
+  };
+}
+
+const STYLE_PROP_KEYS: (keyof StyleProps)[] = [
+  'fontFamily', 'fontSize', 'fontWeight', 'fontStyle', 'color', 'backgroundColor', 'textAlign',
+  'lineHeight', 'marginTop', 'marginBottom', 'marginLeft', 'textDecoration', 'textTransform',
+];
+
+function normalizeStyleProps(raw: unknown): StyleProps {
+  const src = (raw ?? {}) as Record<string, unknown>;
+  const out: StyleProps = {};
+  for (const key of STYLE_PROP_KEYS) {
+    const v = src[key];
+    if (typeof v !== 'string' || !v.trim() || v.length > 120) continue;
+    if (/[;{}<>]|expression|url\s*\(|javascript:/i.test(v)) continue;
+    (out as Record<string, string>)[key] = v.trim();
+  }
+  return out;
+}
+
+function normalizeCustomStyles(raw: unknown): CustomStyle[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter((s): s is CustomStyle => !!s && typeof s === 'object' && typeof (s as CustomStyle).id === 'string')
+    .map((s) => ({
+      id: s.id.slice(0, 80),
+      name: str(s.name, 60).trim() || 'Eigene Formatvorlage',
+      basedOn: typeof s.basedOn === 'string' ? s.basedOn.slice(0, 40) : undefined,
+      props: normalizeStyleProps(s.props),
+    }))
+    .slice(0, 60);
+}
+
+function normalizeFootnotes(raw: unknown): Footnote[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  const out: Footnote[] = [];
+  for (const f of raw) {
+    if (!f || typeof f !== 'object') continue;
+    const src = f as Partial<Footnote>;
+    if (typeof src.id !== 'string' || !src.id || seen.has(src.id)) continue;
+    seen.add(src.id);
+    out.push({ id: src.id.slice(0, 80), kind: src.kind === 'end' ? 'end' : 'foot', text: str(src.text, 4000) });
+  }
+  return out;
+}
+
+function normalizeSources(raw: unknown): StorySource[] {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  const out: StorySource[] = [];
+  for (const s of raw) {
+    if (!s || typeof s !== 'object') continue;
+    const src = s as Partial<StorySource>;
+    if (typeof src.id !== 'string' || !src.id || seen.has(src.id)) continue;
+    seen.add(src.id);
+    const authors = Array.isArray(src.authors)
+      ? src.authors.filter((a): a is string => typeof a === 'string').map((a) => a.trim().slice(0, 120)).filter(Boolean)
+      : typeof src.authors === 'string'
+        ? String(src.authors).split(/;|\bund\b/i).map((a) => a.trim()).filter(Boolean)
+        : [];
+    out.push({
+      id: src.id.slice(0, 80),
+      type: SOURCE_TYPES.includes(src.type as SourceType) ? (src.type as SourceType) : 'book',
+      authors: authors.slice(0, 20),
+      year: str(src.year, 12).trim(),
+      title: str(src.title, 300).trim(),
+      container: str(src.container, 300).trim() || undefined,
+      publisher: str(src.publisher, 200).trim() || undefined,
+      place: str(src.place, 120).trim() || undefined,
+      edition: str(src.edition, 40).trim() || undefined,
+      pages: str(src.pages, 40).trim() || undefined,
+      url: str(src.url, 500).trim() || undefined,
+      accessed: str(src.accessed, 40).trim() || undefined,
+    });
+  }
+  return out;
+}
+
+function normalizeProtection(raw: unknown): DocProtection {
+  const r = (raw ?? {}) as Partial<DocProtection>;
+  const hash = typeof r.unlockHash === 'string' && /^[0-9a-f]{64}$/i.test(r.unlockHash) ? r.unlockHash.toLowerCase() : undefined;
+  return { readOnly: !!r.readOnly, ...(hash ? { unlockHash: hash } : {}) };
+}
+
 export function normalizeDocument(raw: unknown): DocumentContent {
   const r = (raw ?? {}) as Partial<DocumentContent>;
   const comments = Array.isArray(r.comments)
@@ -102,15 +353,67 @@ export function normalizeDocument(raw: unknown): DocumentContent {
           quote: typeof c.quote === 'string' ? c.quote : undefined,
         }))
     : [];
+  const sections = Array.isArray(r.sections)
+    ? r.sections.slice(0, 20).map((s) => normalizeSectionSpec(s))
+    : [];
   return {
-    title: typeof r.title === 'string' && r.title.trim() ? r.title : 'Unbenannt',
+    title: typeof r.title === 'string' && r.title.trim() ? r.title.slice(0, 240) : 'Unbenannt',
     html: typeof r.html === 'string' ? r.html : '<p><br></p>',
     page: normalizePageLayout(r.page),
-    header: typeof r.header === 'string' ? r.header : '',
-    footer: typeof r.footer === 'string' ? r.footer : '',
+    header: typeof r.header === 'string' ? r.header.slice(0, 2000) : '',
+    footer: typeof r.footer === 'string' ? r.footer.slice(0, 2000) : '',
     showPageNumbers: !!r.showPageNumbers,
     comments,
+    sections,
+    columns: clampColumns(r.columns),
+    firstPageHeader: typeof r.firstPageHeader === 'string' ? r.firstPageHeader.slice(0, 2000) : '',
+    differentFirstPage: !!r.differentFirstPage,
+    watermark: normalizeWatermark(r.watermark),
+    background: safeHex(r.background, ''),
+    pageBorder: normalizePageBorder(r.pageBorder),
+    customStyles: normalizeCustomStyles(r.customStyles),
+    footnotes: normalizeFootnotes(r.footnotes),
+    sources: normalizeSources(r.sources),
+    citationStyle: CITATION_STYLES.includes(r.citationStyle as CitationStyle) ? (r.citationStyle as CitationStyle) : 'apa',
+    protection: normalizeProtection(r.protection),
   };
+}
+
+/** Abschnitt 0 aus den Top-Level-Feldern bilden. */
+export function sectionZero(doc: Pick<DocumentContent, 'page' | 'header' | 'footer' | 'showPageNumbers'> & Partial<Pick<DocumentContent, 'columns' | 'firstPageHeader' | 'differentFirstPage'>>): SectionSpec {
+  return {
+    page: doc.page,
+    header: doc.header,
+    footer: doc.footer,
+    showPageNumbers: doc.showPageNumbers,
+    columns: clampColumns(doc.columns ?? 1),
+    firstPageHeader: doc.firstPageHeader ?? '',
+    differentFirstPage: !!doc.differentFirstPage,
+  };
+}
+
+/** Alle Abschnitte eines Dokuments (Abschnitt 0 zuerst). */
+export function documentSections(doc: DocumentContent): SectionSpec[] {
+  return [sectionZero(doc), ...(doc.sections || [])];
+}
+
+/** Zählt die Abschnittswechsel im HTML. */
+export function countSectionBreaks(html: string): number {
+  const matches = (html || '').match(/data-section-break=/g);
+  return matches ? matches.length : 0;
+}
+
+/** Ergänzt fehlende Abschnittseinstellungen, wenn das HTML mehr Abschnittswechsel enthält. */
+export function ensureSectionSpecs(doc: DocumentContent): DocumentContent {
+  const needed = countSectionBreaks(doc.html);
+  if (doc.sections.length >= needed) return doc;
+  const sections = doc.sections.slice();
+  let last = sections.length ? sections[sections.length - 1] : sectionZero(doc);
+  while (sections.length < needed) {
+    last = normalizeSectionSpec({ ...last, page: structuredClone(last.page) });
+    sections.push(last);
+  }
+  return { ...doc, sections };
 }
 
 /** Packt ein Dokument in das eigenständige NeroText-Format (.nerotext). */
@@ -150,7 +453,7 @@ const ALLOWED_TAGS = new Set([
 const DROP_WITH_CONTENT = new Set(['script', 'style', 'iframe', 'object', 'embed', 'noscript', 'template', 'head']);
 
 function cleanStyle(style: string): string {
-  const keep = ['color', 'background-color', 'font-size', 'font-family', 'font-weight', 'font-style', 'text-decoration', 'text-align', 'line-height', 'margin-left', 'padding-left'];
+  const keep = ['color', 'background-color', 'font-size', 'font-family', 'font-weight', 'font-style', 'text-decoration', 'text-align', 'line-height', 'margin-left', 'margin-right', 'margin-top', 'margin-bottom', 'padding-left', 'text-indent', 'text-transform', 'border'];
   const out: string[] = [];
   for (const part of style.split(';')) {
     const idx = part.indexOf(':');
@@ -207,7 +510,7 @@ export function sanitizeHtml(html: string, doc: Document = document): string {
           const cls = attr.value
             .trim()
             .split(/\s+/)
-            .filter((c) => /^nero-[a-z0-9-]+$/i.test(c) || c === 'toc-item' || c === 'toc-title')
+            .filter((c) => /^nero-[a-z0-9-]+$/i.test(c) || c === 'toc-item' || c === 'toc-title' || /^toc-(level|text|dots|page|empty)/.test(c))
             .join(' ');
           if (cls) next.setAttribute('class', cls);
         } else if (name.startsWith('data-') || ['colspan', 'rowspan', 'alt', 'title', 'width', 'height', 'target'].includes(name)) {
@@ -249,4 +552,9 @@ export function countWords(html: string): { words: number; chars: number } {
 
 export function formatParagraphText(text: string): string {
   return escapeHtml(text).replace(/\n/g, '<br>');
+}
+
+/* Hilfsfunktion für eindeutige IDs (ohne Plattformabhängigkeit). */
+export function localId(prefix: string): string {
+  return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 }

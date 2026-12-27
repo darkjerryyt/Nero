@@ -1,4 +1,4 @@
-# Architektur – NERO ECOSYSTEM 1.0.0
+# Architektur – NERO ECOSYSTEM 2.0.0
 
 ## 1. Überblick
 
@@ -27,7 +27,8 @@ Alle neuen Anwendungen folgen demselben Muster:
 | `recents.ts` | Einheitlicher Verlauf: `recordRecent`, `getRecents`, `loadRecent`, `removeRecent`, `toggleRecentFavorite`, `clearRecents`. Einträge enthalten App-ID, Name, Pfad (Desktop) und/oder gespeicherten Inhalt (Android/Web). Maximal `recentsLimit` Einträge. |
 | `format.ts` | Gemeinsamer Dateicontainer: ZIP mit `nero.json` (`{header, content}`) und `assets/*`; `packNeroFile`/`unpackNeroFile` (fflate). Wird von allen nativen Nero-Dateiformaten genutzt. |
 | `autosave.ts` | Autosave-Speicher je App (`autosave:<app>:<docId>`) mit Name, Zeitstempel und Inhalt; Wiederherstellung nach Neustart/Absturz. |
-| `interop.ts` | Austausch zwischen Anwendungen: `outlineFromHtml` (NeroText → NeroSlides), `ChartSpec` + `chartToSvg` (gemeinsamer Diagramm-Renderer für NeroTabelle/NeroSlides/NeroText), `isChartSpec`, `svgToDataUrl`. |
+| `interop.ts` | Austausch zwischen Anwendungen: `outlineFromHtml` (NeroText → NeroSlides), `ChartSpec` + `chartToSvg` (gemeinsamer Diagramm-Renderer für NeroTabelle/NeroSlides/NeroText; 2.0: `bar`, `barh`, `line`, `area`, `pie`, `doughnut`, `scatter`, `x`-Werte, Datenbeschriftungen, Trendlinie), `isChartSpec`, `makeChartSpec`, `CHART_TYPES`, `svgToDataUrl`. |
+| `secure.ts` | 2.0: lokaler Dokumentenschutz. AES-256-GCM, Schlüssel über PBKDF2-SHA-256 (Standard 150 000 Iterationen, 10 000–5 000 000 erlaubt), Format `NEROSEC1` + Salt (16 B) + IV (12 B) + Iterationen (uint32) + Ciphertext/Tag; `encryptBytes`, `decryptBytes`, `isEncryptedBytes`, `passwordStrength`. Keine Daten verlassen das Gerät. |
 | `log.ts` | Einheitliches Logging mit Ringpuffer im KV-Speicher. |
 | `theme.css` | Design-Tokens und gemeinsame Komponentenklassen (`n-app`, `n-titlebar`, `n-toolbar`, `n-btn`, `n-panel`, `n-dialog`, `n-toast`, `n-tabs`, `n-statusbar`, …). |
 
@@ -160,13 +161,33 @@ Hauptprozess (`Apps/NeroLauncher/electron/main.cjs`):
   getrennt und ohne Testvariablen; Laufstatus über Prozessnamen, Schließen wie bei den Programmen
   (`CloseMainWindow`, optional erzwungen), Zähler `launchCount`/`lastLaunchedAt`, Favoriten zuerst,
   Icon über `app.getFileIcon`.
-- Renderer: Übersicht (Statistiken, Programm-Kacheln, Favoriten, zuletzt verwendete Projekte, Neuigkeiten),
-  Projekte (Filter, Favoriten, entfernen, Verlauf löschen, Dateisuche), Programme (Verwaltung je App),
-  Spiele & Programme (Karten, Filter, Favorit, Starten, Schließen, Entfernen, Dialog zum Hinzufügen/Bearbeiten),
+- Renderer (1.0-Stand; in 2.0 durch die Seiten in §6a ersetzt): Übersicht, Projekte, Programme, Spiele & Programme,
   Backup, Einstellungen (Profil, Theme, Akzentfarbe, Auto-Save, Verlauf, Favoriten).
 - Android-Launcher: erkennt installierte Apps über `NeroAndroid.isAppInstalled` und öffnet sie über
   `openApp`; Einstellungen und eigener Verlauf über die Plattform-APIs. Programmverwaltung/Backup
   sind auf Android nicht verfügbar (bewusst, da kein stiller Installer möglich ist).
+
+## 6a. NERO Launcher 2.0
+
+**Hauptprozess** (`Apps/NeroLauncher/electron/`):
+
+- `main.cjs`: unveränderte Basis aus 1.0 plus Einstellungen, Update-Center, Geräteinfo, Autostart und PC-Erkennung.
+  - `launcherSettings()` / `nero:launcher:settings-set`: `notifications`, `splash`, `startPage`, `update.check` (manual/daily/weekly), `update.autoInstall`, `update.lastCheckedAt`, `backup.auto`, `backup.days`, `scanExtended`; gespeichert in `%APPDATA%/NeroEcosystem/launcher.json`. Scan-Ordner (`discoveryFolders`) werden nur über die Ordner-Auswahl/-Entfernung geändert.
+  - Update-Center: `updateCenterState()` führt je App (`+ nerolauncher` als Selbstupdate) Version, Paket, Prüfsumme aus `SHA256SUMS.txt` (Release-Ordner oder Elternordner), Rollback-Kandidaten (andere Installer derselben App im Release-Ordner) und Changelog (`release-notes.cjs`) zusammen. IPC: `update-center`, `update-check` (Plantabelle, optional Auto-Installation nur bei Plan, `verifyPackage`-OK und nie für den Launcher selbst), `update-all` (ohne Launcher-Selbstupdate; Ziele über `batchUpdateTargets`), `verify-package` (auch für den Launcher-Installer), `run-self-update` (öffnet den neuesten Launcher-Installer nach Prüfsummenprüfung, ersetzt nichts automatisch), `rollback` (prüft Kandidat + Prüfsumme, installiert still), `verify-package` (SHA-256, gecacht), `update-log`-Datei `update-log.json` (max. 200 Einträge).
+  - `discovery.cjs`: reine, unit-getestete Hilfsfunktionen (`parseVersion`, `compareVersions`, `installerVersionFromName`, `classifyInstallName`, `classifyExecutableMeta`, `filenameHintsApp`, `parseChecksums`, `checksumFor`, `rollbackCandidates` (nur ältere Versionen), `batchUpdateTargets` (nie der Launcher), `shouldSkipDir`).
+  - `discovery-scan.cjs`: `createDiscoveryScanner` mit Phasen `registry` → `known` → `shortcuts` → `folders` → `drives` (optional) → `packages` → `metadata` → `projects` → `summary`, Statusabfrage, Abbruch, Fortschritt. Bestätigung einer EXE ausschließlich über exakten Produktnamen aus der Windows-Versionsinfo oder Hersteller „Nero Ecosystem“ + Metadaten; fremde Programme mit Nero-ähnlichem Dateinamen landen unter `unconfirmed`/`unknown`. Es werden keine EXEs ausgeführt und keine Dokumentinhalte gelesen. Caps: Laufwerksscan 6000 Ordner mit Tiefe 5, je Zusatzordner 600 Ordner mit Tiefe 4, 80 EXE-Metadatenprüfungen; Deinstaller (`unins*`, `Uninstall*`) werden nie als Programmdatei übernommen. Skip-Liste für System-/Cache-Ordnernamen. `discovery-register` übernimmt einen bestätigten Pfad nur in `launcher.json` und nur, wenn die App nicht schon installiert ist.
+  - `device-info` (Hostname, OS, CPU, RAM, Laufwerk über `statfsSync`, Pfade), `autostart-get/set` (`app.setLoginItemSettings`), automatisches Backup 4 s nach Start, wenn `backup.auto` aktiv und Intervall abgelaufen.
+- **Renderer** (`src/`): `App.tsx` (Zustand, Aktionen, Kommandosuche, Dialoge, Toasts, Splash), `ctx.ts` (Kontextvertrag der Seiten), `launcher-api.ts` (typisierte IPC-Aufrufe inkl. Discovery/Update-Center/Einstellungen/Gerät), `ui/Brand.tsx` (Logo, App-Symbole, Bausteine, RecentRow, FileResults), `pages/{Dashboard,Apps,Discovery,Updates,Projects,Extras,Backup,Settings}.tsx`, `styles.css` (Premium-Design, responsiv bis Smartphone-Breite; hilft der Android-APK).
+
+**Sicherheitsregeln der PC-Erkennung:** nichts löschen/verschieben/überschreiben, keine EXE ausführen, keine Dokumentinhalte lesen, keine Netzlaufwerke ohne ausdrücklich hinzugefügten Ordner, fremde Anwendungen nie zuordnen, Übernahme nur nach Bestätigung.
+
+## 6b. Office-Anwendungen 2.0 – neue Kernmodule
+
+- **NeroText:** `core/styles.ts` (Dokument-/Abschnitts-/Seiteneinstellungen), `core/academic.ts` (Fuß-/Endnoten, Quellen, APA/MLA/Chicago, Verzeichnisse), `core/compare.ts` (Vergleich/Zusammenführung), `core/analysis.ts` (Lesbarkeit, Barrierefreiheit, Statistik), `core/mailmerge.ts` (CSV/JSON, `{{Feld}}`), `core/formats.ts` (ODT/RTF/HTML/TXT/Markdown), `core/templates.ts` (7 Vorlagen), `core/protect.ts` (Verschlüsselung, Schreibschutz); Dialoge `ExtraDialogs.tsx`, `DocumentSettingsDialog.tsx`.
+- **NeroTabelle:** `core/analysis.ts` (Zielwertsuche, Szenarien, Prognose, Text-zu-Formel, Bereinigung, Blitzvorschau, Datenanalyse), `core/importers.ts` (JSON/TSV/XML/ODS), `components/ToolsDialogs.tsx`; Formel-Engine um 100+ DE/EN-Funktionen, dynamische Arrays und Namensmanager erweitert.
+- **NeroNotizen:** `model/tasks.ts`, `model/flashcards.ts`, `model/links.ts`, `model/security.ts`, `model/versions.ts`, `model/markdown.ts`; Aufgaben, Papierkorb, Favoriten, Unterseiten, Lernkarten/Leitner, Wiki-Links/Backlinks, Sitzungssperre, Versionen, Formen/Raster, Vorlagen.
+- **NeroSlides:** `animations.ts` (Animationen, Startmodi, Zeitachsen), `coach.ts` (Design-/Lesbarkeits-/Inhaltsanalyse), erweiterte Master/Felder, Vorlagen, SmartArt, Medien, Präsentationswerkzeuge, PPTX/PDF.
+- **Gemeinsam:** Dokumentenschutz über `Shared/src/secure.ts`; Diagramme über `Shared/src/interop.ts`.
 
 ## 7. Build-Pipeline
 
@@ -178,7 +199,7 @@ Hauptprozess (`Apps/NeroLauncher/electron/main.cjs`):
 | Desktop-Bundle | `npm run build` |
 | Android-Bundle (eine HTML-Datei) | `npm run build:mobile` |
 | Electron-Fabrik aktualisieren | `node Tools/sync-shared.mjs` |
-| Windows-Installer | `npm run dist:win` (erzeugt `Apps/<App>/release/<App>-Setup-<Version>.exe`) |
+| Windows-Installer | `npm run dist:win` (erzeugt `Apps/<App>/release/<App>-Setup-<Version>.exe`; `author.name` in `package.json` setzt `CompanyName` = „Nero Ecosystem“) |
 | Android-APK | `node Tools/build-apk.mjs --app <id>` (aus `NeroEcosystem/`) |
 | Icons erzeugen | `node Tools/make-icons.mjs` |
 | Launcher-Integrationstest | `node Tests/smoke/run-launcher-suite.mjs` (aus `NeroEcosystem/`, Details in `Tests/smoke/README.md`) |

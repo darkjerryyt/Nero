@@ -77,6 +77,187 @@ export interface LauncherState {
   backupDir: string;
   backups: BackupInfo[];
   extras: ExtraItem[];
+  launcherSettings?: LauncherConfig;
+  checksumsAvailable?: boolean;
+}
+
+export interface LauncherConfig {
+  notifications: boolean;
+  splash: boolean;
+  startPage: 'home' | 'apps' | 'updates' | 'discovery' | 'projects' | 'extras' | 'backup';
+  updateCheck: 'manual' | 'daily' | 'weekly';
+  autoInstall: boolean;
+  lastCheckedAt: number | null;
+  autoBackup: boolean;
+  backupDays: number;
+  scanExtended: boolean;
+  discoveryFolders: string[];
+}
+
+export interface DeviceInfo {
+  ok: boolean;
+  hostname: string;
+  platformLabel: string;
+  osVersion: string;
+  arch: string;
+  cpuModel: string;
+  cpuCount: number;
+  totalMem: number;
+  freeMem: number;
+  uptime: number;
+  systemDrive: string;
+  disk: { free: number; total: number } | null;
+  dataDir: string;
+  docsDir: string;
+}
+
+export interface DiscoveryPackage {
+  file: string;
+  path: string;
+  appId: string;
+  version: string | null;
+  size: number;
+  source: string;
+}
+
+export interface DiscoveryApp {
+  appId: string;
+  name: string;
+  productName: string;
+  found: boolean;
+  installed: boolean;
+  exePath: string | null;
+  exePaths: string[];
+  installDir: string | null;
+  version: string | null;
+  versions: string[];
+  sources: string[];
+  registry: { displayName: string; version: string; installLocation: string }[];
+  shortcuts: { shortcut: string; target: string }[];
+  packages: DiscoveryPackage[];
+  duplicates: string[];
+  damaged: boolean;
+  missing: { appId: string; name: string; reason: string; path: string }[];
+  notes: string[];
+  meta: { productName: string; companyName: string; productVersion: string } | null;
+}
+
+export interface DiscoveryResult {
+  startedAt: number;
+  finishedAt: number;
+  durationMs: number;
+  cancelled: boolean;
+  options: { extended: boolean; includeExternal: boolean; folders: string[] };
+  scanned: { dirs: number; files: number; roots: string[] };
+  apps: DiscoveryApp[];
+  projects: { root: string; count: number; totalSize: number; byApp: Record<string, { count: number; size: number; lastModified: number }> };
+  config: { dir: string; exists: boolean; kvFiles: number; hasPlatform: boolean; hasLauncher: boolean; hasExtras: boolean };
+  backups: { dir: string; count: number; totalSize: number; latest: { name: string; updatedAt: number; size: number } | null };
+  packages: DiscoveryPackage[];
+  registry: { displayName: string; version: string; installLocation: string; appId: string | null }[];
+  shortcuts: { shortcut: string; target: string }[];
+  unconfirmed: { path: string; name: string; hint: string; reason: string }[];
+  unknown: { kind: string; name: string; path?: string; appId?: string | null; detail: string }[];
+  drives: string[];
+  summary: {
+    foundApps: number;
+    installedApps: number;
+    missingApps: number;
+    duplicates: number;
+    damaged: number;
+    projects: number;
+    packages: number;
+    unconfirmed: number;
+    unknown: number;
+  };
+}
+
+export interface DiscoveryStatus {
+  ok?: boolean;
+  id: number;
+  running: boolean;
+  phase: string;
+  currentPath: string;
+  scannedDirs: number;
+  scannedFiles: number;
+  percent: number;
+  startedAt: number | null;
+  finishedAt: number | null;
+  durationMs: number | null;
+  options: { extended: boolean; includeExternal: boolean } | null;
+  error: string | null;
+  result: DiscoveryResult | null;
+  folders: string[];
+}
+
+export interface ReleaseNote {
+  version: string;
+  date: string;
+  title: string;
+  notes: string[];
+}
+
+export interface UpdateApp {
+  appId: string;
+  name: string;
+  description: string;
+  accent: string;
+  iconKey: AppDefinition['iconKey'] | 'launcher';
+  installed: boolean;
+  runnable: boolean;
+  running: boolean;
+  source: string;
+  installedVersion: string | null;
+  latestVersion: string;
+  installerFile: string | null;
+  installerVersion: string | null;
+  portable: boolean;
+  installerAvailable: boolean;
+  state: 'update' | 'current' | 'install' | 'not-installed' | 'no-package' | 'portable';
+  updateAvailable: boolean;
+  installAvailable: boolean;
+  checksumExpected: string | null;
+  checksumAvailable: boolean;
+  rollback: { file: string; version: string }[];
+  history: ReleaseNote[];
+  exePath: string | null;
+  selfUpdate?: boolean;
+}
+
+export interface UpdateLogEntry {
+  ts: number;
+  appId: string;
+  name: string;
+  action: string;
+  fromVersion: string | null;
+  toVersion: string | null;
+  ok: boolean;
+  message: string;
+}
+
+export interface UpdateCenter {
+  ok: boolean;
+  generatedAt: number;
+  releaseDir: string;
+  releaseDirExists: boolean;
+  checksumsAvailable: boolean;
+  apps: UpdateApp[];
+  history: UpdateLogEntry[];
+  schedule: { check: 'manual' | 'daily' | 'weekly'; autoInstall: boolean; lastCheckedAt: number | null };
+  pendingUpdates: number;
+  installableCount: number;
+}
+
+export interface VerifyResult {
+  ok: boolean;
+  verified?: boolean;
+  hasExpected?: boolean;
+  expected?: string | null;
+  actual?: string;
+  file?: string;
+  path?: string;
+  message?: string;
+  error?: string;
 }
 
 export interface FoundFile {
@@ -329,4 +510,140 @@ export async function searchFiles(query: string): Promise<FoundFile[]> {
   } catch {
     return [];
   }
+}
+
+/* ---------------- Launcher-Einstellungen ---------------- */
+
+export async function loadLauncherSettings(): Promise<LauncherConfig | null> {
+  if (!host.isDesktop) return null;
+  try {
+    const res = (await host.admin('nero:launcher:settings-get')) as { settings: LauncherConfig };
+    return res.settings;
+  } catch {
+    return null;
+  }
+}
+
+export async function saveLauncherSettings(patch: Partial<LauncherConfig>): Promise<LauncherConfig | null> {
+  if (!host.isDesktop) return null;
+  try {
+    const res = (await host.admin('nero:launcher:settings-set', patch)) as { ok: boolean; settings?: LauncherConfig; error?: string };
+    if (!res.ok) throw new Error(res.error || 'Speichern fehlgeschlagen.');
+    return res.settings || null;
+  } catch (e) {
+    throw e instanceof Error ? e : new Error(String(e));
+  }
+}
+
+export async function loadDeviceInfo(): Promise<DeviceInfo | null> {
+  if (!host.isDesktop) return null;
+  try {
+    return (await host.admin('nero:launcher:device-info')) as DeviceInfo;
+  } catch {
+    return null;
+  }
+}
+
+export async function getAutostart(): Promise<{ supported: boolean; enabled: boolean }> {
+  if (!host.isDesktop) return { supported: false, enabled: false };
+  try {
+    const res = (await host.admin('nero:launcher:autostart-get')) as { supported: boolean; enabled: boolean };
+    return { supported: !!res.supported, enabled: !!res.enabled };
+  } catch {
+    return { supported: false, enabled: false };
+  }
+}
+
+export async function setAutostart(enabled: boolean): Promise<ActionResult & { enabled?: boolean; supported?: boolean }> {
+  if (!host.isDesktop) return { ok: false, error: 'Nur unter Windows verfügbar.' };
+  return host.admin('nero:launcher:autostart-set', { enabled }) as Promise<ActionResult & { enabled?: boolean; supported?: boolean }>;
+}
+
+/* ---------------- PC-Erkennung ---------------- */
+
+const EMPTY_DISCOVERY: DiscoveryStatus = {
+  id: 0,
+  running: false,
+  phase: 'idle',
+  currentPath: '',
+  scannedDirs: 0,
+  scannedFiles: 0,
+  percent: 0,
+  startedAt: null,
+  finishedAt: null,
+  durationMs: null,
+  options: null,
+  error: null,
+  result: null,
+  folders: [],
+};
+
+export async function loadDiscoveryStatus(): Promise<DiscoveryStatus> {
+  if (!host.isDesktop) return EMPTY_DISCOVERY;
+  try {
+    return (await host.admin('nero:launcher:discovery-status')) as DiscoveryStatus;
+  } catch {
+    return EMPTY_DISCOVERY;
+  }
+}
+
+export async function startDiscovery(options: { extended?: boolean; includeExternal?: boolean }): Promise<ActionResult> {
+  if (!host.isDesktop) return { ok: false, error: 'Der PC-Scan ist nur unter Windows verfügbar.' };
+  return host.admin('nero:launcher:discovery-start', options) as Promise<ActionResult>;
+}
+
+export async function cancelDiscovery(): Promise<ActionResult> {
+  if (!host.isDesktop) return { ok: false, error: 'Nur unter Windows verfügbar.' };
+  return host.admin('nero:launcher:discovery-cancel') as Promise<ActionResult>;
+}
+
+export async function pickDiscoveryFolder(): Promise<ActionResult & { folders?: string[]; settings?: LauncherConfig; path?: string; name?: string }> {
+  if (!host.isDesktop) return { ok: false, error: 'Nur unter Windows verfügbar.' };
+  return host.admin('nero:launcher:discovery-folders-pick') as Promise<ActionResult & { folders?: string[]; settings?: LauncherConfig; path?: string; name?: string }>;
+}
+
+export async function removeDiscoveryFolder(path: string): Promise<ActionResult & { folders?: string[]; settings?: LauncherConfig }> {
+  if (!host.isDesktop) return { ok: false, error: 'Nur unter Windows verfügbar.' };
+  return host.admin('nero:launcher:discovery-folders-remove', { path }) as Promise<ActionResult & { folders?: string[]; settings?: LauncherConfig }>;
+}
+
+export async function registerDiscovery(appId: string, exePath?: string): Promise<ActionResult & { alreadyIntegrated?: boolean }> {
+  if (!host.isDesktop) return { ok: false, error: 'Nur unter Windows verfügbar.' };
+  return host.admin('nero:launcher:discovery-register', { appId, exePath }) as Promise<ActionResult & { alreadyIntegrated?: boolean }>;
+}
+
+/* ---------------- Update-Center ---------------- */
+
+export async function loadUpdateCenter(): Promise<UpdateCenter | null> {
+  if (!host.isDesktop) return null;
+  try {
+    return (await host.admin('nero:launcher:update-center')) as UpdateCenter;
+  } catch {
+    return null;
+  }
+}
+
+export async function checkUpdates(force = true, auto = false): Promise<{ ok: boolean; due?: boolean; pendingUpdates?: number; updated?: { appId: string; ok: boolean; message: string }[]; message?: string; error?: string }> {
+  if (!host.isDesktop) return { ok: false, error: 'Nur unter Windows verfügbar.' };
+  return host.admin('nero:launcher:update-check', { force, auto }) as Promise<{ ok: boolean; due?: boolean; pendingUpdates?: number; updated?: { appId: string; ok: boolean; message: string }[]; message?: string; error?: string }>;
+}
+
+export async function updateAll(): Promise<{ ok: boolean; results: { appId: string; name?: string; ok: boolean; message: string }[]; message?: string; error?: string }> {
+  if (!host.isDesktop) return { ok: false, results: [], error: 'Nur unter Windows verfügbar.' };
+  return host.admin('nero:launcher:update-all') as Promise<{ ok: boolean; results: { appId: string; name?: string; ok: boolean; message: string }[]; message?: string; error?: string }>;
+}
+
+export async function rollbackApp(appId: string, file: string, version?: string): Promise<ActionResult & { version?: string; file?: string }> {
+  if (!host.isDesktop) return { ok: false, error: 'Nur unter Windows verfügbar.' };
+  return host.admin('nero:launcher:rollback', { appId, file, version }) as Promise<ActionResult & { version?: string; file?: string }>;
+}
+
+export async function verifyPackage(appId: string, kind: 'installer' | 'apk' = 'installer'): Promise<VerifyResult> {
+  if (!host.isDesktop) return { ok: false, error: 'Nur unter Windows verfügbar.' };
+  return host.admin('nero:launcher:verify-package', { appId, kind }) as Promise<VerifyResult>;
+}
+
+export async function runSelfUpdate(): Promise<ActionResult & { upToDate?: boolean; installer?: string }> {
+  if (!host.isDesktop) return { ok: false, error: 'Nur unter Windows verfügbar.' };
+  return host.admin('nero:launcher:run-self-update') as Promise<ActionResult & { upToDate?: boolean; installer?: string }>;
 }

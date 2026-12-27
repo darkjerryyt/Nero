@@ -1,0 +1,503 @@
+{
+  "ok": true,
+  "appId": "nerolauncher",
+  "productName": "NeroLauncher",
+  "title": "Nero Launcher",
+  "hasApp": true,
+  "hasRootChild": true,
+  "text": "NERO CREATIVE & PRODUCTIVITY ECOSYSTEM ÜBERSICHT Dashboard ÖKOSYSTEM Programme 7 PC-Erkennung Update-Center Projekte Spiele & Programme Backup SYSTEM Einstellungen N Lokales Profil Alle Einstellungen · offline Nero Launcher 2.0.0 · Windows Übersicht Programme, Projekte, Dateien oder Befehle suchen … K N NERO ECOSYSTEM 2.0 Hallo. Deine Suite für Dokumente, Tabellen, Notizen, Präsentationen, Bildbea",
+  "errors": [],
+  "evalResult": {
+    "ok": true,
+    "total": 63,
+    "passed": 63,
+    "failures": [],
+    "checks": [
+      {
+        "name": "ui: shell und sidebar gerendert",
+        "ok": true
+      },
+      {
+        "name": "ui: Dashboard sichtbar",
+        "ok": true
+      },
+      {
+        "name": "ui: Markenname NERO",
+        "ok": true
+      },
+      {
+        "name": "ui: Kommandosuche vorhanden",
+        "ok": true
+      },
+      {
+        "name": "settings-get liefert Einstellungen",
+        "ok": true
+      },
+      {
+        "name": "settings-set ok",
+        "ok": true
+      },
+      {
+        "name": "settings: notifications übernommen",
+        "ok": true
+      },
+      {
+        "name": "settings: splash übernommen",
+        "ok": true
+      },
+      {
+        "name": "settings: startPage übernommen",
+        "ok": true
+      },
+      {
+        "name": "settings: updateCheck übernommen",
+        "ok": true
+      },
+      {
+        "name": "settings: autoBackup übernommen",
+        "ok": true
+      },
+      {
+        "name": "settings: backupDays übernommen",
+        "ok": true
+      },
+      {
+        "name": "settings: scanExtended übernommen",
+        "ok": true
+      },
+      {
+        "name": "settings: autoInstall bleibt ohne tägliche Prüfung wirkungslos",
+        "ok": true
+      },
+      {
+        "name": "settings: ungültige startPage wird ignoriert",
+        "ok": true
+      },
+      {
+        "name": "settings: Ausgangszustand wiederhergestellt",
+        "ok": true
+      },
+      {
+        "name": "device-info ok",
+        "ok": true
+      },
+      {
+        "name": "device-info: Hostname",
+        "ok": true
+      },
+      {
+        "name": "device-info: CPU-Kerne",
+        "ok": true
+      },
+      {
+        "name": "device-info: Arbeitsspeicher",
+        "ok": true
+      },
+      {
+        "name": "device-info: Pfade",
+        "ok": true
+      },
+      {
+        "name": "device-info: Laufwerk",
+        "ok": true
+      },
+      {
+        "name": "autostart-get liefert Status",
+        "ok": true
+      },
+      {
+        "name": "discovery-status ok",
+        "ok": true
+      },
+      {
+        "name": "discovery-start ok",
+        "ok": true
+      },
+      {
+        "name": "discovery: Scan abgeschlossen",
+        "ok": true
+      },
+      {
+        "name": "discovery: Eintrag nerolauncher",
+        "ok": true
+      },
+      {
+        "name": "discovery: Eintrag nerotext",
+        "ok": true
+      },
+      {
+        "name": "discovery: Eintrag nerotabelle",
+        "ok": true
+      },
+      {
+        "name": "discovery: Eintrag neronotizen",
+        "ok": true
+      },
+      {
+        "name": "discovery: Eintrag neroslides",
+        "ok": true
+      },
+      {
+        "name": "discovery: Eintrag neroedit",
+        "ok": true
+      },
+      {
+        "name": "discovery: Eintrag nerocut",
+        "ok": true
+      },
+      {
+        "name": "discovery: Eintrag neroprint",
+        "ok": true
+      },
+      {
+        "name": "discovery: Summary konsistent",
+        "ok": true
+      },
+      {
+        "name": "discovery: launcher-Projektordner",
+        "ok": true
+      },
+      {
+        "name": "discovery: Konfiguration erfasst",
+        "ok": true
+      },
+      {
+        "name": "discovery: Backups erfasst",
+        "ok": true
+      },
+      {
+        "name": "discovery: kein Fehler",
+        "ok": true
+      },
+      {
+        "name": "discovery: nicht bestätigte Funde getrennt",
+        "ok": true
+      },
+      {
+        "name": "discovery: Launcher-Installer im Release-Ordner gefunden",
+        "ok": true
+      },
+      {
+        "name": "discovery: NeroText-Installer im Release-Ordner gefunden",
+        "ok": true
+      },
+      {
+        "name": "discovery: NeroText-Eintrag konsistent (installiert oder Paket vorhanden)",
+        "ok": true
+      },
+      {
+        "name": "discovery: Launcher bereits integriert",
+        "ok": true
+      },
+      {
+        "name": "discovery: unbekannte App wird abgelehnt",
+        "ok": true
+      },
+      {
+        "name": "update-center ok",
+        "ok": true
+      },
+      {
+        "name": "update-center: Release-Ordner gefunden",
+        "ok": true
+      },
+      {
+        "name": "update-center: Prüfsummen verfügbar",
+        "ok": true
+      },
+      {
+        "name": "update-center: 8 Einträge (Launcher + 7 Programme)",
+        "ok": true
+      },
+      {
+        "name": "update-center: Launcher-Eintrag mit Selbstupdate",
+        "ok": true
+      },
+      {
+        "name": "update-center: nerotext 2.0.0 + Prüfsumme + Rollback",
+        "ok": true
+      },
+      {
+        "name": "update-center: nerotabelle 2.0.0 + Prüfsumme + Rollback",
+        "ok": true
+      },
+      {
+        "name": "update-center: neronotizen 2.0.0 + Prüfsumme + Rollback",
+        "ok": true
+      },
+      {
+        "name": "update-center: neroslides 2.0.0 + Prüfsumme + Rollback",
+        "ok": true
+      },
+      {
+        "name": "verify-package NeroText: Prüfsumme korrekt",
+        "ok": true
+      },
+      {
+        "name": "verify-package: unbekannte App abgelehnt",
+        "ok": true
+      },
+      {
+        "name": "update-all: kein Fehler",
+        "ok": true
+      },
+      {
+        "name": "update-all: alle Ergebnisse ok",
+        "ok": true
+      },
+      {
+        "name": "update-all: nichts zu tun, keine Installation ausgelöst",
+        "ok": true
+      },
+      {
+        "name": "update-check: fällig und ok",
+        "ok": true
+      },
+      {
+        "name": "update-check: keine Auto-Installation bei force",
+        "ok": true
+      },
+      {
+        "name": "run-self-update: 2.0.0 ist aktuell (kein Installer geöffnet)",
+        "ok": true
+      },
+      {
+        "name": "update-center: Update-Verlauf lesbar",
+        "ok": true
+      }
+    ],
+    "out": {
+      "title": "Nero Launcher",
+      "initialSettings": {
+        "notifications": true,
+        "splash": true,
+        "startPage": "home",
+        "updateCheck": "manual",
+        "autoInstall": false,
+        "lastCheckedAt": 1798371218450,
+        "autoBackup": false,
+        "backupDays": 7,
+        "scanExtended": false,
+        "discoveryFolders": []
+      },
+      "device": {
+        "hostname": "Derdunkle",
+        "platformLabel": "Windows",
+        "cpuCount": 12,
+        "disk": {
+          "free": 42320244736,
+          "total": 999080062976
+        }
+      },
+      "discovery": {
+        "durationMs": 4886,
+        "scanned": {
+          "dirs": 0,
+          "files": 0,
+          "roots": []
+        },
+        "summary": {
+          "foundApps": 8,
+          "installedApps": 8,
+          "missingApps": 0,
+          "duplicates": 0,
+          "damaged": 0,
+          "projects": 0,
+          "packages": 13,
+          "unconfirmed": 0,
+          "unknown": 0
+        },
+        "apps": [
+          {
+            "appId": "nerolauncher",
+            "found": true,
+            "installed": true,
+            "version": "1.0.0",
+            "sources": [
+              "Registry",
+              "Installationsordner",
+              "Verknüpfung",
+              "Installationspaket"
+            ]
+          },
+          {
+            "appId": "nerotext",
+            "found": true,
+            "installed": true,
+            "version": "2.0.0",
+            "sources": [
+              "Registry",
+              "Installationsordner",
+              "Verknüpfung",
+              "Installationspaket"
+            ]
+          },
+          {
+            "appId": "nerotabelle",
+            "found": true,
+            "installed": true,
+            "version": "2.0.0",
+            "sources": [
+              "Registry",
+              "Installationsordner",
+              "Verknüpfung",
+              "Installationspaket"
+            ]
+          },
+          {
+            "appId": "neronotizen",
+            "found": true,
+            "installed": true,
+            "version": "2.0.0",
+            "sources": [
+              "Registry",
+              "Installationsordner",
+              "Verknüpfung",
+              "Installationspaket"
+            ]
+          },
+          {
+            "appId": "neroslides",
+            "found": true,
+            "installed": true,
+            "version": "2.0.0",
+            "sources": [
+              "Registry",
+              "Installationsordner",
+              "Verknüpfung",
+              "Installationspaket"
+            ]
+          },
+          {
+            "appId": "neroedit",
+            "found": true,
+            "installed": true,
+            "version": "1.0.0",
+            "sources": [
+              "Registry",
+              "Installationsordner",
+              "Verknüpfung",
+              "Installationspaket"
+            ]
+          },
+          {
+            "appId": "nerocut",
+            "found": true,
+            "installed": true,
+            "version": "0.3.1",
+            "sources": [
+              "Installationspaket",
+              "Release-Paket (portabel)"
+            ]
+          },
+          {
+            "appId": "neroprint",
+            "found": true,
+            "installed": true,
+            "version": "1.1.0",
+            "sources": [
+              "Registry",
+              "Installationsordner",
+              "Verknüpfung",
+              "Installationspaket"
+            ]
+          }
+        ],
+        "packages": 13,
+        "unconfirmed": 0
+      },
+      "updateCenter": {
+        "releaseDir": "C:\\Users\\darkj\\.config\\freebuff-desktop\\local-projects\\70d3ac5f-10b3-446b-817f-8d6c9d87ead5\\NeroEcosystem\\Releases\\Windows",
+        "releaseDirExists": true,
+        "checksumsAvailable": true,
+        "pendingUpdates": 0,
+        "installableCount": 1,
+        "schedule": {
+          "check": "manual",
+          "autoInstall": false,
+          "lastCheckedAt": 1798371218450
+        },
+        "apps": [
+          {
+            "appId": "nerolauncher",
+            "state": "current",
+            "installedVersion": "2.0.0",
+            "latestVersion": "2.0.0",
+            "installerFile": "NeroLauncher-Setup-2.0.0.exe",
+            "checksumAvailable": true,
+            "rollback": 0
+          },
+          {
+            "appId": "nerotext",
+            "state": "current",
+            "installedVersion": "2.0.0",
+            "latestVersion": "2.0.0",
+            "installerFile": "NeroText-Setup-2.0.0.exe",
+            "checksumAvailable": true,
+            "rollback": 1
+          },
+          {
+            "appId": "nerotabelle",
+            "state": "current",
+            "installedVersion": "2.0.0",
+            "latestVersion": "2.0.0",
+            "installerFile": "NeroTabelle-Setup-2.0.0.exe",
+            "checksumAvailable": true,
+            "rollback": 1
+          },
+          {
+            "appId": "neronotizen",
+            "state": "current",
+            "installedVersion": "2.0.0",
+            "latestVersion": "2.0.0",
+            "installerFile": "NeroNotizen-Setup-2.0.0.exe",
+            "checksumAvailable": true,
+            "rollback": 1
+          },
+          {
+            "appId": "neroslides",
+            "state": "current",
+            "installedVersion": "2.0.0",
+            "latestVersion": "2.0.0",
+            "installerFile": "NeroSlides-Setup-2.0.0.exe",
+            "checksumAvailable": true,
+            "rollback": 1
+          },
+          {
+            "appId": "neroedit",
+            "state": "current",
+            "installedVersion": "1.0.0",
+            "latestVersion": "1.0.0",
+            "installerFile": "NeroEdit-Setup-1.0.0.exe",
+            "checksumAvailable": true,
+            "rollback": 0
+          },
+          {
+            "appId": "nerocut",
+            "state": "install",
+            "installedVersion": null,
+            "latestVersion": "0.3.1",
+            "installerFile": "NeroCut-0.3.1-win-x64.exe",
+            "checksumAvailable": true,
+            "rollback": 0
+          },
+          {
+            "appId": "neroprint",
+            "state": "current",
+            "installedVersion": "1.1.0",
+            "latestVersion": "1.1.0",
+            "installerFile": "NeroPrint-Setup-1.1.0.exe",
+            "checksumAvailable": true,
+            "rollback": 0
+          }
+        ]
+      },
+      "verifyNeroText": {
+        "ok": true,
+        "verified": true,
+        "file": "NeroText-Setup-2.0.0.exe",
+        "message": "Prüfsumme stimmt."
+      }
+    }
+  }
+}

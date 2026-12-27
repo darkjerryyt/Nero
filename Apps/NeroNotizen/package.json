@@ -1,8 +1,11 @@
 {
   "name": "neronotizen",
   "productName": "NeroNotizen",
-  "version": "1.0.0",
-  "description": "NeroNotizen – digitales Notizbuch: Notizbücher, freie Notizseiten, Zeichnen, Checklisten, Suche.",
+  "version": "2.0.0",
+  "description": "NeroNotizen – digitales Notizbuch: Notizbücher, freie Notizseiten, Aufgaben, Lernkarten, Zeichnen, Suche, Passwortschutz.",
+  "author": {
+    "name": "Nero Ecosystem"
+  },
   "private": true,
   "type": "module",
   "main": "electron/main.cjs",

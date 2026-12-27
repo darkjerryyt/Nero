@@ -1,4 +1,42 @@
-# Launcher-Integrationstest
+# Launcher-Tests (Smoke 2.0 und Integrationstest)
+
+## Smoke-Test NERO Launcher 2.0
+
+`launcher-2.0-eval.js` prüft den verpackten Launcher 2.0 über die echte IPC, **ohne** Dateien zu
+ändern oder Programme zu installieren:
+
+```bash
+cd NeroEcosystem
+rm -f Tests/smoke/NeroLauncher-2.0.json   # alte Ergebnisdatei entfernen, damit kein Altstand als Erfolg gilt
+mkdir -p "$TEMP/nero-launcher-smoke-profile"
+NERO_SMOKE_OUT="$(cygpath -w "$PWD/Tests/smoke/NeroLauncher-2.0.json")" \
+NERO_SMOKE_EVAL_FILE="$(cygpath -w "$PWD/Tests/smoke/launcher-2.0-eval.js")" \
+timeout 180 "Apps/NeroLauncher/release/win-unpacked/NeroLauncher.exe" --user-data-dir="$(cygpath -w "$TEMP/nero-launcher-smoke-profile")"
+rm -rf "$TEMP/nero-launcher-smoke-profile"
+node -e "const j=require('./Tests/smoke/NeroLauncher-2.0.json'); console.log(j.ok, j.evalResult.passed + '/' + j.evalResult.total)"
+```
+
+Wichtig: Läuft bereits ein installierter Nero Launcher, beendet sich ein zweiter Start sofort
+(Single-Instance-Schutz). Deshalb startet der Test den Launcher mit eigenem Chromium-Profil:
+`--user-data-dir="%TEMP%\nero-launcher-smoke-profile"` (danach löschen). Die App-Daten bleiben
+unverändert in `%APPDATA%\NeroEcosystem`.
+
+Geprüft werden: gerenderte Oberfläche (Sidebar, Dashboard, Kommandosuche), Einstellungen
+(`settings-get/set`, ungültige Startseite, Wiederherstellung des Ausgangszustands), Geräteinfo,
+Autostart-Status, PC-Erkennung (Schnellscan bis Abschluss, Einträge aller 8 Programme, Pakete im
+Release-Ordner, Übernahme des Launchers → bereits integriert, unbekannte App abgelehnt),
+Update-Center (8 Einträge, 2.0.0-Pakete, Prüfsummen, Rollback-Kandidaten, Changelog, Verlauf),
+`verify-package` für NeroText, `update-all` (nur wenn keine Updates ausstehen – der Test löst keine
+Installation aus), `update-check`, `run-self-update` (nur „bereits aktuell“) und `rollback` für ein
+nicht installiertes Programm (Ablehnung). Ergebnis: `Tests/smoke/NeroLauncher-2.0.json`, letzter
+Lauf: **63/63 Prüfungen bestanden**.
+
+Hinweis: Der Test setzt `update.lastCheckedAt` (wie eine manuelle Updateprüfung). Er installiert
+keine Updates und öffnet keine Installer. Stehen Updates aus, wird `update-all` bewusst
+übersprungen. Der Test setzt voraus, dass der geprüfte Launcher-Build die neueste
+Launcher-Version im Release-Ordner ist (sonst würde `run-self-update` den Installer öffnen).
+
+## Launcher-Integrationstest (End-to-End)
 
 Automatisierter End-to-End-Test des verpackten Nero Launchers (`Apps/NeroLauncher/release/win-unpacked/NeroLauncher.exe`).
 Er nutzt die echte IPC-Schnittstelle im Renderer (`window.neroDesktop.invoke('nero:...')`) und
@@ -21,7 +59,9 @@ Ohne `--apps` werden alle Programme getestet, für die in `Releases/Windows` ein
 sein Launcher-Integrationstest bereits in der ersten Runde lief).
 
 Voraussetzungen: gebaute Releases in `Releases/Windows`, Node 20+, Windows mit PowerShell.
-Der Lauf dauert ca. 5–8 Minuten (davon ca. 2 × 50 s für das Entpacken von NeroCut).
+Der Lauf dauert ca. 6–9 Minuten. Der Launcher startet dabei mit eigenem Chromium-Profil
+(`%TEMP%/nero-launcher-suite/profile`), damit ein bereits laufender installierter Launcher den
+Test nicht über den Single-Instance-Schutz blockiert.
 
 ## Ablauf
 
@@ -52,9 +92,10 @@ Der Lauf dauert ca. 5–8 Minuten (davon ca. 2 × 50 s für das Entpacken von Ne
    - **Spiele & Programme:** fehlende Datei abgelehnt; Testprogramm mit Argumenten hinzufügen;
      gelistet; bearbeiten (Name, Art, Favorit, Argumente); Favorit zuerst; starten; läuft;
      Start gezählt; schließen; entfernen; unbekannte ID abgelehnt.
-4. **Aufräumen (immer, auch bei Fehlern):** Testprozesse beenden; Programme ohne Vorinstallation
+4. **Aufräumen (immer, auch bei Fehlern):** Testprozesse beenden (laufende Instanzen der getesteten
+   Programme werden dafür geschlossen; ein geöffneter Nero Launcher bleibt unberührt); Programme ohne Vorinstallation
    restlos entfernen (Deinstaller, Ordner, Registry, Desktop-Verknüpfungen); vorher installierte
-   Programme (hier NeroPrint) per Installer `/S` wiederherstellen; gesicherte Desktop-Verknüpfungen
+   Programme (alle, die vor dem Test installiert waren) per Installer `/S` wiederherstellen; gesicherte Desktop-Verknüpfungen
    zurückschreiben; Test-Suchordner und
    Backup-Ausschlussdatei löschen; leere Dokumentordner entfernen, die erst durch den Teststart
    angelegt wurden (z. B. `Dokumente/NeroEcosystem/NeroEdit`); neu erzeugte Backup-ZIPs löschen; AppData-Schnappschuss
@@ -69,6 +110,11 @@ Der Lauf dauert ca. 5–8 Minuten (davon ca. 2 × 50 s für das Entpacken von Ne
 - Exit-Code `0` nur, wenn alle Prüfungen bestanden und keine Testreste übrig sind.
 - `Tests/smoke/launcher-suite-result.json`: Zusammenfassung (ok, failures, leftovers, Dauer),
   Einzelprüfungen je Programm und Ergebnisse der Bereiche Pfad, Backup, Suche, Spiele & Programme.
+
+Hinweis: Bereits vor dem Test laufende Nero-Prozesse (z. B. ein geöffneter installierter Launcher)
+werden nicht beendet und nicht als Testrest gezählt; die Restprüfung vergleicht die Prozessliste
+mit dem Zustand vor dem Test. Der Test startet den Launcher mit eigenem Chromium-Profil im
+Temp-Ordner.
 - `Tests/smoke/suite.log`: Konsolenausgabe des Orchestrators (nicht versioniert).
 
 ## Dateien
@@ -78,7 +124,9 @@ Der Lauf dauert ca. 5–8 Minuten (davon ca. 2 × 50 s für das Entpacken von Ne
 | `run-launcher-suite.mjs` | Orchestrator: Vorbereiten, Launcher starten, Aufräumen, Prüfen, Ergebnis schreiben |
 | `launcher-suite.template.js` | Testskript im Launcher-Renderer; enthält den Platzhalter `const CFG = __NERO_TEST_CONFIG__;` (wird ersetzt) |
 | `launcher-suite-result.json` | Ergebnis des letzten Laufs |
-| `steps/`, `launcher-integration.js`, `Nero*.json` | Ältere Einzelschritt-Skripte und Smoke-Ergebnisse aus der ersten Runde |
+| `launcher-2.0-eval.js`, `NeroLauncher-2.0.json` | Smoke-Test Launcher 2.0 (Einstellungen, PC-Erkennung, Update-Center, Prüfsummen) und sein Ergebnis |
+| `NeroText.json`, `NeroTabelle.json`, `NeroNotizen.json`, `NeroSlides.json` | Unsichtbare Starttests der 2.0-Windows-Builds |
+| `steps/`, `launcher-integration.js` | Ältere Einzelschritt-Skripte aus der ersten Runde |
 
 Hinweis: Der Test startet bewusst echte Fenster (Electron-Apps, Testprogramm-Kopie) und beendet
 sie über den Launcher. Die Testprogramm-Kopie ist `mstsc.exe` (kein `charmap.exe`, weil dessen

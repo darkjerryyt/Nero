@@ -2,9 +2,14 @@
 const fs = require('fs');
 const fsp = fs.promises;
 const path = require('path');
+const os = require('os');
+const crypto = require('crypto');
 const { spawn, spawnSync } = require('child_process');
 const { createNeroApp } = require('./nero-main.cjs');
 const MANIFEST = require('./apps.cjs');
+const D = require('./discovery.cjs');
+const RELEASE_NOTES = require('./release-notes.cjs');
+const { createDiscoveryScanner } = require('./discovery-scan.cjs');
 
 const isWin = process.platform === 'win32';
 
@@ -450,7 +455,13 @@ createNeroApp({
 
     ipcMain.handle('nero:launcher:list', () => {
       const status = getStatus(true);
-      return { ...status, backups: listBackups(), extras: extrasWithStatus() };
+      return {
+        ...status,
+        backups: listBackups(),
+        extras: extrasWithStatus(),
+        launcherSettings: launcherSettings(),
+        checksumsAvailable: Object.keys(readChecksums()).length > 0,
+      };
     });
 
     // payload.path (Text) setzt den Ordner ohne Dialog – für Automatisierung/Tests.
@@ -635,9 +646,7 @@ createNeroApp({
       return { ok: false, error: `Deinstallation fehlgeschlagen (Exit ${rc ?? 'unbekannt'}).` };
     }
 
-    ipcMain.handle('nero:launcher:operate', async (_ev, payload) => {
-      const appId = payload && payload.appId;
-      const action = payload && payload.action; // install | update | repair | uninstall
+    async function performOperate(appId, action, installerOverride = null) {
       const appDef = MANIFEST.find((a) => a.id === appId);
       if (!appDef) return { ok: false, error: 'Unbekannte App' };
       if (!isWin) return { ok: false, error: 'Die Programmverwaltung ist nur unter Windows verfügbar.' };
@@ -678,7 +687,11 @@ createNeroApp({
           return { ok: false, error: `${appDef.name} läuft noch. Bitte zuerst schließen.` };
         }
         if (appDef.portable) {
-          const src = relDir && appDef.portableExe ? path.join(relDir, appDef.portableExe) : '';
+          const src = installerOverride && fs.existsSync(installerOverride)
+            ? installerOverride
+            : relDir && appDef.portableExe
+              ? path.join(relDir, appDef.portableExe)
+              : '';
           if (!src || !fs.existsSync(src)) {
             return { ok: false, error: `Portable Datei ${appDef.portableExe} fehlt im Release-Ordner.` };
           }
@@ -694,7 +707,11 @@ createNeroApp({
             return { ok: false, error: `Installation fehlgeschlagen: ${String((e && e.message) || e)}` };
           }
         }
-        const installer = appDef.installer && relDir ? path.join(relDir, appDef.installer) : '';
+        const installer = installerOverride && fs.existsSync(installerOverride)
+          ? installerOverride
+          : appDef.installer && relDir
+            ? path.join(relDir, appDef.installer)
+            : '';
         if (!installer || !fs.existsSync(installer)) {
           return { ok: false, error: `Installationspaket ${appDef.installer} fehlt im Release-Ordner (${relDir || 'nicht gesetzt'}).` };
         }
@@ -728,6 +745,27 @@ createNeroApp({
       }
 
       return { ok: false, error: 'Unbekannte Aktion' };
+    }
+
+    ipcMain.handle('nero:launcher:operate', async (_ev, payload) => {
+      const appId = payload && payload.appId;
+      const action = payload && payload.action;
+      const def = MANIFEST.find((a) => a.id === appId);
+      const before = def ? findApp(appId) : null;
+      const res = await performOperate(appId, action);
+      if (def) {
+        const after = res && res.ok ? findApp(appId) : null;
+        appendUpdateLog({
+          appId,
+          name: def.name,
+          action: String(action),
+          fromVersion: before ? before.installedVersion || null : null,
+          toVersion: after ? after.installedVersion || null : res && res.ok ? def.version : null,
+          ok: !!(res && res.ok),
+          message: (res && (res.message || res.error)) || '',
+        });
+      }
+      return res;
     });
 
     ipcMain.handle('nero:launcher:reveal', (_ev, payload) => {
@@ -763,7 +801,7 @@ createNeroApp({
       return { ok: true };
     });
 
-    ipcMain.handle('nero:launcher:backup', async () => {
+    async function performBackup() {
       try {
         ensureDir(backupDir());
         const now = new Date();
@@ -786,7 +824,9 @@ createNeroApp({
       } catch (e) {
         return { ok: false, error: String((e && e.message) || e) };
       }
-    });
+    }
+
+    ipcMain.handle('nero:launcher:backup', async () => performBackup());
 
     ipcMain.handle('nero:launcher:restore-backup', async (_ev, payload) => {
       const name = String((payload && payload.name) || '');
@@ -832,6 +872,598 @@ createNeroApp({
         }
       }
     });
+
+    /* ---------------- Launcher-Einstellungen, Update-Center, PC-Erkennung ---------------- */
+
+    function launcherSettings() {
+      const cfg = loadConfig();
+      const u = cfg.update || {};
+      const b = cfg.backup || {};
+      return {
+        notifications: cfg.notifications !== false,
+        splash: cfg.splash !== false,
+        startPage: ['home', 'apps', 'updates', 'discovery', 'projects', 'extras', 'backup'].includes(cfg.startPage) ? cfg.startPage : 'home',
+        updateCheck: ['manual', 'daily', 'weekly'].includes(u.check) ? u.check : 'manual',
+        autoInstall: !!u.autoInstall,
+        lastCheckedAt: typeof u.lastCheckedAt === 'number' ? u.lastCheckedAt : null,
+        autoBackup: !!b.auto,
+        backupDays: Math.min(30, Math.max(1, Number(b.days) || 7)),
+        scanExtended: !!cfg.scanExtended,
+        discoveryFolders: Array.isArray(cfg.discoveryFolders) ? cfg.discoveryFolders.filter((p) => typeof p === 'string') : [],
+      };
+    }
+
+    function notifySystem(title, body) {
+      try {
+        const { Notification } = require('electron');
+        if (Notification.isSupported()) new Notification({ title, body }).show();
+      } catch {
+        /* Benachrichtigungen sind optional */
+      }
+    }
+
+    ipcMain.handle('nero:launcher:settings-get', () => ({ ok: true, settings: launcherSettings() }));
+    ipcMain.handle('nero:launcher:settings-set', (_ev, payload) => {
+      const p = payload || {};
+      const cfg = loadConfig();
+      if (typeof p.notifications === 'boolean') cfg.notifications = p.notifications;
+      if (typeof p.splash === 'boolean') cfg.splash = p.splash;
+      if (typeof p.startPage === 'string' && ['home', 'apps', 'updates', 'discovery', 'projects', 'extras', 'backup'].includes(p.startPage)) {
+        cfg.startPage = p.startPage;
+      }
+      cfg.update = cfg.update || {};
+      if (['manual', 'daily', 'weekly'].includes(p.updateCheck)) cfg.update.check = p.updateCheck;
+      if (typeof p.autoInstall === 'boolean') cfg.update.autoInstall = p.autoInstall;
+      cfg.backup = cfg.backup || {};
+      if (typeof p.autoBackup === 'boolean') cfg.backup.auto = p.autoBackup;
+      if (p.backupDays != null) cfg.backup.days = Math.min(30, Math.max(1, Number(p.backupDays) || 7));
+      if (typeof p.scanExtended === 'boolean') cfg.scanExtended = p.scanExtended;
+      saveConfig(cfg);
+      return { ok: true, settings: launcherSettings() };
+    });
+
+    function updateLogFile() {
+      return path.join(dataDir(), 'update-log.json');
+    }
+
+    function readUpdateLog() {
+      try {
+        const raw = JSON.parse(fs.readFileSync(updateLogFile(), 'utf8'));
+        const entries = Array.isArray(raw && raw.entries) ? raw.entries : Array.isArray(raw) ? raw : [];
+        return { version: 1, entries: entries.filter((e) => e && typeof e === 'object').slice(0, 200) };
+      } catch {
+        return { version: 1, entries: [] };
+      }
+    }
+
+    function appendUpdateLog(entry) {
+      try {
+        const log = readUpdateLog();
+        log.entries.unshift({ ts: Date.now(), ...entry });
+        log.entries = log.entries.slice(0, 200);
+        ensureDir(dataDir());
+        const tmp = updateLogFile() + '.tmp';
+        fs.writeFileSync(tmp, JSON.stringify(log, null, 2), 'utf8');
+        fs.renameSync(tmp, updateLogFile());
+      } catch {
+        /* Protokoll ist optional */
+      }
+    }
+
+    function readChecksums() {
+      const rel = effectiveReleaseDir();
+      const candidates = rel ? [path.join(rel, 'SHA256SUMS.txt'), path.join(path.dirname(rel), 'SHA256SUMS.txt')] : [];
+      for (const f of candidates) {
+        try {
+          if (fs.existsSync(f)) return D.parseChecksums(fs.readFileSync(f, 'utf8'));
+        } catch {
+          /* nächste Datei versuchen */
+        }
+      }
+      return {};
+    }
+
+    async function sha256File(filePath) {
+      return await new Promise((resolve, reject) => {
+        const h = crypto.createHash('sha256');
+        const stream = fs.createReadStream(filePath);
+        stream.on('error', reject);
+        stream.on('data', (d) => h.update(d));
+        stream.on('end', () => resolve(h.digest('hex')));
+      });
+    }
+
+    const hashCache = new Map();
+    async function cachedSha256(filePath) {
+      try {
+        const stat = fs.statSync(filePath);
+        const key = `${filePath}|${stat.size}|${stat.mtimeMs}`;
+        if (hashCache.has(key)) return hashCache.get(key);
+        const hash = await sha256File(filePath);
+        hashCache.set(key, hash);
+        return hash;
+      } catch {
+        return null;
+      }
+    }
+
+    function rollbackCandidatesFor(appDef, currentVersion) {
+      const rel = effectiveReleaseDir();
+      if (!rel || !appDef) return [];
+      let files = [];
+      try {
+        files = fs.readdirSync(rel);
+      } catch {
+        files = [];
+      }
+      return D.rollbackCandidates(appDef, files, currentVersion)
+        .map((c) => ({ ...c, path: path.join(rel, c.file) }))
+        .filter((c) => {
+          try {
+            return fs.existsSync(c.path) && fs.statSync(c.path).isFile();
+          } catch {
+            return false;
+          }
+        });
+    }
+
+    async function updateCenterState() {
+      const status = getStatus(true);
+      const rel = effectiveReleaseDir();
+      const checksums = readChecksums();
+      const checksumsAvailable = Object.keys(checksums).length > 0;
+      const apps = status.apps.map((app) => {
+        const def = MANIFEST.find((a) => a.id === app.id);
+        const fileAvailable = !!(app.installerAvailable || app.portableAvailable);
+        const installerFile = fileAvailable ? (app.portable ? app.portableExe || null : app.installer || null) : null;
+        const installerVersion = installerFile ? D.installerVersionFromName(installerFile) || app.version : null;
+        const installedVersion = app.installed ? app.installedVersion || (app.source === 'portable-release' ? app.version : null) : null;
+        const latestVersion = app.version || installerVersion;
+        const updateAvailable = !!(app.installed && installedVersion && D.compareVersions(installedVersion, latestVersion) < 0);
+        const installAvailable = !app.installed && fileAvailable;
+        let stateKey = 'no-package';
+        if (updateAvailable) stateKey = 'update';
+        else if (app.installed) stateKey = 'current';
+        else if (installAvailable) stateKey = 'install';
+        else if (app.runnable) stateKey = 'portable';
+        const rollback = app.installed ? rollbackCandidatesFor(def || app, installedVersion) : [];
+        return {
+          appId: app.id,
+          name: app.name,
+          description: app.description,
+          accent: app.accent,
+          iconKey: app.iconKey,
+          installed: app.installed,
+          runnable: app.runnable,
+          running: app.running,
+          source: app.source,
+          installedVersion,
+          latestVersion,
+          installerFile,
+          installerVersion,
+          portable: !!app.portable,
+          installerAvailable: fileAvailable,
+          state: stateKey,
+          updateAvailable,
+          installAvailable,
+          checksumExpected: installerFile ? D.checksumFor(checksums, installerFile) : null,
+          checksumAvailable: !!(installerFile && D.checksumFor(checksums, installerFile)),
+          rollback: rollback.map((r) => ({ file: r.file, version: r.version })),
+          history: RELEASE_NOTES[app.id] || [],
+          exePath: app.exePath,
+        };
+      });
+      const ls = launcherSettings();
+      // Nero Launcher selbst (Selbst-Update aus dem Release-Ordner)
+      const selfFiles = [];
+      try {
+        for (const f of rel ? fs.readdirSync(rel) : []) {
+          if (/^NeroLauncher-Setup-\d+(?:\.\d+){1,3}\.exe$/i.test(f)) selfFiles.push(f);
+        }
+      } catch {
+        /* Release-Ordner fehlt */
+      }
+      selfFiles.sort((a, b) => D.compareVersions(D.installerVersionFromName(b), D.installerVersionFromName(a)));
+      const selfFile = selfFiles[0] || null;
+      const selfLatest = selfFile ? D.installerVersionFromName(selfFile) || app.getVersion() : app.getVersion();
+      const selfCurrent = app.getVersion();
+      const selfInstalled = path.basename(process.execPath).toLowerCase() === 'nerolauncher.exe';
+      const selfEntry = {
+        appId: 'nerolauncher',
+        name: 'Nero Launcher',
+        description: 'Zentrale Plattform – Selbst-Update aus dem Release-Ordner.',
+        accent: '#00FF00',
+        iconKey: 'launcher',
+        installed: true,
+        runnable: true,
+        running: true,
+        source: selfInstalled ? 'installer' : 'portable',
+        installedVersion: selfCurrent,
+        latestVersion: selfLatest,
+        installerFile: selfFile,
+        installerVersion: selfFile ? selfLatest : null,
+        portable: false,
+        installerAvailable: !!selfFile,
+        state: D.compareVersions(selfCurrent, selfLatest) < 0 ? 'update' : 'current',
+        updateAvailable: D.compareVersions(selfCurrent, selfLatest) < 0,
+        installAvailable: false,
+        checksumExpected: selfFile ? D.checksumFor(checksums, selfFile) : null,
+        checksumAvailable: !!(selfFile && D.checksumFor(checksums, selfFile)),
+        rollback: [],
+        history: RELEASE_NOTES.nerolauncher || [],
+        exePath: process.execPath,
+        selfUpdate: true,
+      };
+      return {
+        ok: true,
+        generatedAt: Date.now(),
+        releaseDir: rel,
+        releaseDirExists: releaseDirExists(),
+        checksumsAvailable,
+        apps: [selfEntry, ...apps],
+        history: readUpdateLog().entries,
+        schedule: { check: ls.updateCheck, autoInstall: ls.autoInstall, lastCheckedAt: ls.lastCheckedAt },
+        pendingUpdates: apps.filter((a) => a.updateAvailable).length,
+        installableCount: apps.filter((a) => a.installAvailable).length,
+      };
+    }
+
+    async function verifyPackage(payload) {
+      const p = payload || {};
+      const appDef = MANIFEST.find((a) => a.id === p.appId);
+      const isSelf = p.appId === 'nerolauncher';
+      if (!appDef && !isSelf) return { ok: false, error: 'Unbekannte App' };
+      const kind = p.kind === 'apk' ? 'apk' : 'installer';
+      let pathToCheck = null;
+      if (kind === 'apk') {
+        if (!appDef) return { ok: false, error: 'Für den Launcher gibt es keine APK-Prüfung.' };
+        const st = findApp(appDef.id);
+        pathToCheck = st && st.apkPath ? st.apkPath : null;
+      } else {
+        const rel = effectiveReleaseDir();
+        if (isSelf) {
+          let files = [];
+          try {
+            files = (rel ? fs.readdirSync(rel) : []).filter((f) => /^NeroLauncher-Setup-\d+(?:\.\d+){1,3}\.exe$/i.test(f));
+          } catch {
+            files = [];
+          }
+          files.sort((a, b) => D.compareVersions(D.installerVersionFromName(b), D.installerVersionFromName(a)));
+          if (rel && files[0]) pathToCheck = path.join(rel, files[0]);
+        } else {
+          const fname = appDef.portable ? appDef.portableExe : appDef.installer;
+          if (rel && fname) pathToCheck = path.join(rel, fname);
+        }
+      }
+      if (!pathToCheck || !fs.existsSync(pathToCheck)) {
+        return { ok: false, error: kind === 'apk' ? 'APK nicht gefunden.' : 'Installationspaket nicht gefunden.' };
+      }
+      const checksums = readChecksums();
+      const expected = D.checksumFor(checksums, path.basename(pathToCheck));
+      const actual = await cachedSha256(pathToCheck);
+      if (!actual) return { ok: false, error: 'Datei konnte nicht gelesen werden.' };
+      return {
+        ok: expected ? actual === expected : true,
+        verified: !!expected,
+        hasExpected: !!expected,
+        expected,
+        actual,
+        file: path.basename(pathToCheck),
+        path: pathToCheck,
+        message: expected
+          ? actual === expected
+            ? 'Prüfsumme stimmt.'
+            : 'Prüfsumme stimmt NICHT – Paket wurde verändert.'
+          : 'Keine Prüfsumme in SHA256SUMS.txt hinterlegt.',
+      };
+    }
+
+    ipcMain.handle('nero:launcher:verify-package', async (_ev, payload) => verifyPackage(payload));
+
+    ipcMain.handle('nero:launcher:update-center', async () => updateCenterState());
+
+    ipcMain.handle('nero:launcher:update-check', async (_ev, payload) => {
+      const p = payload || {};
+      const cfg = loadConfig();
+      cfg.update = cfg.update || {};
+      const schedule = ['manual', 'daily', 'weekly'].includes(cfg.update.check) ? cfg.update.check : 'manual';
+      const last = typeof cfg.update.lastCheckedAt === 'number' ? cfg.update.lastCheckedAt : 0;
+      const interval = schedule === 'daily' ? 86400000 : schedule === 'weekly' ? 7 * 86400000 : 0;
+      const due = p.force ? true : schedule === 'manual' ? false : !last || Date.now() - last >= interval;
+      const before = await updateCenterState();
+      if (!due) {
+        return { ok: true, due: false, checkedAt: last, pendingUpdates: before.pendingUpdates, updated: [], message: 'Die nächste planmäßige Prüfung ist noch nicht fällig.' };
+      }
+      cfg.update.lastCheckedAt = Date.now();
+      saveConfig(cfg);
+      const updated = [];
+      if (p.force !== true && schedule !== 'manual' && cfg.update.autoInstall && p.auto !== false) {
+        for (const a of D.batchUpdateTargets(before.apps)) {
+          const ver = await verifyPackage({ appId: a.appId, kind: 'installer' });
+          if (ver.hasExpected && !ver.ok) {
+            updated.push({ appId: a.appId, ok: false, message: 'Prüfsumme stimmt nicht – Update übersprungen.' });
+            continue;
+          }
+          const st = findApp(a.appId);
+          if (st && st.running) {
+            updated.push({ appId: a.appId, ok: false, message: `${a.name} läuft noch – Update übersprungen.` });
+            continue;
+          }
+          const result = await performOperate(a.appId, 'update');
+          const after = result.ok ? findApp(a.appId) : null;
+          appendUpdateLog({
+            appId: a.appId,
+            name: a.name,
+            action: 'auto-update',
+            fromVersion: a.installedVersion,
+            toVersion: result.ok ? after?.installedVersion || a.latestVersion : null,
+            ok: result.ok,
+            message: result.message || result.error || '',
+          });
+          updated.push({ appId: a.appId, ok: result.ok, message: result.message || result.error || '' });
+          if (cfg.notifications !== false) {
+            notifySystem('Nero Update-Center', result.ok ? `${a.name} wurde automatisch aktualisiert.` : `${a.name}: ${result.error || 'Update fehlgeschlagen.'}`);
+          }
+        }
+      }
+      return { ok: true, due: true, checkedAt: cfg.update.lastCheckedAt, pendingUpdates: before.pendingUpdates, updated };
+    });
+
+    // Startet den Installer eines neueren Launchers (Selbst-Update). Der Installer wird nur auf
+    // ausdrückliche Nutzeraktion über die Windows-Shell geöffnet; die laufende App bleibt unberührt.
+    ipcMain.handle('nero:launcher:run-self-update', async () => {
+      const rel = effectiveReleaseDir();
+      if (!rel) return { ok: false, error: 'Release-Ordner nicht gefunden.' };
+      let files = [];
+      try {
+        files = fs.readdirSync(rel).filter((f) => /^NeroLauncher-Setup-\d+(?:\.\d+){1,3}\.exe$/i.test(f));
+      } catch {
+        files = [];
+      }
+      files.sort((a, b) => D.compareVersions(D.installerVersionFromName(b), D.installerVersionFromName(a)));
+      const newest = files[0];
+      if (!newest) return { ok: false, error: 'Kein NeroLauncher-Installer im Release-Ordner gefunden.' };
+      if (D.compareVersions(app.getVersion(), D.installerVersionFromName(newest)) >= 0) {
+        return { ok: true, upToDate: true, message: 'Nero Launcher ist bereits aktuell.' };
+      }
+      const checksums = readChecksums();
+      const expected = D.checksumFor(checksums, newest);
+      if (expected) {
+        const actual = await cachedSha256(path.join(rel, newest));
+        if (!actual || actual !== expected) return { ok: false, error: `Prüfsumme von ${newest} stimmt nicht – Update abgebrochen.` };
+      }
+      const err = await shell.openPath(path.join(rel, newest));
+      if (err) return { ok: false, error: `Installer konnte nicht geöffnet werden: ${err}` };
+      return { ok: true, installer: newest, message: `Installer ${newest} wurde geöffnet. Bitte folge den Schritten und starte den Launcher danach neu.` };
+    });
+
+    ipcMain.handle('nero:launcher:update-all', async () => {
+      const state0 = await updateCenterState();
+      const targets = D.batchUpdateTargets(state0.apps);
+      if (!targets.length) return { ok: true, results: [], message: 'Alle Programme sind aktuell.' };
+      const results = [];
+      for (const a of targets) {
+        const ver = await verifyPackage({ appId: a.appId, kind: 'installer' });
+        if (ver.hasExpected && !ver.ok) {
+          results.push({ appId: a.appId, name: a.name, ok: false, message: 'Prüfsumme stimmt nicht – Update übersprungen.' });
+          continue;
+        }
+        const st = findApp(a.appId);
+        if (st && st.running) {
+          results.push({ appId: a.appId, name: a.name, ok: false, message: `${a.name} läuft noch.` });
+          continue;
+        }
+        const result = await performOperate(a.appId, 'update');
+        const after = result.ok ? findApp(a.appId) : null;
+        appendUpdateLog({
+          appId: a.appId,
+          name: a.name,
+          action: 'update',
+          fromVersion: a.installedVersion,
+          toVersion: result.ok ? after?.installedVersion || a.latestVersion : null,
+          ok: result.ok,
+          message: result.message || result.error || '',
+        });
+        results.push({ appId: a.appId, name: a.name, ok: result.ok, message: result.message || result.error || '' });
+      }
+      return { ok: results.every((r) => r.ok), results };
+    });
+
+    ipcMain.handle('nero:launcher:rollback', async (_ev, payload) => {
+      const p = payload || {};
+      const appDef = MANIFEST.find((a) => a.id === p.appId);
+      if (!appDef) return { ok: false, error: 'Unbekannte App' };
+      if (!isWin) return { ok: false, error: 'Rollback ist nur unter Windows verfügbar.' };
+      const st = findApp(appDef.id);
+      if (!st || !st.installed) return { ok: false, error: `${appDef.name} ist nicht installiert.` };
+      if (st.running) return { ok: false, error: `${appDef.name} läuft noch. Bitte zuerst schließen.` };
+      const candidates = rollbackCandidatesFor(appDef, st.installedVersion || null);
+      if (!candidates.length) return { ok: false, error: 'Keine frühere Installationsdatei im Release-Ordner gefunden.' };
+      const chosen = p.file ? candidates.find((c) => c.file.toLowerCase() === String(p.file).toLowerCase()) : candidates[0];
+      if (!chosen) return { ok: false, error: 'Die gewählte Rollback-Datei ist nicht verfügbar.' };
+      if (p.version && D.compareVersions(String(p.version), chosen.version) !== 0) {
+        return { ok: false, error: 'Version und Datei passen nicht zusammen.' };
+      }
+      const checksums = readChecksums();
+      const expected = D.checksumFor(checksums, chosen.file);
+      if (expected) {
+        const actual = await cachedSha256(chosen.path);
+        if (!actual || actual !== expected) {
+          return { ok: false, error: `Prüfsumme von ${chosen.file} stimmt nicht – Rollback abgebrochen.` };
+        }
+      }
+      const fromVersion = st.installedVersion || null;
+      const res = await performOperate(appDef.id, 'install', chosen.path);
+      const after = res.ok ? findApp(appDef.id) : null;
+      appendUpdateLog({
+        appId: appDef.id,
+        name: appDef.name,
+        action: 'rollback',
+        fromVersion,
+        toVersion: res.ok ? after?.installedVersion || chosen.version : null,
+        ok: res.ok,
+        message: res.ok ? `Rollback auf ${chosen.version} (${chosen.file})` : res.error || '',
+      });
+      return res.ok
+        ? { ok: true, version: chosen.version, file: chosen.file, message: `Rollback erfolgreich: ${appDef.name} ${chosen.version} ist installiert.` }
+        : res;
+    });
+
+    ipcMain.handle('nero:launcher:device-info', () => {
+      let disk = null;
+      try {
+        const st = typeof fs.statfsSync === 'function' ? fs.statfsSync((process.env.SystemDrive || 'C:') + '\\') : null;
+        if (st) disk = { free: Number(st.bavail) * Number(st.bsize), total: Number(st.blocks) * Number(st.bsize) };
+      } catch {
+        /* Laufwerksinfo ist optional */
+      }
+      const cpus = os.cpus();
+      return {
+        ok: true,
+        hostname: os.hostname(),
+        platformLabel: process.platform === 'win32' ? 'Windows' : process.platform,
+        osVersion: os.release(),
+        arch: process.arch,
+        cpuModel: (cpus[0] || {}).model || '',
+        cpuCount: cpus.length,
+        totalMem: os.totalmem(),
+        freeMem: os.freemem(),
+        uptime: os.uptime(),
+        systemDrive: process.env.SystemDrive || 'C:',
+        disk,
+        dataDir: dataDir(),
+        docsDir: docsRoot(),
+      };
+    });
+
+    ipcMain.handle('nero:launcher:autostart-get', () => {
+      if (!isWin) return { ok: true, supported: false, enabled: false };
+      try {
+        return { ok: true, supported: true, enabled: !!app.getLoginItemSettings().openAtLogin };
+      } catch (e) {
+        return { ok: false, supported: true, enabled: false, error: String((e && e.message) || e) };
+      }
+    });
+
+    ipcMain.handle('nero:launcher:autostart-set', (_ev, payload) => {
+      if (!isWin) return { ok: false, supported: false, error: 'Autostart ist nur unter Windows verfügbar.' };
+      const enabled = !!(payload && payload.enabled);
+      try {
+        app.setLoginItemSettings({ openAtLogin: enabled, path: process.execPath, args: [] });
+        const settings = app.getLoginItemSettings();
+        return { ok: true, supported: true, enabled: !!settings.openAtLogin };
+      } catch (e) {
+        return { ok: false, supported: true, error: String((e && e.message) || e) };
+      }
+    });
+
+    /* PC-Erkennung (inkl. Nero Launcher selbst) */
+    const launcherSelf = {
+      id: 'nerolauncher',
+      name: 'Nero Launcher',
+      productName: 'NeroLauncher',
+      packageName: 'app.nero.launcher',
+      version: app.getVersion(),
+      installer: `NeroLauncher-Setup-${app.getVersion()}.exe`,
+      apk: `NeroLauncher-${app.getVersion()}-android.apk`,
+      extensions: [],
+      portable: false,
+      description: 'Zentrale Plattform',
+    };
+    const discovery = createDiscoveryScanner({
+      manifest: [launcherSelf, ...MANIFEST],
+      getConfig: loadConfig,
+      docsRoot,
+      dataDir,
+      backupDir,
+      effectiveReleaseDir,
+    });
+
+    ipcMain.handle('nero:launcher:discovery-start', async (_ev, payload) => {
+      if (!isWin) return { ok: false, error: 'Der PC-Scan ist nur unter Windows verfügbar.' };
+      const p = payload || {};
+      const cfg = loadConfig();
+      return discovery.start({
+        extended: p.extended != null ? !!p.extended : !!cfg.scanExtended,
+        includeExternal: !!p.includeExternal,
+      });
+    });
+
+    ipcMain.handle('nero:launcher:discovery-status', () => ({ ok: true, ...discovery.status() }));
+    ipcMain.handle('nero:launcher:discovery-cancel', () => discovery.cancel());
+
+    ipcMain.handle('nero:launcher:discovery-folders-pick', async () => {
+      const res = await dialog.showOpenDialog({
+        title: 'Zusätzlichen Ordner für den PC-Scan wählen',
+        properties: ['openDirectory'],
+      });
+      if (res.canceled || !res.filePaths.length) return { cancelled: true };
+      const dir = res.filePaths[0];
+      const cfg = loadConfig();
+      const folders = Array.isArray(cfg.discoveryFolders) ? cfg.discoveryFolders : [];
+      if (!folders.some((f) => f.toLowerCase() === dir.toLowerCase())) folders.push(dir);
+      cfg.discoveryFolders = folders;
+      saveConfig(cfg);
+      return { ok: true, path: dir, folders: cfg.discoveryFolders, settings: launcherSettings() };
+    });
+
+    ipcMain.handle('nero:launcher:discovery-folders-remove', (_ev, payload) => {
+      const dir = String((payload && payload.path) || '');
+      const cfg = loadConfig();
+      cfg.discoveryFolders = (Array.isArray(cfg.discoveryFolders) ? cfg.discoveryFolders : []).filter(
+        (f) => f.toLowerCase() !== dir.toLowerCase(),
+      );
+      saveConfig(cfg);
+      return { ok: true, folders: cfg.discoveryFolders, settings: launcherSettings() };
+    });
+
+    ipcMain.handle('nero:launcher:discovery-register', async (_ev, payload) => {
+      const p = payload || {};
+      if (p.appId === 'nerolauncher') {
+        return { ok: true, alreadyIntegrated: true, message: 'Nero Launcher ist bereits aktiv.' };
+      }
+      const def = MANIFEST.find((a) => a.id === p.appId);
+      if (!def) return { ok: false, error: 'Unbekannte App' };
+      const scanned = discovery.status().result;
+      const found = scanned && Array.isArray(scanned.apps) ? scanned.apps.find((a) => a.appId === def.id) : null;
+      if (!found) return { ok: false, error: 'Kein Scan-Ergebnis vorhanden. Bitte zuerst scannen.' };
+      const exePaths = Array.isArray(found.exePaths) ? found.exePaths : [];
+      const chosen = p.exePath
+        ? exePaths.find((x) => x.toLowerCase() === String(p.exePath).toLowerCase())
+        : exePaths[0];
+      if (!chosen) return { ok: false, error: `Die gewählte Datei wurde im Scan nicht als ${def.name} bestätigt.` };
+      if (!fs.existsSync(chosen)) return { ok: false, error: 'Programmdatei nicht mehr vorhanden.' };
+      if (!/\.exe$/i.test(chosen)) return { ok: false, error: 'Nur .exe-Dateien können registriert werden.' };
+      const st = findApp(def.id);
+      if (st && st.runnable && st.installed) {
+        return { ok: true, alreadyIntegrated: true, exePath: st.exePath, message: `${def.name} ist bereits eingebunden (${st.exePath}).` };
+      }
+      const cfg = loadConfig();
+      cfg.paths = cfg.paths || {};
+      cfg.paths[def.id] = chosen;
+      saveConfig(cfg);
+      invalidate();
+      return { ok: true, exePath: chosen, message: `${def.name} wurde in den Launcher aufgenommen: ${chosen}` };
+    });
+
+    /* Automatisches Backup (optional, Einstellungen -> Backup) */
+    const autoBackupTimer = setTimeout(async () => {
+      try {
+        const cfg = loadConfig();
+        const b = cfg.backup || {};
+        if (!b.auto) return;
+        const days = Math.min(30, Math.max(1, Number(b.days) || 7));
+        const newest = listBackups()[0] || null;
+        if (newest && Date.now() - newest.updatedAt < days * 86400000) return;
+        const res = await performBackup();
+        if (cfg.notifications !== false) {
+          notifySystem('Nero Launcher', res.ok ? 'Automatisches Backup wurde erstellt.' : `Automatisches Backup fehlgeschlagen: ${res.error || ''}`);
+        }
+      } catch {
+        /* Automatisches Backup darf den Start nie stören */
+      }
+    }, 4000);
+    if (autoBackupTimer && typeof autoBackupTimer.unref === 'function') autoBackupTimer.unref();
 
     /* ---------------- Spiele & Programme (frei hinzufügbare Starts) ---------------- */
 

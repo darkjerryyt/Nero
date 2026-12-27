@@ -23,6 +23,7 @@ export interface EditorHandle {
 
 interface Props {
   trackChanges: boolean;
+  readOnly?: boolean;
   onChange: () => void;
   onSelection: () => void;
 }
@@ -33,6 +34,8 @@ const Editor = forwardRef<EditorHandle, Props>(function Editor(props, ref) {
   const changeRef = useRef(props.onChange);
   const selectionRef = useRef(props.onSelection);
   const lastRange = useRef<Range | null>(null);
+  const readOnlyRef = useRef(!!props.readOnly);
+  readOnlyRef.current = !!props.readOnly;
   trackRef.current = props.trackChanges;
   changeRef.current = props.onChange;
   selectionRef.current = props.onSelection;
@@ -121,6 +124,10 @@ const Editor = forwardRef<EditorHandle, Props>(function Editor(props, ref) {
     };
 
     const onBeforeInputNative = (ev: Event) => {
+      if (readOnlyRef.current) {
+        ev.preventDefault();
+        return;
+      }
       if (!trackRef.current) return;
       const e = ev as InputEvent;
       const type = e.inputType || '';
@@ -156,12 +163,17 @@ const Editor = forwardRef<EditorHandle, Props>(function Editor(props, ref) {
   }, []);
 
   const handleInput = () => {
+    if (props.readOnly) return;
     changeRef.current();
   };
 
   const handlePaste = (e: React.ClipboardEvent<HTMLDivElement>) => {
     const el = elRef.current;
     if (!el) return;
+    if (props.readOnly) {
+      e.preventDefault();
+      return;
+    }
     const cd = e.clipboardData;
     if (!cd) return;
     e.preventDefault();
@@ -199,7 +211,7 @@ const Editor = forwardRef<EditorHandle, Props>(function Editor(props, ref) {
     <div
       ref={elRef}
       className="nero-paper-content nero-editor"
-      contentEditable
+      contentEditable={!props.readOnly}
       suppressContentEditableWarning
       spellCheck
       lang="de"

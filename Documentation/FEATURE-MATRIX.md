@@ -1,143 +1,199 @@
-# Funktionsmatrix und Teststatus
+# Funktionsmatrix – NERO ECOSYSTEM 2.0
 
-Legende:
-- **A** = implementiert und durch automatisierte Tests abgedeckt (Logik/Format/DOM)
-- **B** = implementiert und gebaut (Windows-Installer und/oder APK), aber nur unsichtbarer Starttest
-- **H** = auf echter Hardware/Gerät getestet (nicht zutreffend, wo leer)
-- **–** = nicht implementiert
+Statusangaben:
+- **Vollständig** – implementiert und durch automatisierte Tests (Logik/Format/DOM), Build und/oder Starttest belegt.
+- **Teilweise** – implementiert, aber mit klar benannten Einschränkungen oder nur teilweise geprüft.
+- **Geplant** – nicht umgesetzt, nur als Vorhaben dokumentiert.
+- **Nicht unterstützt** – bewusst nicht umgesetzt (z. B. wegen Plattformgrenzen oder Offline-Prinzip).
 
-> Es wurde kein Android-Gerät/Emulator gestartet und keine Oberfläche visuell durchgeklickt.
-> „A/B“ heißt daher: Code vorhanden, Logik getestet, Build vorhanden, Bedienung im Fenster nicht
-> von einem Menschen geprüft. „Integrationstest“ meint den automatisierten Launcher-Test
-> (`Tests/smoke/run-launcher-suite.mjs`), der die echte IPC des verpackten Launchers nutzt.
+> **Für alle Oberflächen gilt:** Es fand keine visuelle Sichtprüfung durch einen Menschen statt.
+> „Vollständig“ bei UI-Funktionen heißt: Code vorhanden, Typprüfung grün, Logik-/DOM-Tests grün,
+> Build und unsichtbarer Starttest bestanden, im Launcher-Smoke geprüft soweit dort abgedeckt.
+> **Android:** APKs sind gebaut und signiert, aber nicht auf Gerät/Emulator gestartet.
+> **Office-Interoperibilität:** DOCX/XLSX/PPTX/ODT wurden gegen die eigene Implementierung getestet,
+> nicht gegen Microsoft Office oder LibreOffice.
 
-## Nero Launcher
+## Nero Shared Core
 
 | Funktion | Status | Nachweis / Hinweis |
 | --- | --- | --- |
-| Dashboard, Kacheln, Versionen, Status, Favoriten, Neuigkeiten | A, B | 5 Manifest-Tests, Smoke-Test (gerenderte Oberfläche), Sichtprüfung nicht erfolgt |
-| Projektverwaltung (Verlauf aller Apps, öffnen, Favorit, entfernen, löschen) | B | nutzt Shared-Verlauf; Öffnen per `--open/--recent` implementiert; nicht mit echten App-Dateien durchgeklickt |
-| Dateisuche im Nero-Ordner | A/B | Integrationstest: findet Testdateien der Endungen `.nerotext`, `.xlsx`, `.neronotizen`, `.pptx`, `.neroedit`, `.stl`, `.nerocut` inkl. Unterordner, ordnet sie den Programmen zu, überspringt `Backups`, keine Treffer bei unbekanntem Begriff |
-| Installieren | A/B | Integrationstest: NeroTabelle, NeroNotizen, NeroSlides, NeroPrint, NeroEdit über den Launcher installiert (je ca. 18–31 s), NeroCut als portable Kopie unter `%LOCALAPPDATA%\Programs\NeroCut` plus Desktop-Verknüpfung |
-| Starten | A/B | Integrationstest: alle sechs Programme gestartet; Prozess und sichtbares Hauptfenster erkannt (`windowOpen`), bei NeroCut erst nach dem Entpacken (ca. 45–60 s) |
-| Schließen | A/B | Integrationstest: alle sechs freundlich geschlossen (`CloseMainWindow`), Prozess danach beendet |
-| Reparieren | A/B | früherer End-to-End-Test mit NeroText (Deinstallation + Neuinstallation, 36 s); in der aktuellen Suite nicht enthalten |
-| Aktualisieren | A/B | gleicher Mechanismus wie Reparatur, früherer Test mit NeroText (30 s) |
-| Deinstallieren | A/B | Integrationstest: alle sechs deinstalliert, danach nicht mehr installiert; bei NeroCut zusätzlich Desktop-Verknüpfung entfernt; NSIS-Ordner/Reste bereinigt |
-| Release-Ordner wählen | A/B | Integrationstest: ungültiger Ordner abgelehnt, gültiger Ordner gesetzt und aktiv; Dialog-Variante (Ordnerauswahl) nicht automatisiert |
-| Pfad wählen (eigener Programm-Pfad) | A/B | Integrationstest: ungültige Datei abgelehnt, eigener Pfad (portable NeroCut-Release) gesetzt, Start, Fenster, Schließen, zurücksetzen; Dialog-Variante nicht automatisiert |
-| „Im Ordner zeigen“ | B | `shell.showItemInFolder`, nicht automatisiert geprüft |
-| Backup erstellen/wiederherstellen | A/B | Integrationstest: Backup erstellt und gelistet, Testwert geändert, wiederhergestellt (Wert zurückgesetzt), Pfad-Ausbruch und unbekanntes Backup abgelehnt |
-| Spiele & Programme (eigene Spiele/Programme) | A/B | Integrationstest mit einer `mstsc.exe`-Kopie als Testprogramm: Datei fehlt → abgelehnt; hinzufügen mit Argumenten in Anführungszeichen; gelistet; bearbeiten (Name, Art, Favorit, Argumente); Favorit zuerst; starten; läuft; Start gezählt; schließen; entfernen; unbekannte ID abgelehnt. Oberfläche nicht visuell geprüft |
-| „Beenden erzwingen“ (Programme und Spiele) | B | Force-Pfad implementiert (taskkill), nicht separat automatisiert geprüft |
-| Einstellungen/Theme/Akzent/Favoriten | A/B | Shared-Settings-Logik + Smoke-Test; Speichern nicht separat getestet |
-| Android: Apps erkennen/öffnen | B | über `NeroAndroid.isAppInstalled/openApp`; nicht auf Gerät getestet |
-| Android: Programmverwaltung/Backup/Spiele & Programme | – | bewusst nicht (manuelle APK-Installation; Desktop-Funktionen) |
-| Android: Verlauf anderer Apps im Launcher | – | WebView-Speicher sind je App getrennt |
+| Designsystem (`theme.css`), dunkel/hell, Neon-Grün #00FF00 | Vollständig | von allen Apps genutzt |
+| Benutzerprofil, Einstellungen, Theme, Akzent, Favoriten | Vollständig | Shared-Tests + Launcher-Smoke |
+| Verlauf, Favoriten, Autosave, Dateicontainer, Logging | Vollständig | Shared-Tests |
+| Diagramm-Renderer für 7 Typen (`bar`, `barh`, `line`, `area`, `pie`, `doughnut`, `scatter`), Datenbeschriftung, Trendlinie | Vollständig | Unit-Tests in NeroTabelle/NeroSlides |
+| Dokumentenschutz AES-256-GCM/PBKDF2 (`secure.ts`) | Vollständig | Unit-Tests (NeroText/NeroNotizen) |
+| Benachrichtigungen (System + in-App) | Teilweise | in Launcher/Apps implementiert; System-Notification nicht automatisiert geprüft |
+| Geräteverwaltung | Teilweise | Geräteinfo im Launcher; keine geräteübergreifende Synchronisation |
+| Update-Engine, Discovery, Backup | Teilweise | im Launcher umgesetzt; Updates nur aus lokalem Ordner, kein Online-Download |
+| Gemeinsame Bearbeitung / Echtzeit-Kollaboration | Geplant | nicht umgesetzt (Offline-Prinzip) |
+| Cloud-Konto, Telemetrie, kostenpflichtige APIs | Nicht unterstützt | bewusst ausgeschlossen |
 
-## NeroText
+## Nero Launcher 2.0
 
-| Funktion | Status |
-| --- | --- |
-| Eigenes Format `.nerotext`, Pack/Unpack, Fehlerfälle | A |
-| Rich-Text-Editor (Schrift, Größe, Farbe, B/I/U/S, Ausrichtung, Abstand, Vorlagen, Überschriften, Listen, Einzug) | A/B (DOM-/Logiktests, Build, Smoke) |
-| Tabellen, Bilder, Linien, Seitenumbruch | A/B |
-| Kopf-/Fußzeile, Seitenzahlen, Seitenränder/-format, Vorschau | A/B |
-| Inhaltsverzeichnis | A/B (Seitenzahlen bei Vorschau/PDF aktualisiert; Einträge nicht klickbar) |
-| Suchen und Ersetzen | A |
-| Kommentare | A |
-| Änderungsverfolgung (`<ins>/<del>`, annehmen/ablehnen) | A (deckt nicht jede Sonderaktion/IME ab) |
-| Rechtschreibprüfung | B (System-/Chromium-Spellcheck, kein eigenes Wörterbuch) |
-| PDF-Export | B (Druck-HTML getestet, Ausgabe über Electron printToPDF nicht manuell geöffnet) |
-| DOCX-Export/Import | A (Roundtrip-Tests; kein Vergleich mit MS Word) |
-| Diagramm-Import `.nerochart.json` | – |
-| Autosave/Wiederherstellung, Verlauf, Startargumente | A/B |
-| Windows-Installer, Android-APK | B (beide gebaut; auf Gerät nicht installiert) |
+| Funktion | Status | Nachweis / Hinweis |
+| --- | --- | --- |
+| Markenauftritt: Logo, Graphit/Schwarz + Neon-Grün, helle Variante, Splashscreen, Sidebar, Topbar, Statusleiste | Vollständig (nicht visuell geprüft) | Smoke: Oberfläche rendert, keine JS-Fehler; 63/63 Eval-Prüfungen |
+| Dashboard (Begrüßung, Schnellaktionen, Kennzahlen, Favoriten, Programmstatus, Updates, Speicher, Neuigkeiten) | Vollständig (nicht visuell geprüft) | Daten aus echter IPC; Oberfläche nicht gesichtet |
+| Kommandosuche Strg+K (Navigation, Programme, Projekte, Extras, Dateien, Aktionen) | Vollständig (nicht visuell geprüft) | implementiert; nicht per Tastatur automatisiert getestet |
+| Programmseiten (Öffnen, Schließen, Status, Version, letzte Projekte, Update, Reparatur, Pfad, Deinstallation, Favorit, Changelog) | Teilweise | Aktionen nutzen dieselbe geprüfte IPC wie die Programmliste; Detailseite nicht separat durchgeklickt |
+| Programmverwaltung (Installieren, Starten, Schließen, Aktualisieren, Reparieren, Deinstallieren, Pfad wählen) | Vollständig | End-to-End-Suite: Installation, Start, Fenster, Schließen, Deinstallation je Programm; Reparatur/Aktualisieren gleicher Mechanismus, in dieser Suite nicht enthalten |
+| „Im Ordner zeigen“ / „Beenden erzwingen“ | Teilweise | implementiert, nicht automatisiert geprüft |
+| Spiele & Programme (hinzufügen, bearbeiten, Favorit, starten, schließen, entfernen) | Vollständig | End-to-End-Suite (14 Prüfungen) |
+| Projekte: Verlauf, Favoriten, entfernen, löschen, Filter | Vollständig (nicht visuell geprüft) | Shared-Verlauf; Öffnen per `--open/--recent`; nicht mit echten App-Dateien durchgeklickt |
+| Dateisuche im Nero-Ordner | Vollständig | Suite: Testdateien gefunden und zugeordnet, Backups ausgeschlossen |
+| Backup erstellen/wiederherstellen (ersetzend) | Vollständig | Suite (9 Prüfungen) |
+| Automatisches Backup nach Tagen | Teilweise | implementiert (Timer 4 s nach Start); nicht automatisiert getestet |
+| **PC Discovery:** Schnellscan (Registry, Installationsordner, Verknüpfungen, Pakete) | Vollständig | Launcher-Smoke: 8/8 Programme erkannt, Quellen, Versionen, Pakete, keine Fehlzuordnung; keine Datei geändert |
+| **PC Discovery:** erweiterter Laufwerksscan, weitere Laufwerke, Zusatzordner, Abbruch, Fortschritt | Teilweise | implementiert (Caps, Skip-Liste, Abbruch); nicht im Smoke durchlaufen (zu langsam) |
+| **PC Discovery:** Projekte/Konfiguration/Backups zählen | Vollständig | Launcher-Smoke |
+| **PC Discovery:** „In Launcher übernehmen“ | Teilweise | implementiert (nur bestätigte Pfade, nur wenn nicht installiert, `nerolauncher` → bereits integriert, unbekannte App abgelehnt); Übernahme eines echten Zweitpfads nicht im Smoke getestet |
+| **PC Discovery:** Duplikate, beschädigte Einträge, unbestätigte Funde | Vollständig | Logik + Unit-Tests; Smoke: 0 unbestätigt nach Metadatenkorrektur |
+| **Update-Center:** Übersicht, Changelog, Updateplanung, Verlauf | Vollständig | Smoke: 8 Einträge, Prüfsummen, Rollback-Kandidaten, Verlauf lesbar |
+| **Update-Center:** Prüfsummenprüfung (SHA-256) | Vollständig | Smoke: `verify-package` NeroText „Prüfsumme stimmt“; fehlende Prüfsumme erlaubt Update, falsche bricht ab (Logik + Unit-Tests) |
+| **Update-Center:** Einzel-/Sammelupdate | Teilweise | Update-Pfad real ausgeführt (4 Apps von 1.0.0 auf 2.0.0 still aktualisiert); Sammel- und Auto-Update schließen den Launcher aus (Unit-Test `batchUpdateTargets`); im regulären Smoke wird `update-all` ohne ausstehende Updates getestet |
+| **Update-Center:** Rollback auf frühere Version | Teilweise | Kandidatenfindung (nur ältere Versionen, Unit-Test) + Validierung + Prüfsumme getestet; echte Rückstufung nicht im Smoke (würde installierte Version ändern) |
+| **Update-Center:** Launcher-Selbstupdate | Teilweise | öffnet den neuesten Installer nach Prüfsummenprüfung; Smoke: „bereits aktuell“ (kein Installer geöffnet); Installation selbst nicht automatisiert |
+| **Update-Center:** automatische Prüfung täglich/wöchentlich, optional Auto-Installation | Teilweise | implementiert, inaktiv bei „manuell“, Launcher wird nie automatisch ersetzt (Unit-Test); nicht über Zeitsprung getestet |
+| **Update-Center:** Online-Download mit Wiederaufnahme | Geplant | nicht umgesetzt (Offline-Prinzip; Pakete aus lokalem Release-Ordner) |
+| Einstellungen: Profil, Theme, Akzent, Startseite, Splash, Updateverhalten, Benachrichtigungen, Speicherorte, Datenschutz, Scan-Ordner, Backup-Plan | Vollständig | Smoke: `settings-set/get` inkl. Wiederherstellung und Ungültig-Prüfung |
+| Autostart mit Windows | Teilweise | `autostart-get/set` implementiert; Status im Smoke gelesen, Setzen nicht getestet (würde Registry ändern) |
+| Geräteübersicht | Vollständig | Smoke: Hostname, CPU-Kerne, RAM, Laufwerk, Pfade |
+| Sprache | Teilweise | Oberfläche nur Deutsch; Umschaltung „Weitere Sprachen“ geplant |
+| Android: installierte Nero-Apps erkennen und öffnen | Teilweise | über `NeroAndroid`; nicht auf Gerät getestet |
+| Android: Installer-Verwaltung, PC-Erkennung, Update-Center, Backup, Autostart | Nicht unterstützt | Windows-Funktionen; auf Android manuelle APK-Installation |
 
-## NeroTabelle
+## NeroText 2.0
 
-| Funktion | Status |
-| --- | --- |
-| Formel-Engine (Bezüge, Bereiche, Blätter, Operatoren, Zyklus, Fehler, ~45 Funktionen inkl. SUMME/MITTELWERT/WENN/SVERWEIS/XVERWEIS) | A (38 Tests) |
-| Raster, Auswahl, Tastatur, Formelleiste, Kopieren/Einfügen, Undo/Redo | B |
-| Formatierung, Rahmen, Zahlenformate, Spalten-/Zeilengröße, Verbinden, Einfügen/Löschen | B |
-| Sortieren, AutoFilter | A/B (Logiktests) |
-| Bedingte Formatierung, Datenvalidierung | A/B |
-| Diagramme (Balken/Linie/Kreis), Export `.nerochart.json`/SVG/PNG, Import | A/B |
-| Pivot-Tabellen (Zeile/Spalte/Wert, Summe/Anzahl/Mittelwert/Min/Max) | A/B |
-| `.nerotabelle`, XLSX-Import/-Export, CSV | A (Roundtrip-Tests; kein Vergleich mit MS Excel) |
-| Druckansicht/PDF | B |
-| Autosave, Verlauf, Startargumente | B |
-| Bekannte Lücken | Formeln werden bei Sortieren/Strukturänderungen nicht angepasst; Außenrahmen pro Zelle; XLSX-Import ohne geteilte Formeln/Diagramme/Pivots/Validierung |
+| Funktion | Status | Nachweis / Hinweis |
+| --- | --- | --- |
+| Mehrseitige Dokumente, Seitenumbrüche, Abschnittsumbrüche, Hoch-/Querformat, eigene Ränder, Spalten, Spaltenumbrüche | Vollständig (Logik/Tests) | Abschnittsmodell + Tests; Oberfläche nicht visuell geprüft |
+| Kopf-/Fußzeile, erste/gerade/ungerade Seite, Seitenzahlen und -formate | Vollständig | Tests |
+| Wasserzeichen, Seitenhintergrund, Seitenrahmen | Vollständig | Tests; DOCX-Export/-Import ohne Abschnitte/Wasserzeichen/Rahmen (Teilweise) |
+| Schriftbibliothek/-verwaltung, Zeichen-/Zeilen-/Absatzabstand, Einzüge, Tabstopps | Vollständig | vorhandene + neue Tests; Systemschriften |
+| Absatzrahmen/-schattierung, Formatvorlagen, eigene Formatvorlagen, Dokumentdesigns, Format übertragen | Vollständig | Tests zu eigenen Vorlagen/Designs |
+| Erweiterte Listen, mehrstufige Nummerierungen, eigene Nummerierungsformate, Textfelder, Formen, WordArt-ähnliche Gestaltung | Teilweise | Grundfunktionen vorhanden; nicht jede Sonderform im Detail getestet |
+| Tabellen (verbinden/teilen, Vorlagen, automatische Formatierung) | Vollständig | Tests |
+| Bilder (frei positionieren, Zuschnitt, Korrekturen, Transparenz, Rahmen, Effekte), Formen, Diagramme, SVG, Gleichungen, Sonderzeichen, eingebettete Dateien | Teilweise | Vorhandenes aus 1.0 + Erweiterungen; Gleichungen/Gleichungseditor nicht als vollständiger Formeleditor umgesetzt |
+| Hyperlinks, Lesezeichen, Querverweise, Beschriftungen, Index/Stichwortverzeichnis | Teilweise | Hyperlinks, Beschriftungen, Abbildungs-/Tabellenverzeichnis vorhanden; Index und Querverweise nur teilweise/teilweise geplant |
+| Inhaltsverzeichnis, Abbildungs-/Tabellen-/Literaturverzeichnis | Vollständig | Tests |
+| Fuß-/Endnoten (DOCX-Roundtrip), Quellenverwaltung APA/MLA/Chicago | Vollständig | Tests |
+| Gliederungsansicht, Dokumentstruktur | Teilweise | Struktur vorhanden, Gliederungsansicht eingeschränkt |
+| Änderungsverfolgung, annehmen/ablehnen, Dokumente vergleichen/zusammenführen | Vollständig | Tests (Vergleich/Zusammenführung neu) |
+| Serienbrief (CSV/JSON, `{{Feld}}`), personalisierte Dokumente | Vollständig | Tests |
+| Briefumschläge und Etiketten | Geplant | nicht umgesetzt |
+| Formulare/Formularfelder, Bearbeitungsrechte | Teilweise | Schreibschutz/Passwortschutz vorhanden; Formularfelder nicht umgesetzt |
+| Passwortschutz (AES-256-GCM), Schreibschutz | Vollständig | Tests |
+| Rechtschreib- und Grammatikprüfung, Synonymwörterbuch | Teilweise | System-Rechtschreibprüfung; Grammatik/Synonyme nicht umgesetzt |
+| Wortzählung, Lesbarkeitsanalyse, Barrierefreiheitsprüfung, Vorlesen | Vollständig | Tests; Vorlesen nutzt Systemstimmen, nicht automatisiert hörbar geprüft |
+| Spracheingabe | Geplant | nicht umgesetzt |
+| Kommentare und Erwähnungen, gemeinsame Bearbeitung | Teilweise | Kommentare vorhanden; Erwähnungen/Echtzeit-Zusammenarbeit nicht umgesetzt |
+| Dokumentwiederherstellung, Versionsverlauf | Vollständig | Autosave/Wiederherstellung vorhanden; Versionsverlauf als Sitzungsfunktion |
+| KI-Funktionen (Erstellung, Zusammenfassung, Umformulierung, Stil, Gliederung, intelligente Formatierung, Vorlagenvorschläge) | Geplant | keine KI-Integration (offline, keine APIs) |
+| PDF analysieren / OCR | Nicht unterstützt | kein PDF-Import in bearbeitbaren Text, keine OCR – bewusst nicht als Attrappe |
+| Formate: `.nerotext`, DOCX (Import/Export), PDF | Vollständig | Roundtrip-Tests, kein Abgleich mit MS Word |
+| Formate: ODT, RTF, HTML, TXT, Markdown | Teilweise | Import/Export mit einfachem Funktionsumfang, Tests |
+| Format: `.doc` | Nicht unterstützt | wird abgelehnt |
+| Windows-Installer, Android-APK | Vollständig (Build) | Starttest Windows ok; Android nicht auf Gerät |
 
-## NeroNotizen
+## NeroTabelle 2.0
 
-| Funktion | Status |
-| --- | --- |
-| Notizbücher, Abschnitte/Unterabschnitte, Seiten | A |
-| Freie Notizfläche: Text, Bild, Tabelle, Checkliste, Anhang, Link, URL | A/B (Datenmodell getestet) |
-| Verschieben/Skalieren (Pointer/Touch), Duplizieren, Ebenen, Undo/Redo | B |
-| Zeichnen: Stift, Textmarker, Radierer, Farben, Stärken, glatte Linien | A (Radierer-/Datenlogik), B |
-| 7 Vorlagen, Tags, Tag-Filter | A |
-| Volltextsuche über alle Notizbücher | A |
-| `.neronotizen`-Format, Assets, Import/Export, Fehlerbehandlung | A |
-| PDF-/HTML-Export | B |
-| Autosave/Wiederherstellung, Verlauf, Startargumente | A/B |
-| Lokale Netzwerk-Synchronisation | – (bewusst nicht als Attrappe gebaut) |
+| Funktion | Status | Nachweis / Hinweis |
+| --- | --- | --- |
+| Arbeitsmappen, mehrere Blätter, umbenennen, verschieben, einfügen/löschen, verbinden, formatieren, Rahmen, Farben, Schrift | Vollständig | Tests; Oberfläche nicht visuell geprüft |
+| Zahlen-/Währungs-/Datums-/Prozentformate, benutzerdefinierte Zahlenformate | Vollständig | Tests |
+| Bedingte Formatierung, Zellstile, Zellschutz, Blattschutz, Passwortschutz | Vollständig | Tests |
+| Fixierte Zeilen/Spalten, geteilte Fenster, Gruppierung/Gliederung | Vollständig | Tests zu Fixierung; Gliederung implementiert |
+| AutoAusfüllen, Blitzvorschau, intelligente Tabellen | Vollständig | Tests |
+| Formel-Engine: relative/absolute/gemischte Bezüge, Blattbezüge, verschachtelte Formeln, Fehlerwerte, Zykluserkennung, `;`/`,` | Vollständig | Tests |
+| Funktionen: Mathe, Statistik, Logik, Suche, Text, Datum/Zeit, Finanz-, Info-, technische Funktionen (100+ DE/EN) | Vollständig | 76 Tests |
+| Dynamische Arrays (FILTER, SORTIEREN, EINDEUTIG, SEQUENZ) mit Spill | Vollständig | Tests |
+| Namensmanager, Formelassistent, Formelvorschläge | Teilweise | Namensmanager + Vorschläge implementiert; Assistent nicht separat geprüft |
+| Arbeitsmappenübergreifende Bezüge | Teilweise | eingeschränkt/nicht vollständig getestet |
+| Zielwertsuche, Szenarien, Prognose, Datenanalyse, Text-zu-Formel, Bereinigung, Anomalieerkennung | Vollständig | Tests |
+| Pivot-Tabellen (Zeile/Spalte/Wert, Aggregationen) | Vollständig | Tests; Pivot-Diagramme nicht umgesetzt (Geplant) |
+| Datenmodell, Beziehungen, Power Query, Daten aus Datenbanken, Datenschnitte, Zeitachsen | Geplant | nicht umgesetzt |
+| Filter, erweiterte Sortierung, Duplikate erkennen | Vollständig | Tests |
+| Import: CSV, JSON, TSV, XML, ODS, XLSX | Teilweise | CSV/XLSX/JSON/TSV/XML/ODS-Import mit Tests; XLSX-Import ohne geteilte Formeln/Diagramme/Pivots/Validierung |
+| Import: `.xls` | Nicht unterstützt | nicht umgesetzt |
+| Import: Datenbanken | Geplant | nicht umgesetzt |
+| Diagramme: Säule, Balken, Linie, Kreis, Ring, Fläche, Punkt, Blase, Wasserfall, Histogramm, Kombination | Vollständig | gemeinsamer SVG-Renderer, Tests; Blasen/Wasserfall/Kombination eingeschränkt |
+| Sparklines, Datenbeschriftungen, Trendlinien, Fehlerindikatoren, mehrere Reihen | Teilweise | Sparklines/Datenbeschriftungen/Trendlinien vorhanden; Fehlerindikatoren und interaktive Dashboards eingeschränkt/geplant |
+| Makros/VBA, Skripting, Solver | Geplant | nicht umgesetzt |
+| KI-Formelgenerator, natürliche Sprache zu Formeln/Pivot, automatische Diagrammempfehlung, Berichte aus Tabellen | Teilweise | Text-zu-Formel, Datenanalyse, Diagramm-/Berichtsempfehlungen als lokale Heuristiken; keine KI, kein NLP |
+| Formate: `.nerotabelle`, XLSX, ODS, CSV, TSV, JSON | Vollständig | Roundtrip-Tests; kein Abgleich mit MS Excel/LibreOffice |
+| Windows-Installer, Android-APK | Vollständig (Build) | Starttest Windows ok; Android nicht auf Gerät |
 
-## NeroSlides
+## NeroNotizen 2.0
 
-| Funktion | Status |
-| --- | --- |
-| Folien: 6 Layouts, Vorlagen/Designs, Miniaturen, Übersicht, Duplizieren/Löschen/Umordnen | A/B |
-| Elemente: Text (Formatierung), Bilder, 6 Formen, Tabellen, Diagramme (ChartSpec/chartToSvg) | A/B (PPTX-Roundtrip, Render-Smoke) |
-| Verschieben/Skalieren/Drehen, Ebenen, Deckkraft, Undo/Redo | B |
-| Animationen und Übergänge | A/B (Logik getestet, Abspielansicht nicht visuell geprüft) |
-| Präsentationsmodus (Vollbild, Tastatur/Touch, Fortschritt) | B |
-| Referentenansicht (Notizen, nächste Folie, Timer) und Notizen-Ansicht | B |
-| PDF-Export | B |
-| PPTX-Export/-Import | A (Roundtrip; kein Vergleich mit MS PowerPoint) |
-| Import aus `.nerotext` (Gliederung) und `.nerochart.json` | A |
-| `.neroslides`-Format, Assets, Fehlerfälle | A |
-| Autosave, Verlauf, Startargumente | A/B |
+| Funktion | Status | Nachweis / Hinweis |
+| --- | --- | --- |
+| Notizbücher, Abschnittsgruppen, Abschnitte, Seiten, Unterseiten, Favoriten, Papierkorb, Wiederherstellung | Vollständig | Tests |
+| Seiten verschieben/duplizieren/gruppieren, Drag-and-drop | Teilweise | Logik getestet; Drag-and-drop nicht visuell geprüft |
+| Freie Arbeitsfläche: Textfelder, Bilder, Formen, Verbindungen, Tabellen, Verschieben/Skalieren, Ebenen, Raster, Zoom | Vollständig | Datenmodell-Tests; Bedienung nicht visuell geprüft |
+| Zeichnen: Stift, Textmarker, Radierer, Farben/Stärken, Touch/Stift | Vollständig | Logik-Tests; druckempfindliche Stifte nur soweit der Browser Pointer-Druck liefert |
+| Lasso, Lineal, Formererkennung, Handschrift zu Text/Formel, Handschriftsuche | Geplant | nicht umgesetzt |
+| Checklisten, Aufgaben mit Priorität/Fälligkeit/Erinnerung, Aufgabenübersicht, Tags, Kategorien | Vollständig | Tests; Erinnerungen nur solange die App läuft |
+| Anhänge, PDF-Ansicht, PDF-Annotation, OCR | Teilweise | Anhänge/PDF-Export vorhanden; PDF-Annotation und OCR nicht umgesetzt |
+| Audio-/Videoaufnahmen, Sprachmemos | Geplant | nicht umgesetzt |
+| Weblinks, Screenshots, interne/externe Verlinkungen, Wiki-Links, Backlinks, verwandte Notizen | Vollständig | Tests |
+| Volltextsuche über alle Notizbücher, Tag-Suche, Filter, Sortierung, zuletzt bearbeitet | Vollständig | Tests |
+| Vorlagenbibliothek, eigene Vorlagen, Markdown-Export/-Import, Seiten-Versionen | Vollständig | Tests |
+| Verschlüsselung, Sitzungssperre | Teilweise | Sitzungssperre verdeckt nur die Anzeige; Bibliothek bleibt unverschlüsselt gespeichert – in der App benannt |
+| Kalenderintegration | Geplant | nicht umgesetzt |
+| Gemeinsame Notizbücher, Echtzeit-Zusammenarbeit, Synchronisation | Geplant | bewusst nicht als Attrappe gebaut |
+| Lernkarten (Leitner), Lernmodus, automatische Karten aus Notizen, Wissensdatenbank | Vollständig | Tests |
+| KI-Zusammenfassungen, Audio-Zusammenfassungen | Geplant | nicht umgesetzt |
+| Formate: `.neronotizen`, PDF, HTML, Markdown | Vollständig | Tests; PDF-Ausgabe nicht visuell geprüft |
+| Windows-Installer, Android-APK | Vollständig (Build) | Starttest Windows ok; Android nicht auf Gerät |
 
-## NeroEdit
+## NeroSlides 2.0
 
-| Funktion | Status |
-| --- | --- |
-| Kernmodule (Farben, Blend-Modi, Zeichnen, Auswahl, Filter, Transformationen, Verlauf, Projektformat) | A (67 Tests in 3 Dateien) |
-| Ebenen: hinzufügen, duplizieren, umordnen, löschen, Sichtbarkeit, Deckkraft, 6 Blend-Modi, zusammenführen, reduzieren, umbenennen | A (Logik), B (Ebenenpanel) |
-| Werkzeuge: Verschieben, Rechteck-/Ellipsenauswahl, Lasso, Zauberstab, Pinsel (Größe/Härte/Deckkraft, Deckung einmalig je Strich), Bleistift, Radierer, Farbeimer (Toleranz, zusammenhängend), Verlauf, Pipette, Text, Rechteck, Ellipse, Linie, Zuschneiden, Hand | A (Kern-/Editor-Tests; Smoke-Test: Werkzeugwechsel, Pinselstrich, Undo, Dialog öffnen/schließen), B (Oberfläche) |
-| Auswahl: alles, aufheben, umkehren, löschen, kopieren, ausschneiden, einfügen (neue Ebene), Verschieben innerhalb/mit Auswahl | A |
-| Filter: Helligkeit/Kontrast, Graustufen, Sepia, Invertieren, Schwellenwert, Box-Blur, Schärfen, Verpixeln (mit Auswahlmaske) | A |
-| Bildoperationen: horizontal/vertikal spiegeln, 90°/180° drehen, Größe ändern (bilinear), zuschneiden | A |
-| Undo/Redo (20 Schritte), Verlauf mit Auswahl und Ebenen | A |
-| `.neroedit`-Format (ZIP-Container mit Ebenen-Metadaten und RGBA-Rohdaten), Roundtrip, Fehlerfälle | A |
-| Import PNG/JPG/WebP/BMP/GIF als neues Dokument, Export PNG/JPG/PDF | B (Canvas-Kodierung/-Dekodierung und Plattform-Export nicht automatisiert getestet) |
-| Textwerkzeug: Canvas-Rasterung, Schrift/Größe/Fett/Kursiv, als Pixel in aktive Ebene | A (mit Test-Rasterizer), B (Canvas-Rasterung) |
-| Autosave mit Wiederherstellungsdialog, Verlauf, Einstellungen, Startargumente `--open`/`--recent` | B |
-| Oberfläche: Menüleiste, Optionsleiste, Werkzeugleiste, CanvasStage (Zoom/Pan/Vorschau), Ebenenpanel, Statusleiste, Dialoge, Tastenkürzel | B (Smoke-Test: Oberfläche rendert fehlerfrei; keine Sichtprüfung) |
-| Windows-Installer, Android-APK | B (beide gebaut; auf Gerät nicht installiert) |
-| Bekannte Lücken | keine Frei-Transformation ganzer Ebenen (Verschieben nur pixelweise), kein Magnetisch-Lasso/Klonstempel/Textur; Text nicht nachträglich editierbar; Filter ohne Live-Vorschau; Auswahl nur pixelbasiert (keine Vektorpfade) |
+| Funktion | Status | Nachweis / Hinweis |
+| --- | --- | --- |
+| Folien: beliebig viele, Übersicht, Duplizieren, Löschen, Umordnen, Abschnitte, Import/Zusammenführung | Vollständig | Tests |
+| Seitenformate 16:9, 4:3, eigene | Vollständig | Tests |
+| Folienmaster, Layoutmaster, Designmaster, Platzhalter, globale Designänderungen | Vollständig | Tests |
+| Foliennummern, Fußzeile, Datum/Uhrzeit, Master-Felder (`{{nr}}`, `{{datum}}`, `{{fuss}}`, `{{titel}}`) | Vollständig | Tests |
+| 10 Vorlagen in 7 Kategorien, eigene Designsysteme, Farbpaletten, Schriftkombinationen | Vollständig | Tests |
+| Elemente: Text, Formen, Linien, Pfeile, SVG, Bilder, Tabellen, Diagramme (7 Typen), Freihand, Gruppen, Ebenen, Ausrichten/Verteilen, Raster, Hilfslinien | Vollständig | Tests; Oberfläche nicht visuell geprüft |
+| Video- und Audio-Einbindung (Assets) | Teilweise | Einbindung/Wiedergabe im Präsentationsmodus implementiert; nicht mit echten Medien getestet |
+| 3D-Modelle, Icons, Gleichungen, Bildbearbeitung | Geplant | nicht umgesetzt |
+| SmartArt-ähnliche Grafiken (Prozess, Zyklus, Liste) | Vollständig | Tests |
+| Animationen: Eingang/Ausgang/Puls, mehrere je Objekt, Reihenfolge, Dauer, Verzögerung, Start bei Klick/mit/nach vorheriger | Vollständig | Tests; Bewegungspfade/Animationen kopieren eingeschränkt |
+| Übergänge: Überblenden, Schieben, Wischen, Zoom, Morph, Cover, Dissolve, Dauer | Vollständig | Tests |
+| Übergangssound | Geplant | nicht umgesetzt |
+| Präsentationsmodus: Vollbild, Referentenansicht, Notizen, nächste Folie, Timer | Vollständig | Logik getestet; Vollbild nicht visuell geprüft |
+| Laserpointer, Stift, Blackout, Zoom, Folienübersicht, Untertitel, Proben/Zeitmessung | Vollständig | Logik-/DOM-Tests |
+| Bildschirm-/Audioaufzeichnung, Kamera, Videoexport MP4 | Geplant | nicht umgesetzt |
+| Präsentationscoach, Designqualität, Lesbarkeit, überflüssige Inhalte | Vollständig | Tests (`coach.ts`) |
+| KI-Präsentationserstellung, automatische Foliengestaltung, Layoutvorschläge, Sprechernotizen generieren | Teilweise | lokale Heuristiken (Coach, Layoutvorschläge, Textverteilung); keine KI |
+| Import aus NeroText (`.nerotext`), aus Diagrammen/`.nerochart.json` | Vollständig | Tests |
+| Import aus NeroTabelle-Daten | Teilweise | über Diagramm-/CSV-Werte nutzbar; kein direkter XLSX-Import |
+| Formate: `.neroslides`, PPTX, PDF | Vollständig | Roundtrip-Tests; kein Abgleich mit MS PowerPoint |
+| Formate: ODP, `.ppt` | Nicht unterstützt | nicht umgesetzt |
+| Windows-Installer, Android-APK | Vollständig (Build) | Starttest Windows ok; Android nicht auf Gerät |
 
-## Bestandsprojekte
+## NeroEdit 1.0 (unverändert)
 
-| Projekt | Status |
-| --- | --- |
-| NeroCut 0.3.1 (Windows portabel), Android 0.1.1 | Quellcode unverändert; Releases in `Releases/` kopiert. Über den Launcher automatisiert getestet: portable Installation (Kopie + Desktop-Verknüpfung), Start (Fenster nach ca. 45–60 s Entpacken), Schließen, Deinstallation, Start über eigenen Pfad. Eigenständige Funktion (Videoschnitt) nicht neu getestet |
-| NeroPrint 1.1.0 (Windows-Installer), Android 1.1.0 | Quellcode unverändert; Releases in `Releases/` kopiert. Über den Launcher automatisiert getestet: Installation, Start, Schließen, Deinstallation; vorhandene Installation wird erkannt und nach dem Test wiederhergestellt. Inhaltliche Funktion (Foto zu 3D) nicht neu getestet |
+| Funktion | Status | Nachweis / Hinweis |
+| --- | --- | --- |
+| Ebenen, 6 Blend-Modi, Werkzeuge, Auswahl, Filter, Bildoperationen, Undo/Redo (20 Schritte), `.neroedit`, PNG/JPG/PDF-Export | Vollständig | 67 Tests (unverändert aus 1.0) |
+| Bekannte Lücken | Teilweise | keine Frei-Transformation ganzer Ebenen, kein Magnetisch-Lasso/Klonstempel/Textur; Text nicht nachträglich editierbar; Filter ohne Live-Vorschau |
 
-## Übergreifende Plattformfunktionen
+## Bestandsprojekte (unverändert)
 
-| Funktion | Status |
-| --- | --- |
-| Gemeinsames Profil, Theme, Akzentfarbe | A/B |
-| Gemeinsamer Verlauf, Favoriten | A/B |
-| Autosave-Speicher, Wiederherstellung | A/B |
-| Einheitliches Dateiformat (ZIP-Container) | A |
-| Gemeinsame Diagramm-Spezifikation + SVG-Renderer | A |
-| NeroText → NeroSlides (Gliederung) | A (Unit-Test) |
-| NeroTabelle → Diagramm-Import in NeroSlides | A (Unit-Test) |
-| Dateiaustausch über gemeinsamen Ordner/Verlauf | B |
-| Backup-System des Launchers | A/B (Integrationstest) |
-| Benachrichtigungen, Logs | B |
+| Projekt | Status | Nachweis / Hinweis |
+| --- | --- | --- |
+| NeroCut 0.3.1 (Windows portabel), Android 0.1.1 | Unverändert | Quellcode nicht geändert; Releases kopiert; über Launcher getestet (portable Installation, Start, Schließen, Deinstallation) |
+| NeroPrint 1.1.0, Android 1.1.0 | Unverändert | Quellcode nicht geändert; Releases kopiert; über Launcher getestet (Installation, Start, Schließen, Deinstallation) |
+
+## Plattformübergreifend
+
+| Funktion | Status | Nachweis / Hinweis |
+| --- | --- | --- |
+| Windows: Electron-Apps, NSIS-Installer, Dateizuordnungen, Desktop-/Startmenü-Verknüpfungen | Vollständig | Builds + Suite; Installer unsigniert (SmartScreen-Hinweis möglich) |
+| Windows: Multi-Monitor, Tastaturkürzel, Fensterverwaltung | Teilweise | Electron-Standard + App-Kürzel; Multi-Monitor nicht separat getestet |
+| Windows: Kontextmenüintegration | Geplant | nicht umgesetzt |
+| Android: WebView-APKs, Teilen/Öffnen, Dateiauswahl, Offline | Vollständig (Build) | APKs signiert (v2/v3); nicht auf Gerät gestartet |
+| Android: Tablet-/Smartphone-Layouts, Stifteingabe, externe Tastatur | Teilweise | responsive Layouts, Pointer/Touch, Tastaturereignisse im Code; nicht auf Gerät getestet |
+| Android: gleicher Funktionsumfang wie Windows | Teilweise | Kernfunktionen der Office-Apps enthalten; Installer-/Update-/Backup-/Discovery-Funktionen des Launchers sind Windows-only (dokumentiert) |

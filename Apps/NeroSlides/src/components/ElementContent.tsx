@@ -1,7 +1,7 @@
 import React from 'react';
 import { chartToSvg } from '@nero/platform';
 import { assetUrl } from '../assets';
-import type { AssetMap, ShapeElement, SlideElement, SlideTheme, TableElement, TextElement } from '../types';
+import type { AssetMap, InkElement, MediaElement, ShapeElement, SlideElement, SlideTheme, TableElement, TextElement } from '../types';
 
 export function displayText(text: string, bullets: boolean): string {
   if (!bullets) return text;
@@ -16,6 +16,21 @@ export function shapeStyle(el: ShapeElement): { radius: string; color: string; s
   const stroke = el.stroke && el.stroke !== 'transparent' ? el.stroke : 'transparent';
   const radius = el.shape === 'ellipse' ? '50%' : el.shape === 'roundRect' ? `${Math.min(el.w, el.h) * 0.12}px` : '0';
   return { radius, color: el.fill || 'transparent', stroke, sw };
+}
+
+function starPoints(w: number, h: number): string {
+  const cx = w / 2;
+  const cy = h / 2;
+  const outerX = w / 2;
+  const outerY = h / 2;
+  const inner = 0.42;
+  const pts: string[] = [];
+  for (let i = 0; i < 10; i++) {
+    const angle = -Math.PI / 2 + (i * Math.PI) / 5;
+    const r = i % 2 === 0 ? 1 : inner;
+    pts.push(`${(cx + outerX * r * Math.cos(angle)).toFixed(2)},${(cy + outerY * r * Math.sin(angle)).toFixed(2)}`);
+  }
+  return pts.join(' ');
 }
 
 export function ShapeContent({ el }: { el: ShapeElement }) {
@@ -65,6 +80,32 @@ export function ShapeContent({ el }: { el: ShapeElement }) {
     return (
       <svg width="100%" height="100%" viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" style={{ overflow: 'visible', display: 'block' }}>
         <polygon points={`${w / 2},0 ${w},${h} 0,${h}`} fill={color} stroke={stroke} strokeWidth={sw} />
+      </svg>
+    );
+  }
+  if (el.shape === 'diamond') {
+    return (
+      <svg width="100%" height="100%" viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" style={{ overflow: 'visible', display: 'block' }}>
+        <polygon points={`${w / 2},0 ${w},${h / 2} ${w / 2},${h} 0,${h / 2}`} fill={color} stroke={stroke} strokeWidth={sw} />
+      </svg>
+    );
+  }
+  if (el.shape === 'star') {
+    return (
+      <svg width="100%" height="100%" viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" style={{ overflow: 'visible', display: 'block' }}>
+        <polygon points={starPoints(w, h)} fill={color} stroke={stroke} strokeWidth={sw} />
+      </svg>
+    );
+  }
+  if (el.shape === 'callout') {
+    return (
+      <svg width="100%" height="100%" viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" style={{ overflow: 'visible', display: 'block' }}>
+        <path
+          d={`M${Math.min(30, w * 0.14)} 0 H${w - Math.min(30, w * 0.14)} Q${w} 0 ${w} ${Math.min(30, h * 0.2)} V${h * 0.72} Q${w} ${h * 0.86} ${w - Math.min(30, w * 0.14)} ${h * 0.86} H${w * 0.34} L${w * 0.2} ${h} L${w * 0.22} ${h * 0.86} H${Math.min(30, w * 0.14)} Q0 ${h * 0.86} 0 ${h * 0.72} V${Math.min(30, h * 0.2)} Q0 0 ${Math.min(30, w * 0.14)} 0 Z`}
+          fill={color}
+          stroke={stroke}
+          strokeWidth={sw}
+        />
       </svg>
     );
   }
@@ -128,6 +169,86 @@ function TableContent({ el }: { el: TableElement }) {
   );
 }
 
+export function InkContent({ el }: { el: InkElement }) {
+  const pts = el.points || [];
+  if (!pts.length) return <div style={{ width: '100%', height: '100%' }} />;
+  const w = Math.max(1, el.w);
+  const h = Math.max(1, el.h);
+  const pointsStr = pts.map((p) => `${(p.x * w).toFixed(2)},${(p.y * h).toFixed(2)}`).join(' ');
+  return (
+    <svg width="100%" height="100%" viewBox={`0 0 ${w} ${h}`} style={{ overflow: 'visible', display: 'block', pointerEvents: 'none' }}>
+      {pts.length === 1 ? (
+        <circle cx={pts[0].x * w} cy={pts[0].y * h} r={Math.max(1, (el.strokeWidth || 6) / 2)} fill={el.color} />
+      ) : (
+        <polyline
+          points={pointsStr}
+          fill="none"
+          stroke={el.color}
+          strokeWidth={Math.max(1, el.strokeWidth || 6)}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      )}
+    </svg>
+  );
+}
+
+export function MediaContent({
+  el,
+  theme,
+  assets,
+  interactive = false,
+}: {
+  el: MediaElement;
+  theme: SlideTheme;
+  assets: AssetMap;
+  interactive?: boolean;
+}) {
+  const url = assetUrl(assets, el.assetId);
+  const isVideo = el.mediaType === 'video';
+  if (!url) {
+    return (
+      <div className="el-missing" style={{ color: theme.muted, borderColor: theme.muted }}>
+        {isVideo ? 'Video fehlt' : 'Audio fehlt'}
+      </div>
+    );
+  }
+  if (interactive) {
+    if (isVideo) {
+      return (
+        <video
+          src={url}
+          controls
+          autoPlay
+          playsInline
+          style={{ width: '100%', height: '100%', objectFit: 'contain', background: '#000', display: 'block' }}
+        />
+      );
+    }
+    return <audio src={url} controls autoPlay style={{ width: '100%', height: 54 }} />;
+  }
+  if (isVideo) {
+    return (
+      <div className="el-media-placeholder" style={{ borderColor: theme.accent, color: theme.text, background: theme.panel }}>
+        <svg width="46" height="46" viewBox="0 0 48 48" aria-hidden="true">
+          <circle cx="24" cy="24" r="22" fill="none" stroke={theme.accent} strokeWidth="2.5" />
+          <polygon points="19,14 35,24 19,34" fill={theme.accent} />
+        </svg>
+        <span>Video · {el.assetId.replace(/^media-[^-]+-/, '')}</span>
+      </div>
+    );
+  }
+  return (
+    <div className="el-media-placeholder audio" style={{ borderColor: theme.accent, color: theme.text, background: theme.panel }}>
+      <svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M4 9v6h4l5 4V5L8 9H4z" fill={theme.accent} />
+        <path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke={theme.accent} strokeWidth="1.8" strokeLinecap="round" />
+      </svg>
+      <span>Audio · {el.assetId.replace(/^media-[^-]+-/, '')}</span>
+    </div>
+  );
+}
+
 export function TextContent({ el, theme }: { el: TextElement; theme: SlideTheme }) {
   const justify = el.valign === 'middle' ? 'center' : el.valign === 'bottom' ? 'flex-end' : 'flex-start';
   return (
@@ -162,10 +283,12 @@ export function ElementContent({
   el,
   theme,
   assets,
+  interactive = false,
 }: {
   el: SlideElement;
   theme: SlideTheme;
   assets: AssetMap;
+  interactive?: boolean;
 }) {
   if (el.kind === 'text') return <TextContent el={el} theme={theme} />;
   if (el.kind === 'shape') return <ShapeContent el={el} />;
@@ -202,5 +325,7 @@ export function ElementContent({
       />
     );
   }
+  if (el.kind === 'ink') return <InkContent el={el} />;
+  if (el.kind === 'media') return <MediaContent el={el} theme={theme} assets={assets} interactive={interactive} />;
   return <TableContent el={el} />;
 }

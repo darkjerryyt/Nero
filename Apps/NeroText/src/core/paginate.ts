@@ -1,4 +1,12 @@
-import { mmToPx, pageSizePx, type DocumentContent } from './model';
+import {
+  documentSections,
+  ensureSectionSpecs,
+  mmToPx,
+  pageSizePx,
+  sectionZero,
+  type DocumentContent,
+  type SectionSpec,
+} from './model';
 
 export interface PageMetrics {
   pageW: number;
@@ -13,15 +21,23 @@ export interface PageMetrics {
   footerReserve: number;
 }
 
-export function pageMetrics(content: DocumentContent): PageMetrics {
-  const size = pageSizePx(content.page);
-  const m = content.page.marginMm;
+const COLUMN_GAP_PX = 26;
+
+export function effectiveHeader(section: SectionSpec, indexInSection: number): string {
+  if (section.differentFirstPage) return indexInSection === 0 ? section.firstPageHeader : section.header;
+  return section.header;
+}
+
+export function sectionPageMetrics(section: SectionSpec, indexInSection = 1): PageMetrics {
+  const size = pageSizePx(section.page);
+  const m = section.page.marginMm;
   const marginTop = mmToPx(m.top);
   const marginRight = mmToPx(m.right);
   const marginBottom = mmToPx(m.bottom);
   const marginLeft = mmToPx(m.left);
-  const headerReserve = content.header.trim() ? 26 : 0;
-  const footerReserve = content.footer.trim() || content.showPageNumbers ? 26 : 0;
+  const headerText = effectiveHeader(section, indexInSection);
+  const headerReserve = headerText.trim() ? 26 : 0;
+  const footerReserve = section.footer.trim() || section.showPageNumbers ? 26 : 0;
   const contentWidth = Math.max(100, size.w - marginLeft - marginRight);
   const contentHeight = Math.max(100, size.h - marginTop - marginBottom - headerReserve - footerReserve);
   return {
@@ -38,17 +54,98 @@ export function pageMetrics(content: DocumentContent): PageMetrics {
   };
 }
 
-/**
- * Teilt die Top-Level-Blöcke des Dokuments auf Seiten auf (Messung im DOM).
- * Liefert pro Seite eine Liste von HTML-Blöcken.
- */
-export function paginateDocument(content: DocumentContent): string[][] {
-  const metrics = pageMetrics(content);
+/** Metriken des ersten Abschnitts (Abwärtskompatibilität). */
+export function pageMetrics(content: DocumentContent): PageMetrics {
+  return sectionPageMetrics(sectionZero(content));
+}
+
+export interface PageBox {
+  sectionIndex: number;
+  section: SectionSpec;
+  /** Inhalt je Spalte; bei einspaltigen Seiten genau ein Eintrag. */
+  columns: string[][];
+  /** Alle Blöcke in Lesereihenfolge (Spalte 1, dann Spalte 2 …). */
+  blocks: string[];
+  /** 0-basierter Seitenindex innerhalb des Abschnitts. */
+  indexInSection: number;
+}
+
+type Item = { type: 'block' | 'pagebreak' | 'sectionbreak'; html: string };
+
+function splitTopLevel(html: string): Item[] {
+  const items: Item[] = [];
   if (typeof document === 'undefined' || !document.body) {
-    return [[content.html || '<p><br></p>']];
+    return [{ type: 'block', html: html || '<p><br></p>' }];
+  }
+  const wrapper = document.createElement('div');
+  wrapper.innerHTML = html || '<p><br></p>';
+  for (const node of Array.from(wrapper.childNodes)) {
+    if (node.nodeType === 3) {
+      const text = (node.textContent || '').trim();
+      if (text) items.push({ type: 'block', html: `<p>${text.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</p>` });
+      continue;
+    }
+    if (node.nodeType !== 1) continue;
+    const el = node as HTMLElement;
+    const tmp = document.createElement('div');
+    tmp.appendChild(node.cloneNode(true));
+    const outer = tmp.innerHTML;
+    if (!outer.trim()) continue;
+    if (el.classList.contains('nero-section-break') || el.hasAttribute('data-section-break')) {
+      items.push({ type: 'sectionbreak', html: outer });
+    } else if (el.classList.contains('nero-page-break')) {
+      items.push({ type: 'pagebreak', html: outer });
+    } else {
+      // Falls ein Abschnittswechsel in einem Absatz steckt (z. B. nach Einfügen per Tastatur)
+      if (el.querySelector('.nero-section-break[data-section-break]')) {
+        const inner = Array.from(el.childNodes);
+        for (const child of inner) {
+          if (child.nodeType === 1 && (child as HTMLElement).classList.contains('nero-section-break')) {
+            items.push({ type: 'sectionbreak', html: '' });
+          }
+        }
+        continue;
+      }
+      items.push({ type: 'block', html: outer });
+    }
+  }
+  return items;
+}
+
+function sectionForIndex(specs: SectionSpec[], index: number): SectionSpec {
+  return specs[Math.min(index, specs.length - 1)] ?? sectionZero({
+    page: { format: 'A4', orientation: 'portrait', marginMm: { top: 20, right: 20, bottom: 20, left: 20 } },
+    header: '',
+    footer: '',
+    showPageNumbers: false,
+  });
+}
+
+/**
+ * Teilt das Dokument in Seiten mit Abschnitts- und Spaltenlayout auf (Messung im DOM).
+ * Abschnittswechsel (`data-section-break`) starten einen neuen Abschnitt mit eigenem Layout,
+ * Seitenumbrüche (`nero-page-break`) eine neue Seite. Bei mehrspaltigen Abschnitten werden
+ * Blöcke erst spaltenweise gefüllt, bevor eine neue Seite beginnt.
+ */
+export function paginateLayout(contentInput: DocumentContent): PageBox[] {
+  const content = ensureSectionSpecs(contentInput);
+  const specs = documentSections(content);
+  if (typeof document === 'undefined' || !document.body) {
+    const section = specs[0];
+    return [
+      {
+        sectionIndex: 0,
+        section,
+        columns: [[content.html || '<p><br></p>']],
+        blocks: [content.html || '<p><br></p>'],
+        indexInSection: 0,
+      },
+    ];
   }
 
-  // Messcontainer mit identischen Textstilen wie die Papieransicht
+  const items = splitTopLevel(content.html || '<p><br></p>');
+  if (!items.some((i) => i.type === 'block')) items.push({ type: 'block', html: '<p><br></p>' });
+
   const measure = document.createElement('div');
   measure.setAttribute('aria-hidden', 'true');
   measure.style.position = 'fixed';
@@ -56,22 +153,61 @@ export function paginateDocument(content: DocumentContent): string[][] {
   measure.style.top = '0';
   measure.style.visibility = 'hidden';
   measure.style.pointerEvents = 'none';
-  measure.style.width = `${metrics.contentWidth}px`;
   measure.style.background = '#ffffff';
   measure.className = 'nero-paper-content nero-measure';
   document.body.appendChild(measure);
 
-  const wrapper = document.createElement('div');
-  wrapper.innerHTML = content.html || '<p><br></p>';
-  const rawBlocks = Array.from(wrapper.childNodes)
-    .map((n) => {
-      const tmp = document.createElement('div');
-      tmp.appendChild(n.cloneNode(true));
-      return tmp.innerHTML;
-    })
-    .filter((h) => h.length > 0 && h.trim() !== '');
+  const pages: PageBox[] = [];
+  let sectionIndex = 0;
+  let spec = sectionForIndex(specs, sectionIndex);
+  let metrics = sectionPageMetrics(spec);
+  let columnWidth = metrics.contentWidth;
+  const setMeasureWidth = () => {
+    const cols = Math.max(1, Math.min(3, spec.columns || 1));
+    columnWidth = Math.max(60, (metrics.contentWidth - COLUMN_GAP_PX * (cols - 1)) / cols);
+    measure.style.width = `${columnWidth}px`;
+  };
+  setMeasureWidth();
 
-  const blocks = rawBlocks.length ? rawBlocks : ['<p><br></p>'];
+  let columnBlocks: string[][] = [[]];
+  let colIndex = 0;
+  let used = 0;
+  let hasContent = false;
+  let sectionHasPage = false;
+
+  const ensureColumns = () => {
+    const count = Math.max(1, Math.min(3, spec.columns || 1));
+    while (columnBlocks.length < count) columnBlocks.push([]);
+    if (columnBlocks.length > count) columnBlocks = columnBlocks.slice(0, count);
+  };
+
+  const pushPage = () => {
+    ensureColumns();
+    const sectionPages = pages.filter((p) => p.sectionIndex === sectionIndex);
+    const cols = columnBlocks.map((c) => c.slice());
+    pages.push({
+      sectionIndex,
+      section: spec,
+      columns: cols,
+      blocks: cols.flat(),
+      indexInSection: sectionPages.length,
+    });
+    sectionHasPage = true;
+    columnBlocks = Array.from({ length: Math.max(1, Math.min(3, spec.columns || 1)) }, () => []);
+    colIndex = 0;
+    used = 0;
+    hasContent = false;
+  };
+
+  const nextColumn = () => {
+    const count = Math.max(1, Math.min(3, spec.columns || 1));
+    if (colIndex + 1 < count) {
+      colIndex += 1;
+      used = 0;
+    } else {
+      pushPage();
+    }
+  };
 
   const measureHeight = (html: string): number => {
     measure.innerHTML = html;
@@ -84,7 +220,6 @@ export function paginateDocument(content: DocumentContent): string[][] {
     return rect.height + mt + mb;
   };
 
-  // Nur einfache Absätze (reiner Text) werden bei Überlänge an Wortgrenzen geteilt.
   const splitLongBlock = (html: string, maxHeight: number): string[] => {
     const m = /^<p([^>]*)>([^<]*)<\/p>$/i.exec(html.trim());
     if (!m) return [html];
@@ -108,41 +243,49 @@ export function paginateDocument(content: DocumentContent): string[][] {
     return chunks.length ? chunks : [html];
   };
 
-  const pages: string[][] = [];
-  let currentPage: string[] = [];
-  let used = 0;
-  const pageH = metrics.contentHeight;
-
-  for (const block of blocks) {
-    if (/class="[^"]*nero-page-break/.test(block)) {
-      if (currentPage.length) {
-        pages.push(currentPage);
-        currentPage = [];
-        used = 0;
-      }
+  for (const item of items) {
+    if (item.type === 'sectionbreak') {
+      if (hasContent || !sectionHasPage) pushPage();
+      sectionIndex += 1;
+      spec = sectionForIndex(specs, sectionIndex);
+      metrics = sectionPageMetrics(spec);
+      setMeasureWidth();
+      ensureColumns();
+      colIndex = 0;
+      used = 0;
+      hasContent = false;
+      sectionHasPage = false;
       continue;
     }
-    let pieces = [block];
-    let h = measureHeight(block);
+    if (item.type === 'pagebreak') {
+      if (hasContent) pushPage();
+      continue;
+    }
+    const pageH = metrics.contentHeight;
+    let pieces = [item.html];
+    let h = measureHeight(item.html);
     if (h > pageH) {
-      const split = splitLongBlock(block, pageH);
-      if (split.length > 1) {
-        pieces = split;
-      }
+      const split = splitLongBlock(item.html, pageH);
+      if (split.length > 1) pieces = split;
     }
     for (const piece of pieces) {
       const ph = measureHeight(piece);
       if (used > 0 && used + ph > pageH + 0.5) {
-        pages.push(currentPage);
-        currentPage = [];
-        used = 0;
+        nextColumn();
       }
-      currentPage.push(piece);
+      ensureColumns();
+      columnBlocks[colIndex].push(piece);
       used += ph;
+      hasContent = true;
     }
   }
-  if (currentPage.length || pages.length === 0) pages.push(currentPage);
 
+  if (hasContent || !sectionHasPage || pages.length === 0) pushPage();
   measure.remove();
   return pages;
+}
+
+/** Wie paginateLayout, liefert aber nur die Blöcke je Seite (Alt-Signatur). */
+export function paginateDocument(content: DocumentContent): string[][] {
+  return paginateLayout(content).map((p) => p.blocks);
 }

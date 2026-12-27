@@ -1,4 +1,4 @@
-# Installation und Bedienung
+# Installation und Bedienung – NERO ECOSYSTEM 2.0
 
 ## Windows
 
@@ -8,27 +8,42 @@ Windows 10/11 x64. Keine Internetverbindung nötig.
 
 ### Empfohlener Weg über den Nero Launcher
 
-1. `Releases/Windows/NeroLauncher-Setup-1.0.0.exe` doppelt anklicken. Der Installer installiert
-   ohne Rückfragen nach `%LOCALAPPDATA%\Programs\...` und legt Verknüpfungen auf Desktop und im
-   Startmenü an. (Die Installer sind nicht mit einem gekauften Zertifikat signiert; Windows
+1. `Releases/Windows/NeroLauncher-Setup-2.0.0.exe` doppelt anklicken. Der Installer installiert
+   ohne Rückfragen nach `%LOCALAPPDATA%\Programs\nerolauncher` und legt Verknüpfungen auf Desktop
+   und im Startmenü an. (Die Installer sind nicht mit einem gekauften Zertifikat signiert; Windows
    SmartScreen kann deshalb nachfragen → „Weitere Informationen“ → „Trotzdem ausführen“.)
 2. Nero Launcher öffnen. Der Launcher findet die Release-Pakete automatisch unter
-   `NeroEcosystem/Releases/Windows`. Falls nicht: Tab **Programme** → **Ordner wählen** → auf
-   `Releases/Windows` zeigen.
-3. Im Tab **Programme** bei NeroText, NeroTabelle, NeroNotizen, NeroSlides, NeroEdit und NeroPrint auf
-   **Installieren** klicken. NeroCut ist portabel und wird per **Installieren** als Kopie nach
-   `%LOCALAPPDATA%\Programs\NeroCut` übernommen (Desktop-Verknüpfung inklusive) oder direkt aus
-   dem Release-Ordner gestartet. Hinweis: Die portable NeroCut-Datei ist ca. 315 MB groß und wird bei
-   jedem Start in einen Temp-Ordner entpackt; bis zum ersten Fenster dauert es daher etwa 45–60 s.
-4. **Starten**, **Schließen**, **Aktualisieren**, **Reparieren** (Programmdateien neu installieren,
-   Einstellungen und Dokumente bleiben erhalten) und **Deinstallieren** stehen pro Programm bereit.
-5. Tab **Spiele & Programme**: eigene Spiele oder Anwendungen über **Hinzufügen** auswählen
-   (EXE, Verknüpfung, BAT/CMD), optional Startargumente (z. B. `"Zwei Worte" --demo`), Art Spiel/
-   Programm und Favorit festlegen. Karten bieten **Starten**, **Schließen**, **Bearbeiten**,
+   `NeroEcosystem/Releases/Windows`. Falls nicht: **Einstellungen → Standard-Speicherorte** oder
+   **Programme → Ordner wählen** → auf `Releases/Windows` zeigen.
+3. **PC-Erkennung (NERO PC Discovery):** Beim Aktualisieren oder Neuinstallieren zuerst
+   **PC-Erkennung → Scan starten**. Der Schnellscan prüft Windows-Installationsinformationen,
+   bekannte Installationsordner, Desktop-/Startmenü-Verknüpfungen und Installationspakete. Optional:
+   erweiterter Laufwerksscan (Systemlaufwerk, weitere fest verbaute Laufwerke) und zusätzliche
+   Ordner. Gefundene Programme werden nur vorgeschlagen; **„In Launcher übernehmen“** registriert
+   einen bestätigten Programmpfad, ohne Dateien zu ändern oder Programme zu installieren.
+4. **Update-Center:** Zeigt je Programm und für den Launcher selbst Version, Paket, Prüfsumme aus
+   `SHA256SUMS.txt`, Rollback-Kandidaten und Changelog. **Nach Updates suchen**, **Update
+   installieren**, **Alle aktualisieren** (ohne Launcher-Selbstupdate), **Prüfsumme prüfen**,
+   **Rollback** auf eine frühere Version im Release-Ordner, **Launcher-Installer öffnen**.
+   Abweichende Prüfsummen brechen Update oder Rollback ab. Der Update-Verlauf liegt in
+   `%APPDATA%/NeroEcosystem/update-log.json`.
+5. **Programme** (oder eine Programmseite): bei NeroText, NeroTabelle, NeroNotizen, NeroSlides,
+   NeroEdit und NeroPrint auf **Installieren** klicken. NeroCut ist portabel und wird per
+   **Installieren** als Kopie nach `%LOCALAPPDATA%\Programs\NeroCut` übernommen
+   (Desktop-Verknüpfung inklusive) oder direkt aus dem Release-Ordner gestartet. Hinweis: Die
+   portable NeroCut-Datei ist ca. 315 MB groß und wird bei jedem Start in einen Temp-Ordner
+   entpackt; bis zum ersten Fenster dauert es daher etwa 45–60 s.
+6. **Starten**, **Schließen** (bei Bedarf **Beenden erzwingen**), **Aktualisieren**, **Reparieren**
+   (Programmdateien neu installieren, Einstellungen und Dokumente bleiben erhalten) und
+   **Deinstallieren** stehen pro Programm und auf der Programmseite bereit.
+7. **Spiele & Programme:** eigene Spiele oder Anwendungen über **Hinzufügen** auswählen
+   (EXE, Verknüpfung, BAT/CMD), optional Startargumente (z. B. `"Zweite Worte" --demo`), Art
+   Spiel/Programm und Favorit festlegen. Karten bieten **Starten**, **Schließen**, **Bearbeiten**,
    **Im Ordner zeigen** und **Entfernen** (die Datei selbst bleibt erhalten).
 
 Direktinstallation ohne Launcher: beliebigen `*-Setup-*.exe` installieren (stille Installation mit
-`/S`, z. B. `NeroText-Setup-1.0.0.exe /S`). NeroCut ist eine einzelne portable EXE.
+`/S`, z. B. `NeroText-Setup-2.0.0.exe /S`). NeroCut ist eine einzelne portable EXE. Die
+1.0.0-Installer bleiben als Rollback-Kandidaten in `Releases/Windows`.
 
 Deinstallation ohne Launcher: Windows-Einstellungen → Apps → das jeweilige Nero-Programm →
 Deinstallieren. NeroCut (portable Kopie) über den Launcher deinstallieren.
@@ -36,33 +51,47 @@ Deinstallieren. NeroCut (portable Kopie) über den Launcher deinstallieren.
 ### Dateizuordnungen
 
 Die Installer registrieren Dateizuordnungen: `.nerotext`, `.docx` (NeroText), `.nerotabelle`,
-`.xlsx`, `.csv` (NeroTabelle), `.neronotizen` (NeroNotizen), `.neroslides`, `.pptx` (NeroSlides),
-`.neroedit` (NeroEdit, zusätzlich PNG/JPG/WebP/BMP/GIF zum Öffnen).
-Verknüpfungen für die Bestandsapps NeroCut/NeroPrint bleiben unverändert.
+`.xlsx`, `.ods`, `.csv`, `.tsv`, `.txt`, `.json`, `.xml` (NeroTabelle; im Launcher-Manifest
+ergänzt), `.neronotizen` (NeroNotizen), `.neroslides`, `.pptx` (NeroSlides), `.neroedit` (NeroEdit,
+zusätzlich PNG/JPG/WebP/BMP/GIF zum Öffnen). Verknüpfungen für die Bestandsapps NeroCut/NeroPrint
+bleiben unverändert.
 
 ### Wo liegen die Daten?
 
 | Inhalt | Ort |
 | --- | --- |
-| Gemeinsame Einstellungen, Verlauf, Autosaver | `%APPDATA%\NeroEcosystem\` |
+| Gemeinsame Einstellungen, Verlauf, Autosaver | `%APPDATA%\NeroEcosystem\platform.json`, `kv\` |
+| Launcher-Einstellungen, Update-Verlauf | `%APPDATA%\NeroEcosystem\launcher.json`, `update-log.json` |
+| Spiele & Programme | `%APPDATA%\NeroEcosystem\extras.json` |
 | Neue Dokumente (Standardvorschlag beim Speichern) | `Dokumente\NeroEcosystem\<App>` |
 | Backups des Launchers | `Dokumente\NeroEcosystem\Backups\` |
 | Daten von NeroCut / NeroPrint | unverändert an ihren bisherigen Orten |
 
 ### Backup und Wiederherstellung
 
-Launcher → Tab **Backup** → **Backup jetzt erstellen** sichert Einstellungen, Favoriten, Verlauf
-und Autosaver aller Nero-Anwendungen als ZIP nach `Dokumente\NeroEcosystem\Backups`.
-**Wiederherstellen** spielt ein gewähltes ZIP zurück (vorher alle Nero-Apps schließen).
-Projektdateien selbst werden nicht ins Backup aufgenommen – sie liegen als normale Dateien in
-`Dokumente\NeroEcosystem` und können zusätzlich manuell kopiert werden.
+Launcher → **Backup** → **Backup erstellen** sichert Einstellungen, Favoriten, Verlauf,
+Anwendungsdaten und Extra-Einträge als ZIP nach `Dokumente\NeroEcosystem\Backups`.
+**Wiederherstellen** spielt ein gewähltes ZIP zurücksetzend ein (vorher alle Nero-Apps schließen).
+In **Einstellungen → Backup-Einstellungen** lässt sich ein automatisches Backup nach Tagen
+aktivieren. Projektdateien selbst werden nicht ins Backup aufgenommen – sie liegen als normale
+Dateien in `Dokumente\NeroEcosystem` und können zusätzlich manuell kopiert werden.
 
 ### Einstellungen
 
-Launcher → **Einstellungen**: Anzeigename, Theme (Dunkel/Hell/System), Akzentfarbe (Standard
-`#00FF00`), Auto-Save-Intervall, Verlaufslimit, Favoriten. Die Einstellungen gelten für alle
-neuen Nero-Anwendungen (gemeinsames Profil in `platform.json`). Die Apps haben zusätzlich eigene
-Einstellungsdialoge für Design und Dokumentoptionen.
+Launcher → **Einstellungen**:
+
+- **Profil & Sprache:** Anzeigename (lokal), Sprache derzeit nur Deutsch (weitere geplant).
+- **Design & Themes:** Dunkel, Hell, System; Akzentfarbe (Standard `#00FF00`).
+- **Startverhalten:** Splashscreen, Startseite, Autostart mit Windows.
+- **Updateverhalten:** manuell / täglich / wöchentlich, optional Auto-Installation (nur bei Plan).
+- **Benachrichtigungen:** Windows-Benachrichtigungen an/aus.
+- **Standard-Speicherorte:** Dokumente, Konfiguration, Release-Ordner.
+- **Scan-Einstellungen:** erweiterter Scan als Vorschlag, zusätzliche Ordner.
+- **Backup-Einstellungen:** automatisches Backup, Intervall (1–90 Tage), Backup-Ordner.
+- **Datenschutz:** Übersicht aller lokalen Daten und Regeln.
+- **Geräteübersicht:** Hostname, System, CPU, RAM, Laufwerk.
+
+Die Apps haben zusätzlich eigene Einstellungsdialoge für Design und Dokumentoptionen.
 
 ## Android
 
@@ -71,11 +100,14 @@ Einstellungsdialoge für Design und Dokumentoptionen.
 1. APK aus `Releases/Android` auf das Gerät übertragen (USB, Dateifreigabe oder Download).
 2. Auf dem Gerät antippen. Android fragt nach der Erlaubnis, Apps aus dieser Quelle zu installieren
    → erlauben. Mindestens Android 8.0 (API 26) erforderlich.
-3. Für den Launcher: `NeroLauncher-1.0.0-android.apk` installieren; er zeigt, welche Nero-Apps
-   installiert sind, und öffnet sie. Eigene Programme installieren: jeweilige APK antippen.
+3. `NeroLauncher-2.0.0-android.apk` installieren; er zeigt, welche Nero-Apps installiert sind, und
+   öffnet sie. Weitere Apps: `NeroText-2.0.0-android.apk`, `NeroTabelle-2.0.0-android.apk`,
+   `NeroNotizen-2.0.0-android.apk`, `NeroSlides-2.0.0-android.apk` (sowie die Bestands-APKs).
+4. Aktualisierungen: neuere APK über die alte installieren. Die Windows-Funktionen
+   (Installer-Verwaltung, PC-Erkennung, Update-Center, Backup, Autostart) sind auf Android bewusst
+   nicht verfügbar.
 
-Die APKs sind mit einem Debug-Schlüssel signiert (kein Play-Store-Upload vorgesehen). Ein
-manuelles Update erfolgt durch Installieren der neueren APK über die alte.
+Die APKs sind mit einem Debug-Schlüssel signiert (kein Play-Store-Upload vorgesehen).
 
 ### Bedienung und Speicherung
 
@@ -95,5 +127,6 @@ manuelles Update erfolgt durch Installieren der neueren APK über die alte.
 
 Siehe `FEATURE-MATRIX.md` und `TEST-REPORT.md`. Kurz: Android wurde nicht auf echtem Gerät
 getestet; die Windows-Oberflächen wurden automatisiert (Build, unsichtbarer Start, Logiktests,
-Launcher-End-to-End-Verwaltung), aber nicht visuell durchgeklickt; DOCX/XLSX/PPTX wurden nur
-gegen die eigenen Implementierungen getestet, nicht gegen Microsoft Office.
+Launcher-Smoke, Launcher-End-to-End-Verwaltung), aber nicht visuell durchgeklickt;
+DOCX/XLSX/PPTX/ODT wurden nur gegen die eigenen Implementierungen getestet, nicht gegen Microsoft
+Office oder LibreOffice.

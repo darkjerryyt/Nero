@@ -1,75 +1,116 @@
-# NERO ECOSYSTEM
+# NERO ECOSYSTEM 2.0
 
-Eine vollständig lokale, offline nutzbare Software-Suite für Windows und Android.
+Eine vollständig lokale, offline nutzbare Premium-Software-Suite für Windows und Android.
+Gemeinsame Marke, gemeinsamer Kern, persönliche Daten bleiben auf dem Gerät: keine Pflicht-Cloud,
+keine Abos, keine API-Schlüssel, keine Telemetrie.
 
 | Bestandteil | Version | Windows | Android | Art |
 | --- | --- | --- | --- | --- |
-| **Nero Launcher** | 1.0.0 | `NeroLauncher-Setup-1.0.0.exe` | `NeroLauncher-1.0.0-android.apk` | Zentrale Verwaltung, Projektübersicht, Backup |
-| **NeroText** | 1.0.0 | `NeroText-Setup-1.0.0.exe` | `NeroText-1.0.0-android.apk` | Textverarbeitung |
-| **NeroTabelle** | 1.0.0 | `NeroTabelle-Setup-1.0.0.exe` | `NeroTabelle-1.0.0-android.apk` | Tabellenkalkulation |
-| **NeroNotizen** | 1.0.0 | `NeroNotizen-Setup-1.0.0.exe` | `NeroNotizen-1.0.0-android.apk` | Digitales Notizbuch |
-| **NeroSlides** | 1.0.0 | `NeroSlides-Setup-1.0.0.exe` | `NeroSlides-1.0.0-android.apk` | Präsentationen |
-| **NeroEdit** | 1.0.0 | `NeroEdit-Setup-1.0.0.exe` | `NeroEdit-1.0.0-android.apk` | Bildbearbeitung (Ebenen, Auswahl, Pinsel, Filter) |
+| **Nero Launcher** | 2.0.0 | `NeroLauncher-Setup-2.0.0.exe` | `NeroLauncher-2.0.0-android.apk` | Zentrale Plattform: Dashboard, Programmseiten, PC-Erkennung, Update-Center, Backup, Spiele & Programme |
+| **NeroText** | 2.0.0 | `NeroText-Setup-2.0.0.exe` | `NeroText-2.0.0-android.apk` | Textverarbeitung: Abschnitte, wissenschaftliche Dokumente, Serienbrief, DOCX/ODT/RTF/PDF |
+| **NeroTabelle** | 2.0.0 | `NeroTabelle-Setup-2.0.0.exe` | `NeroTabelle-2.0.0-android.apk` | Tabellenkalkulation: 100+ Funktionen, dynamische Arrays, Analyse, Diagramme, XLSX/ODS |
+| **NeroNotizen** | 2.0.0 | `NeroNotizen-Setup-2.0.0.exe` | `NeroNotizen-2.0.0-android.apk` | Digitales Notizbuch: Aufgaben, Lernkarten, Wiki-Links, Papierkorb, Schutz, Zeichnen |
+| **NeroSlides** | 2.0.0 | `NeroSlides-Setup-2.0.0.exe` | `NeroSlides-2.0.0-android.apk` | Präsentationen: Master, Vorlagen, Animationen, Präsentationscoach, PPTX/PDF |
+| **NeroEdit** | 1.0.0 | `NeroEdit-Setup-1.0.0.exe` | `NeroEdit-1.0.0-android.apk` | Bildbearbeitung (Ebenen, Auswahl, Pinsel, Filter) – unverändert aus 1.0 |
 | **NeroCut** | 0.3.1 (Android 0.1.1) | `NeroCut-0.3.1-win-x64.exe` (portabel) | `NeroCut-0.1.1-android.apk` | Bestehendes KI-Videoschnittprogramm (unverändert übernommen) |
 | **NeroPrint** | 1.1.0 | `NeroPrint-Setup-1.1.0.exe` | `NeroPrint-1.1.0-android-debug.apk` | Bestehendes Foto-zu-3D-Programm (unverändert übernommen) |
 
-Alle fertigen Pakete liegen in `Releases/Windows` und `Releases/Android`, Prüfsummen in `Releases/SHA256SUMS.txt`.
+Alle fertigen Pakete liegen in `Releases/Windows` und `Releases/Android`, Prüfsummen in
+`Releases/SHA256SUMS.txt`. Die früheren 1.0.0-Pakete bleiben als Rollback-Kandidaten daneben liegen.
+
+## Was ist neu in 2.0
+
+- **NERO Launcher 2.0:** neues Markendesign (Graphit/Schwarz, Neon-Grün als sparsamer Akzent),
+  Splashscreen, Sidebar, Dashboard, Kommandosuche (Strg+K), eigene Programmseiten,
+  **NERO PC Discovery**, **NERO Update Center** mit SHA-256-Prüfsummen und Rollback,
+  Startseite/Design/Autostart/Benachrichtigungen/Geräteübersicht, Backup-Plan.
+- **NeroText 2.0:** Abschnitte mit eigenem Layout, Spalten, Wasserzeichen, Seitenhintergrund und
+  -rahmen, eigene Formatvorlagen, Fuß- und Endnoten, Quellenverwaltung (APA/MLA/Chicago),
+  Abbildungs-/Tabellen-/Literaturverzeichnis, Dokumentvergleich und -zusammenführung,
+  Lesbarkeitsanalyse, Barrierefreiheitsprüfung, Vorlesen, Serienbrief, ODT/RTF/HTML/TXT/Markdown,
+  Passwortschutz (AES-256-GCM).
+- **NeroTabelle 2.0:** über 100 Funktionen auf Deutsch und Englisch, dynamische Arrays
+  (FILTER, SORTIEREN, EINDEUTIG, SEQUENZ), Namensmanager, Fixierung, Blattschutz, Zielwertsuche,
+  Szenarien, Prognose, Datenanalyse, Text-zu-Formel, Datenbereinigung, Blitzvorschau, Sparklines,
+  weitere Diagrammtypen, Import von JSON/TSV/XML/ODS, Export von ODS.
+- **NeroNotizen 2.0:** Aufgaben mit Priorität/Fälligkeit/Erinnerung, Papierkorb, Favoriten,
+  Unterseiten, Lernkarten mit Leitner-System und Lernmodus, Wiki-Links/Backlinks, Verschlüsselung
+  und Sitzungssperre, Formen/Raster/Zoom, Seiten-Versionen, Markdown-Export/-Import.
+- **NeroSlides 2.0:** Abschnitte, Folienimport und -zusammenführung, Folienmaster mit Feldern,
+  10 Vorlagen, Freihandstift, Video-/Audio-Einbindung, SmartArt-Generator (Prozess/Zyklus/Liste),
+  mehrere Animationen je Objekt mit Startmodi/Dauer/Verzögerung, neue Übergänge, Laserpointer,
+  Stift, Blackout, Zoom, Übersicht, Untertitel, Probenzeiten, Präsentationscoach.
+- **Shared Core:** neue Module für Verschlüsselung (`secure.ts`) und erweiterte Diagrammtypen
+  (`interop.ts`), gemeinsame Einstellungen, Verlauf, Backup, Update- und Discovery-Grundlage.
 
 ## Schnellstart (Windows)
 
-1. `Releases/Windows/NeroLauncher-Setup-1.0.0.exe` installieren und starten.
-2. Im Launcher unter **Programme** die gewünschten Anwendungen installieren (der Release-Ordner wird automatisch erkannt; falls nicht, über „Ordner wählen“ auf `Releases/Windows` zeigen).
-3. Programme starten, Projekte über **Projekte** öffnen, Einstellungen und Backups verwalten.
-4. Unter **Spiele & Programme** eigene Spiele oder Anwendungen (EXE, Verknüpfung, BAT/CMD) mit
-   optionalen Startargumenten hinzufügen, als Favorit markieren, starten und schließen.
+1. `Releases/Windows/NeroLauncher-Setup-2.0.0.exe` installieren und starten.
+2. Beim ersten Start **PC-Erkennung** öffnen und „Scan starten“. Der Schnellscan prüft
+   Windows-Installationsinformationen, bekannte Installationsordner, Desktop-/Startmenü-Verknüpfungen
+   und den Release-Ordner. Ein erweiterter Laufwerksscan ist optional.
+3. Erkannte Programme werden nur vorgeschlagen. Mit „In Launcher übernehmen“ wird ein bestätigter
+   Programmpfad registriert – es wird nichts gelöscht, verschoben oder überschrieben.
+4. Im **Update-Center** Updates prüfen (SHA-256 gegen `SHA256SUMS.txt`), einzeln oder gesammelt
+   installieren und bei Bedarf auf eine frühere Version zurückrollen.
+5. Programme über **Programme** installieren/starten/aktualisieren/reparieren/deinstallieren oder
+   direkt auf der Programmseite bedienen.
 
 ## Schnellstart (Android)
 
-1. APK aus `Releases/Android` auf das Gerät kopieren (oder per Launcher-Dateifreigabe).
+1. APK aus `Releases/Android` auf das Gerät kopieren (oder per Dateifreigabe senden).
 2. Installation aus unbekannten Quellen erlauben und APK installieren.
-3. Der Nero Launcher erkennt installierte Nero-Apps und öffnet sie. Alle Apps arbeiten offline; Dateien werden über das Android-Teilen-/Öffnen-Menü ausgetauscht.
+3. Der Nero Launcher erkennt installierte Nero-Apps und öffnet sie. Alle Apps arbeiten offline;
+   Dateien werden über das Android-Teilen-/Öffnen-Menü ausgetauscht. Die Programmverwaltung mit
+   Installern, PC-Erkennung, Update-Center und Backup ist Windows-Funktionen; auf Android werden
+   APK-Aktualisierungen manuell installiert.
 
 ## Projektstruktur
 
 ```
 NeroEcosystem/
-├─ Shared/                    Gemeinsame Plattform (@nero/platform): Design, Einstellungen, Verlauf,
-│                             Dateibridge, Autosave, Dateiformat-Container, Diagramme, Electron-Fabrik
+├─ Shared/                    Gemeinsame Plattform (@nero/platform): Designsystem, Einstellungen, Profil,
+│                             Verlauf, Dateibridge, Autosave, Dateicontainer, Diagramme (7 Typen),
+│                             Verschlüsselung (AES-256-GCM), Benachrichtigungen, Electron-Fabrik
 ├─ Apps/
-│  ├─ NeroLauncher/           Launcher (Windows + Android) inkl. Spiele-&-Programme-Verwaltung
-│  ├─ NeroText/               Textverarbeitung
-│  ├─ NeroTabelle/            Tabellenkalkulation
-│  ├─ NeroNotizen/            Notizen
-│  ├─ NeroSlides/             Präsentationen
-│  ├─ NeroEdit/               Bildbearbeitung (Ebenen, Auswahlwerkzeuge, Pinsel, Filter, .neroedit)
-├─ Tools/                     Android-APK-Builder, Icons, App-Vorlage, gemeinsame Android-Brücke
-├─ Releases/                  Fertige Installer und APKs (+ SHA256SUMS.txt)
+│  ├─ NeroLauncher/           Launcher 2.0 (Windows + Android): Dashboard, Programmseiten,
+│  │                          PC-Erkennung, Update-Center, Backup, Spiele & Programme
+│  ├─ NeroText/               Textverarbeitung 2.0
+│  ├─ NeroTabelle/            Tabellenkalkulation 2.0
+│  ├─ NeroNotizen/            Notizen 2.0
+│  ├─ NeroSlides/             Präsentationen 2.0
+│  ├─ NeroEdit/               Bildbearbeitung 1.0 (unverändert)
+├─ Tools/                     APK-Builder, Icons, gemeinsame Android-Brücke, Manifest (apps.json)
+├─ Releases/                  Fertige Installer/APKs (2.0.0 + 1.0.0-Bestand) + SHA256SUMS.txt
 ├─ Documentation/             Architektur, Installation, Changelog, Testbericht, Funktionsmatrix
-├─ Tests/smoke/               Automatisierter Launcher-Integrationstest (Programmverwaltung, Backup,
-│                             Dateisuche, Pfadwahl, portable Installation, Spiele & Programme)
-└─ Backups/                   Quelldatei-Backups von NeroCut 0.3.1 und NeroPrint 1.1.0 (vor Integration)
+├─ Tests/smoke/               Starttests, Launcher-2.0-Smoke, Launcher-Integrationstest
+└─ Backups/                   Quelldatei-Backups von NeroCut 0.3.1 und NeroPrint 1.1.0
 ```
 
-Die bestehenden Projekte NeroCut und NeroPrint wurden **nicht verändert** und bleiben eigenständig
-lauffähig an ihren ursprünglichen Orten. Ihre fertigen Pakete wurden nur nach `Releases/` kopiert
-und in den Launcher eingetragen. Quelldatei-Backups liegen in `Backups/`.
+NeroCut und NeroPrint wurden **nicht verändert** und bleiben eigenständig lauffähig an ihren
+ursprünglichen Orten. NeroEdit bleibt auf dem Stand 1.0.0.
 
 ## Anforderungen an die Entwicklung
 
 - Node.js 20+ (getestet mit Node 26), npm
 - Windows 10/11 x64 für die Electron-Installer (electron-builder)
-- Android-SDK 35 + JDK 11+ für APKs (der SDK-Pfad ist über `Tools/.android-sdk` bzw. `ANDROID_SDK_ROOT` eingebunden)
+- Android-SDK 35 + JDK 11+ für APKs (SDK-Pfad über `Tools/.android-sdk` bzw. `ANDROID_SDK_ROOT`)
 
-Siehe `Documentation/ARCHITECTURE.md`, `Documentation/INSTALLATION.md`, `Documentation/TEST-REPORT.md`
-und `Documentation/FEATURE-MATRIX.md`. Kurz zusammengefasst: Es gibt keine Pflicht-Cloud, keine
-Abonnements und keine API-Schlüssel. Alle Daten bleiben lokal.
+## Ehrlicher Status
 
-**Ehrlicher Status:** Logik-Tests (216 Tests), Builds, Signaturprüfungen, unsichtbare Starttests aller
-sechs neuen Windows-Apps und ein automatisierter End-to-End-Test des Launchers liegen vor. Der Test
-prüft Installation, Start, Schließen und Deinstallation von NeroTabelle, NeroNotizen, NeroSlides,
-NeroPrint, NeroCut und NeroEdit über den Launcher sowie Backup/Wiederherstellung, Dateisuche,
-Pfadwahl, portable NeroCut-Installation und den Spiele-&-Programme-Bereich und räumt danach alle
-Testreste auf. Die Bedienung wurde **nicht** visuell durchgeklickt, die Android-APKs wurden **nicht**
-auf einem Gerät/Emulator gestartet, und die Interoperabilität mit Microsoft Office (DOCX/XLSX/PPTX)
-wurde nicht gegen Office selbst geprüft. Details und bekannte Einschränkungen:
-`Documentation/TEST-REPORT.md` und `Documentation/FEATURE-MATRIX.md`.
+- **Automatisierte Tests:** 382 Vitest-Tests in 26 Dateien (NeroText 62, NeroTabelle 76, NeroNotizen 72,
+  NeroSlides 86, NeroLauncher 19, NeroEdit 67), alle bestanden. Typprüfung für alle Apps grün.
+- **Builds:** Windows-Installer (NSIS, x64, unsigniert) und Android-APKs (Debug-signiert, v2/v3) für
+  Launcher und die vier Office-Programme in Version 2.0.0 gebaut; SHA-256-Prüfsummen neu erzeugt.
+- **Starttests:** unsichtbare Starttests aller neuen Windows-Builds bestanden; der Launcher-Smoke
+  prüft zusätzlich Einstellungen, Geräteinfo, PC-Erkennung, Update-Center und Prüfsummen (63/63).
+  Der End-to-End-Launcher-Test (6 Programme, 98 Prüfungen, 608 s) ist bestanden und hat keine Testreste
+  hinterlassen; er stellt zuvor installierte Programme wieder her (Ergebnis in
+  `Tests/smoke/launcher-suite-result.json`).
+- **Nicht geprüft:** keine visuelle Sichtprüfung der Oberflächen, Android-APKs nicht auf Gerät/Emulator
+  gestartet, kein Abgleich der DOCX/XLSX/PPTX/ODT-Dateien mit Microsoft Office oder LibreOffice,
+  keine Last-/Performance-Messungen.
+- **Bekannte Grenzen:** kein `.doc`/`.xls`/`.ppt`, kein MP4-Export/ODP, keine OCR-, Audio-/Video- oder
+  Handschrift-Erkennung, keine Synchronisation/Kollaboration, Launcher-Oberfläche nur auf Deutsch,
+  Online-Downloads mit Wiederaufnahme nicht umgesetzt (Updates aus lokalem Release-Ordner).
+  Details: `Documentation/FEATURE-MATRIX.md`, `Documentation/TEST-REPORT.md`.

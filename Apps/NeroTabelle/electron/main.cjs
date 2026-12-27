@@ -5,5 +5,5 @@ require('./nero-main.cjs').createNeroApp({
   productName: 'NeroTabelle',
   title: 'NeroTabelle',
   windowOptions: { width: 1360, height: 860, minWidth: 1024, minHeight: 680 },
-  extensions: ['nerotabelle', 'xlsx', 'csv'],
+  extensions: ['nerotabelle', 'xlsx', 'ods', 'csv', 'tsv', 'txt', 'json', 'xml'],
 });

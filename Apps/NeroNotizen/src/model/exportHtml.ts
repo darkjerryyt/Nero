@@ -1,5 +1,7 @@
 import { escapeHtml } from '@nero/platform';
+import { linkifyHtmlForExport } from './links';
 import { allPages } from './notebook';
+import { formatDueLabel, formatReminderLabel, priorityOf } from './tasks';
 import type { Block, Notebook, Page, Stroke } from './types';
 
 export interface ExportTheme {
@@ -52,9 +54,49 @@ function pathFromPoints(points: { x: number; y: number }[]): string {
   return d;
 }
 
+function arrowHeadPath(a: { x: number; y: number }, b: { x: number; y: number }, width: number): string {
+  const angle = Math.atan2(b.y - a.y, b.x - a.x);
+  const len = Math.max(10, width * 3);
+  const spread = Math.PI / 7;
+  const p1 = { x: b.x - len * Math.cos(angle - spread), y: b.y - len * Math.sin(angle - spread) };
+  const p2 = { x: b.x - len * Math.cos(angle + spread), y: b.y - len * Math.sin(angle + spread) };
+  return `M${p1.x.toFixed(1)} ${p1.y.toFixed(1)} L${b.x.toFixed(1)} ${b.y.toFixed(1)} L${p2.x.toFixed(1)} ${p2.y.toFixed(1)}`;
+}
+
+function shapeSvg(s: Stroke): string {
+  const pts = s.points;
+  if (pts.length < 2) return '';
+  const a = pts[0];
+  const b = pts[pts.length - 1];
+  const color = escapeHtml(s.color);
+  const common = `fill="none" stroke="${color}" stroke-width="${s.width}" stroke-linecap="round" stroke-linejoin="round"`;
+  switch (s.shape) {
+    case 'rect': {
+      const x = Math.min(a.x, b.x);
+      const y = Math.min(a.y, b.y);
+      const w = Math.max(1, Math.abs(b.x - a.x));
+      const h = Math.max(1, Math.abs(b.y - a.y));
+      return `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" rx="2" ${common}/>`;
+    }
+    case 'ellipse': {
+      const cx = (a.x + b.x) / 2;
+      const cy = (a.y + b.y) / 2;
+      const rx = Math.max(1, Math.abs(b.x - a.x) / 2);
+      const ry = Math.max(1, Math.abs(b.y - a.y) / 2);
+      return `<ellipse cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" rx="${rx.toFixed(1)}" ry="${ry.toFixed(1)}" ${common}/>`;
+    }
+    case 'arrow':
+      return `<path d="M${a.x.toFixed(1)} ${a.y.toFixed(1)} L${b.x.toFixed(1)} ${b.y.toFixed(1)}" ${common}/><path d="${arrowHeadPath(a, b, s.width)}" ${common}/>`;
+    case 'line':
+    default:
+      return `<path d="M${a.x.toFixed(1)} ${a.y.toFixed(1)} L${b.x.toFixed(1)} ${b.y.toFixed(1)}" ${common}/>`;
+  }
+}
+
 function strokesSvg(strokes: Stroke[]): string {
   if (!strokes.length) return '';
   const parts = strokes.map((s) => {
+    if (s.tool === 'shape') return shapeSvg(s);
     const opacity = s.tool === 'highlighter' ? 0.35 : 1;
     const width = s.tool === 'highlighter' ? s.width * 2.2 : s.width;
     return `<path d="${pathFromPoints(s.points)}" fill="none" stroke="${escapeHtml(s.color)}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round" opacity="${opacity}"/>`;
@@ -62,11 +104,20 @@ function strokesSvg(strokes: Stroke[]): string {
   return `<svg class="strokes" viewBox="0 0 820 1160" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">${parts.join('')}</svg>`;
 }
 
-function blockToHtml(block: Block, getAssetDataUrl: AssetAccess): string {
+function checklistItemMeta(it: { priority?: string; dueAt?: number | null; reminderAt?: number | null }): string {
+  const bits: string[] = [];
+  const prio = priorityOf({ id: '', text: '', done: false, priority: it.priority as any });
+  if (it.priority && prio !== 'medium') bits.push(prio === 'high' ? 'Priorität: Hoch' : 'Priorität: Niedrig');
+  if (it.dueAt) bits.push(`Fällig: ${formatDueLabel(it.dueAt)}`);
+  if (it.reminderAt) bits.push(`Erinnerung: ${formatReminderLabel(it.reminderAt)}`);
+  return bits.length ? `<span class="chk-meta">${bits.map((b) => escapeHtml(b)).join(' · ')}</span>` : '';
+}
+
+function blockToHtml(block: Block, getAssetDataUrl: AssetAccess, knownTitles?: Set<string>): string {
   const style = `left:${block.x}px;top:${block.y}px;width:${block.w}px;height:${block.h}px;`;
   switch (block.type) {
     case 'text':
-      return `<div class="blk txt" style="${style}">${block.html || ''}</div>`;
+      return `<div class="blk txt" style="${style}">${linkifyHtmlForExport(block.html || '', knownTitles)}</div>`;
     case 'image': {
       const src = getAssetDataUrl(block.assetId);
       if (!src) {
@@ -89,7 +140,7 @@ function blockToHtml(block: Block, getAssetDataUrl: AssetAccess): string {
       const items = block.items
         .map(
           (it) =>
-            `<div class="chk-item"><span class="chk-box">${it.done ? '☑' : '☐'}</span><span class="${it.done ? 'chk-done' : ''}">${escapeHtml(it.text)}</span></div>`,
+            `<div class="chk-item"><span class="chk-box">${it.done ? '☑' : '☐'}</span><span class="chk-body"><span class="${it.done ? 'chk-done' : ''}">${escapeHtml(it.text)}</span>${checklistItemMeta(it)}</span></div>`,
         )
         .join('');
       return `<div class="blk chk" style="${style}">${block.title ? `<div class="chk-title">${escapeHtml(block.title)}</div>` : ''}${items}</div>`;
@@ -103,8 +154,8 @@ function blockToHtml(block: Block, getAssetDataUrl: AssetAccess): string {
   }
 }
 
-function pageBody(page: Page, getAssetDataUrl: AssetAccess): string {
-  const blocks = page.blocks.map((b) => blockToHtml(b, getAssetDataUrl)).join('\n');
+function pageBody(page: Page, getAssetDataUrl: AssetAccess, knownTitles?: Set<string>): string {
+  const blocks = page.blocks.map((b) => blockToHtml(b, getAssetDataUrl, knownTitles)).join('\n');
   return `<div class="pageInner bg-${page.background}">
 <div class="page-title-tag">${escapeHtml(page.title)}</div>
 ${blocks}
@@ -130,6 +181,8 @@ function documentShell(title: string, pagesHtml: string, theme: ExportTheme): st
   .txt h3 { font-size: 18px; margin: 0 0 4px; }
   .txt p { margin: 0 0 8px; }
   .txt ul, .txt ol { margin: 0 0 8px; padding-left: 22px; }
+  .wiki-link { color: ${theme.accent}; border-bottom: 1px dotted ${theme.accent}; }
+  .wiki-link.unresolved { color: ${theme.muted}; border-bottom-color: ${theme.muted}; }
   .img img { width: 100%; height: 100%; object-fit: contain; display: block; }
   .img.missing { color: ${theme.muted}; border: 1px dashed ${theme.line}; display: flex; align-items: center; justify-content: center; font-size: 12px; }
   .table table { width: 100%; border-collapse: collapse; font-size: 13px; }
@@ -138,8 +191,10 @@ function documentShell(title: string, pagesHtml: string, theme: ExportTheme): st
   .chk { padding: 4px; font-size: 14px; }
   .chk-title { font-weight: 700; margin-bottom: 6px; }
   .chk-item { display: flex; gap: 8px; padding: 3px 0; align-items: flex-start; }
+  .chk-body { display: flex; flex-direction: column; gap: 1px; }
   .chk-box { color: ${theme.accent}; font-size: 16px; line-height: 1.2; }
   .chk-done { text-decoration: line-through; opacity: .6; }
+  .chk-meta { color: ${theme.muted}; font-size: 10.5px; }
   .att { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border: 1px solid ${theme.line}; border-radius: 10px; font-size: 13px; }
   .lnk { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; border: 1px solid ${theme.line}; border-radius: 10px; font-size: 13px; }
   .lnk-label { font-weight: 600; color: ${theme.accent}; }
@@ -176,6 +231,9 @@ export function buildNotebookDocument(
   getAssetDataUrl: AssetAccess,
 ): string {
   const list = pages.length ? pages : allPages(notebook).map((p) => p.page);
-  const html = list.map((p) => `<section class="page">${pageBody(p, getAssetDataUrl)}</section>`).join('\n');
+  const knownTitles = new Set(list.map((p) => p.title.trim().toLowerCase()));
+  const html = list
+    .map((p) => `<section class="page">${pageBody(p, getAssetDataUrl, knownTitles)}</section>`)
+    .join('\n');
   return documentShell(notebook.title, html, theme);
 }

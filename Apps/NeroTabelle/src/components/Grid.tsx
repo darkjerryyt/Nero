@@ -3,8 +3,9 @@ import { chartToSvg } from '@nero/platform';
 import type { SheetChart, Workbook } from '../types';
 import { cellRef, colToLetters, rangeText } from '../core/address';
 import { evalCell, type EvalContext } from '../core/engine';
-import { formatValue } from '../core/values';
+import { formatValueWithStyle } from '../core/values';
 import { hexToRgba } from '../core/workbook';
+import { buildSparklineSvg, sparklineValues } from '../core/analysis';
 
 export const ROW_HEADER_W = 48;
 export const COL_HEADER_H = 30;
@@ -145,6 +146,7 @@ export default function Grid(props: GridProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const editingRef = useRef<HTMLInputElement>(null);
   const [scrollTop, setScrollTop] = useState(0);
+  const [scrollLeft, setScrollLeft] = useState(0);
   const draggingRef = useRef<{ col: number; row: number } | null>(null);
   const [resize, setResize] = useState<{ type: 'col' | 'row'; index: number; size: number } | null>(null);
   const skipBlurRef = useRef(false);
@@ -284,6 +286,135 @@ export default function Grid(props: GridProps) {
     props.onSelect(c, r, true);
   };
 
+  const freezeR = Math.max(0, Math.min(sheet.freezeRows || 0, visibleRows.length));
+  const freezeC = Math.max(0, Math.min(sheet.freezeCols || 0, colW.length));
+  const frozenHeight = freezeR > 0 ? yPos[freezeR] ?? 0 : 0;
+  const frozenWidth = freezeC > 0 ? xPos[freezeC] ?? 0 : 0;
+
+  const sparkSvgs = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const sp of sheet.sparklines || []) {
+      const values = sparklineValues(wb, sheetIndex, sp.range);
+      map.set(sp.cell.toUpperCase(), buildSparklineSvg(values, sp.kind === 'bar' ? 'bar' : 'line', 84, 20));
+    }
+    return map;
+  }, [wb, sheetIndex, sheet.sparklines]);
+
+  const renderCell = (c: number, r: number, keyPrefix = ''): React.ReactNode => {
+    const w = colW[c] ?? DEFAULT_COL_W;
+    const addr = cellRef(c, r);
+    const merge = mergedMap.get(addr);
+    if (merge && !merge.owner) return null;
+    const cell = sheet.cells[addr];
+    const style = cell?.style;
+    const v = evalCell(ctx, sheetIndex, c, r);
+    const isMergedOwner = !!merge && merge.owner;
+    const width = isMergedOwner ? (xPos[merge.c2 + 1] ?? xPos[c] + w) - xPos[c] : w;
+    const height = isMergedOwner ? (yPos[merge.r2 + 1] ?? yPos[r] + (rowH[r] ?? DEFAULT_ROW_H)) - yPos[r] : rowH[r] ?? DEFAULT_ROW_H;
+    const selectedRow = r >= selR1 && r <= selR2;
+    const inSel = mergedMap.has(addr)
+      ? isMergedOwner && selectedRow && c >= selC1 && c <= selC2
+      : c >= selC1 && c <= selC2 && selectedRow;
+    const active = c === anchor.col && r === anchor.row;
+    const cond = props.conditional.get(addr);
+    const isEditingCell = !!editing && editing.col === c && editing.row === r;
+
+    const text = formatValueWithStyle(v, style);
+    const align = style?.align ?? (v.t === 'number' ? 'right' : v.t === 'boolean' || v.t === 'error' ? 'center' : 'left');
+    const locked = !!sheet.protected && style?.locked !== false;
+
+    const css: React.CSSProperties = {
+      left: xPos[c],
+      top: yPos[r],
+      width: Math.max(0, width - 1),
+      height: Math.max(0, height - 1),
+      textAlign: align,
+      fontWeight: style?.bold ? 700 : undefined,
+      fontStyle: style?.italic ? 'italic' : undefined,
+      textDecoration: style?.underline ? 'underline' : undefined,
+      color: cond?.color ?? style?.color,
+      background: cond?.bg ?? style?.bg ?? undefined,
+      whiteSpace: style?.wrap ? 'pre-wrap' : 'nowrap',
+      justifyContent: align === 'right' ? 'flex-end' : align === 'center' ? 'center' : 'flex-start',
+      alignItems: style?.valign === 'top' ? 'flex-start' : style?.valign === 'middle' ? 'center' : 'flex-end',
+    };
+    if (style?.border && style.border !== 'none') {
+      if (style.border === 'bottom') css.borderBottom = '1px solid var(--border-strong)';
+      else if (style.border === 'top') css.borderTop = '1px solid var(--border-strong)';
+      else if (style.border === 'left') css.borderLeft = '1px solid var(--border-strong)';
+      else if (style.border === 'right') css.borderRight = '1px solid var(--border-strong)';
+      else css.boxShadow = 'inset 0 0 0 1px var(--border-strong)';
+    }
+    const cls = [
+      'grid-cell',
+      inSel ? 'in-sel' : '',
+      active ? 'active-cell' : '',
+      v.t === 'error' ? 'cell-error' : '',
+      v.t === 'number' ? 'cell-num' : '',
+      isMergedOwner ? 'merged' : '',
+      locked ? 'cell-locked' : '',
+    ]
+      .filter(Boolean)
+      .join(' ');
+    const sparkSvg = sparkSvgs.get(addr.toUpperCase());
+
+    return (
+      <div
+        key={`${keyPrefix}${addr}`}
+        className={cls}
+        style={css}
+        data-ref={addr}
+        title={locked ? 'Zelle ist geschützt' : undefined}
+        onPointerDown={handleCellPointerDown(c, r)}
+        onPointerEnter={handleCellPointerEnter(c, r)}
+        onDoubleClick={(e) => {
+          e.preventDefault();
+          props.onStartEdit(c, r);
+        }}
+      >
+        {sparkSvg ? (
+          <span
+            className="cell-spark"
+            aria-label={sparkSvg ? 'Sparkline' : undefined}
+            dangerouslySetInnerHTML={{ __html: sparkSvg }}
+          />
+        ) : null}
+        {text}
+        {isEditingCell && editing ? (
+          <input
+            ref={editingRef}
+            className="cell-input"
+            style={{ textAlign: align as React.CSSProperties['textAlign'] }}
+            value={editing.value}
+            onPointerDown={(e) => e.stopPropagation()}
+            onChange={(e) => props.onEditingValue(e.target.value)}
+            onKeyDown={(e) => {
+              e.stopPropagation();
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                props.onCommitEdit(0, e.shiftKey ? -1 : 1);
+              } else if (e.key === 'Tab') {
+                e.preventDefault();
+                props.onCommitEdit(e.shiftKey ? -1 : 1, 0);
+              } else if (e.key === 'Escape') {
+                e.preventDefault();
+                skipBlurRef.current = true;
+                props.onCancelEdit();
+              }
+            }}
+            onBlur={() => {
+              if (skipBlurRef.current) {
+                skipBlurRef.current = false;
+                return;
+              }
+              props.onCommitEdit();
+            }}
+          />
+        ) : null}
+      </div>
+    );
+  };
+
   const colStart = Math.max(0, 0);
   const editPos = editing ? { x: xPos[editing.col] ?? 0, y: yPos[editing.row] ?? 0, w: colW[editing.col] ?? DEFAULT_COL_W } : null;
 
@@ -292,7 +423,10 @@ export default function Grid(props: GridProps) {
       <div
         className="grid-scroll"
         ref={scrollRef}
-        onScroll={(e) => setScrollTop((e.target as HTMLDivElement).scrollTop)}
+        onScroll={(e) => {
+          setScrollTop((e.target as HTMLDivElement).scrollTop);
+          setScrollLeft((e.target as HTMLDivElement).scrollLeft);
+        }}
       >
         <div className="grid-canvas" style={{ width: totalW + ROW_HEADER_W, height: totalH + COL_HEADER_H }}>
           <div className="grid-col-headers" style={{ paddingLeft: ROW_HEADER_W, height: COL_HEADER_H }}>
@@ -313,112 +447,12 @@ export default function Grid(props: GridProps) {
             ))}
           </div>
           <div className="grid-cells" style={{ marginLeft: ROW_HEADER_W, width: totalW, height: totalH }}>
-            {visibleRows.map((r) => {
-              if (r > 400 && r > (visibleRows[visibleRows.length - 1] ?? 0)) return null;
-              const selectedRow = r >= selR1 && r <= selR2;
-              return colW.map((w, c) => {
-                const addr = cellRef(c, r);
-                const merge = mergedMap.get(addr);
-                if (merge && !merge.owner) return null;
-                const cell = sheet.cells[addr];
-                const style = cell?.style;
-                const v = evalCell(ctx, sheetIndex, c, r);
-                const isMergedOwner = !!merge && merge.owner;
-                const width = isMergedOwner ? (xPos[merge.c2 + 1] ?? xPos[c] + w) - xPos[c] : w;
-                const height = isMergedOwner ? (yPos[merge.r2 + 1] ?? yPos[r] + (rowH[r] ?? DEFAULT_ROW_H)) - yPos[r] : rowH[r] ?? DEFAULT_ROW_H;
-                const inSel = mergedMap.has(addr)
-                  ? isMergedOwner && selectedRow && c >= selC1 && c <= selC2
-                  : c >= selC1 && c <= selC2 && selectedRow;
-                const active = c === anchor.col && r === anchor.row;
-                const cond = props.conditional.get(addr);
-                const isEditingCell = !!editing && editing.col === c && editing.row === r;
-
-                const text = formatValue(v, style?.numFmt);
-                const align =
-                  style?.align ?? (v.t === 'number' ? 'right' : v.t === 'boolean' || v.t === 'error' ? 'center' : 'left');
-
-                const css: React.CSSProperties = {
-                  left: xPos[c],
-                  top: yPos[r],
-                  width: Math.max(0, width - 1),
-                  height: Math.max(0, height - 1),
-                  textAlign: align,
-                  fontWeight: style?.bold ? 700 : undefined,
-                  fontStyle: style?.italic ? 'italic' : undefined,
-                  textDecoration: style?.underline ? 'underline' : undefined,
-                  color: cond?.color ?? style?.color,
-                  background: cond?.bg ?? style?.bg ?? undefined,
-                  whiteSpace: style?.wrap ? 'pre-wrap' : 'nowrap',
-                  justifyContent: align === 'right' ? 'flex-end' : align === 'center' ? 'center' : 'flex-start',
-                  alignItems: style?.valign === 'top' ? 'flex-start' : style?.valign === 'middle' ? 'center' : 'flex-end',
-                };
-                if (style?.border && style.border !== 'none') {
-                  if (style.border === 'bottom') css.borderBottom = '1px solid var(--border-strong)';
-                  else if (style.border === 'top') css.borderTop = '1px solid var(--border-strong)';
-                  else if (style.border === 'left') css.borderLeft = '1px solid var(--border-strong)';
-                  else if (style.border === 'right') css.borderRight = '1px solid var(--border-strong)';
-                  else css.boxShadow = 'inset 0 0 0 1px var(--border-strong)';
-                }
-                const cls = [
-                  'grid-cell',
-                  inSel ? 'in-sel' : '',
-                  active ? 'active-cell' : '',
-                  v.t === 'error' ? 'cell-error' : '',
-                  v.t === 'number' ? 'cell-num' : '',
-                  isMergedOwner ? 'merged' : '',
-                ]
-                  .filter(Boolean)
-                  .join(' ');
-
-                return (
-                  <div
-                    key={addr}
-                    className={cls}
-                    style={css}
-                    data-ref={addr}
-                    onPointerDown={handleCellPointerDown(c, r)}
-                    onPointerEnter={handleCellPointerEnter(c, r)}
-                    onDoubleClick={(e) => {
-                      e.preventDefault();
-                      props.onStartEdit(c, r);
-                    }}
-                  >
-                    {text}
-                    {isEditingCell && editing ? (
-                      <input
-                        ref={editingRef}
-                        className="cell-input"
-                        style={{ textAlign: align as React.CSSProperties['textAlign'] }}
-                        value={editing.value}
-                        onPointerDown={(e) => e.stopPropagation()}
-                        onChange={(e) => props.onEditingValue(e.target.value)}
-                        onKeyDown={(e) => {
-                          e.stopPropagation();
-                          if (e.key === 'Enter') {
-                            e.preventDefault();
-                            props.onCommitEdit(0, e.shiftKey ? -1 : 1);
-                          } else if (e.key === 'Tab') {
-                            e.preventDefault();
-                            props.onCommitEdit(e.shiftKey ? -1 : 1, 0);
-                          } else if (e.key === 'Escape') {
-                            e.preventDefault();
-                            skipBlurRef.current = true;
-                            props.onCancelEdit();
-                          }
-                        }}
-                        onBlur={() => {
-                          if (skipBlurRef.current) {
-                            skipBlurRef.current = false;
-                            return;
-                          }
-                          props.onCommitEdit();
-                        }}
-                      />
-                    ) : null}
-                  </div>
-                );
-              });
-            })}
+            {visibleRows.flatMap((r) =>
+              colW.map((_w, c) => {
+                if (r < freezeR || c < freezeC) return null;
+                return renderCell(c, r);
+              }),
+            )}
             {/* Diagramme als Overlay */}
             {sheet.charts.map((chart) => (
               <ChartBox
@@ -455,6 +489,45 @@ export default function Grid(props: GridProps) {
         </div>
       </div>
       <div className="grid-corner" style={{ width: ROW_HEADER_W, height: COL_HEADER_H }} />
+      {/* Fixierte Zeilen (oben) */}
+      {freezeR > 0 ? (
+        <div
+          className="grid-freeze grid-freeze-rows"
+          style={{ left: ROW_HEADER_W, top: COL_HEADER_H, height: frozenHeight, right: 0 }}
+        >
+          <div style={{ position: 'absolute', left: 0, top: 0, width: totalW, height: frozenHeight, transform: `translateX(${-scrollLeft}px)` }}>
+            {visibleRows
+              .filter((r) => r < freezeR)
+              .flatMap((r) => colW.map((_w, c) => renderCell(c, r, 'fr-')).filter(Boolean))}
+          </div>
+        </div>
+      ) : null}
+      {/* Fixierte Spalten (links) */}
+      {freezeC > 0 ? (
+        <div
+          className="grid-freeze grid-freeze-cols"
+          style={{ left: ROW_HEADER_W, top: COL_HEADER_H, width: frozenWidth, bottom: 0 }}
+        >
+          <div style={{ position: 'absolute', left: 0, top: 0, width: frozenWidth, height: totalH, transform: `translateY(${-scrollTop}px)` }}>
+            {visibleRows
+              .filter((r) => r >= freezeR)
+              .flatMap((r) => colW.slice(0, freezeC).map((_w, c) => renderCell(c, r, 'fc-')).filter(Boolean))}
+          </div>
+        </div>
+      ) : null}
+      {/* Fixierte Ecke (oben links) */}
+      {freezeR > 0 && freezeC > 0 ? (
+        <div
+          className="grid-freeze grid-freeze-corner"
+          style={{ left: ROW_HEADER_W, top: COL_HEADER_H, width: frozenWidth, height: frozenHeight }}
+        >
+          <div style={{ position: 'absolute', left: 0, top: 0, width: frozenWidth, height: frozenHeight }}>
+            {visibleRows
+              .filter((r) => r < freezeR)
+              .flatMap((r) => colW.slice(0, freezeC).map((_w, c) => renderCell(c, r, 'fx-')).filter(Boolean))}
+          </div>
+        </div>
+      ) : null}
       {resize ? (
         <div className="grid-resize-hint">
           {resize.type === 'col' ? `Spalte ${colToLetters(resize.index)}: ${resize.size} px` : `Zeile ${resize.index + 1}: ${resize.size} px`}

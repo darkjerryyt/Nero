@@ -1,7 +1,7 @@
 import type { CellStyle, SheetData, Workbook } from '../types';
 import { cellRef, colToLetters, parseRangeBounds } from './address';
 import { createContext, evalCell } from './engine';
-import { formatValue, type Value } from './values';
+import { formatValueWithStyle, type Value } from './values';
 import { sheetBounds } from './workbook';
 
 function esc(s: string): string {
@@ -71,7 +71,7 @@ function renderSheetHtml(wb: Workbook, sheetIndex: number, opts: { gridlines: bo
       if (covered.has(addr)) continue;
       const cell = sheet.cells[addr];
       const v: Value = evalCell(ctx, sheetIndex, c, r);
-      const text = esc(formatValue(v, cell?.style?.numFmt));
+      const text = esc(formatValueWithStyle(v, cell?.style));
       const css = cellCss(cell?.style);
       const errClass = v.t === 'error' ? ' class="err"' : '';
       const merge = merges.get(addr);

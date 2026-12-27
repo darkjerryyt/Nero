@@ -10,6 +10,16 @@ const MIME_BY_EXT: Record<string, string> = {
   webp: 'image/webp',
   bmp: 'image/bmp',
   svg: 'image/svg+xml',
+  mp4: 'video/mp4',
+  webm: 'video/webm',
+  ogv: 'video/ogg',
+  mov: 'video/quicktime',
+  mp3: 'audio/mpeg',
+  wav: 'audio/wav',
+  ogg: 'audio/ogg',
+  oga: 'audio/ogg',
+  m4a: 'audio/mp4',
+  aac: 'audio/aac',
 };
 
 const EXT_BY_MIME: Record<string, string> = {
@@ -20,7 +30,23 @@ const EXT_BY_MIME: Record<string, string> = {
   'image/webp': 'webp',
   'image/bmp': 'bmp',
   'image/svg+xml': 'svg',
+  'video/mp4': 'mp4',
+  'video/webm': 'webm',
+  'video/ogg': 'ogv',
+  'video/quicktime': 'mov',
+  'audio/mpeg': 'mp3',
+  'audio/wav': 'wav',
+  'audio/ogg': 'ogg',
+  'audio/mp4': 'm4a',
 };
+
+export const VIDEO_EXTENSIONS = ['mp4', 'webm', 'ogv', 'mov'];
+export const AUDIO_EXTENSIONS = ['mp3', 'wav', 'ogg', 'oga', 'm4a', 'aac'];
+export const MEDIA_EXTENSIONS = [...VIDEO_EXTENSIONS, ...AUDIO_EXTENSIONS];
+
+export function isVideoFile(name: string): boolean {
+  return VIDEO_EXTENSIONS.includes((name.split('.').pop() || '').toLowerCase());
+}
 
 export function mimeFromName(name: string): string {
   const ext = (name.split('.').pop() || '').toLowerCase();

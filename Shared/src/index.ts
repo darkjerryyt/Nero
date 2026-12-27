@@ -8,5 +8,6 @@ export * from './format';
 export * from './interop';
 export * from './autosave';
 export * from './log';
+export * from './secure';
 
-export const PLATFORM_VERSION = '1.0.0';
+export const PLATFORM_VERSION = '2.0.0';

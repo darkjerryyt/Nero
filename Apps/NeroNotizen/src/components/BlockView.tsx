@@ -1,14 +1,24 @@
 import type React from 'react';
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { Copy, Download, ExternalLink, GripHorizontal, Plus, Trash2, X } from 'lucide-react';
 import { formatBytes } from '@nero/platform';
 import { useAssetVersion } from '../hooks';
 import { getAssetUrl } from '../model/assets';
+import { extractWikiLinks } from '../model/links';
 import { newChecklistItem } from '../model/notebook';
+import {
+  PRIORITY_LABELS,
+  fromDateInputValue,
+  fromDateTimeLocalValue,
+  priorityOf,
+  toDateInputValue,
+  toDateTimeLocalValue,
+} from '../model/tasks';
 import type {
   AttachmentBlock,
   Block,
   ChecklistBlock,
+  ChecklistItem,
   ImageBlock,
   LinkBlock,
   TableBlock,
@@ -29,6 +39,7 @@ export interface BlockProps {
   onDuplicate: () => void;
   onOpenLink: (block: LinkBlock) => void;
   onExportAttachment: (block: AttachmentBlock) => void;
+  onOpenWikiPage?: (title: string) => void;
 }
 
 function clamp(v: number, min: number, max: number): number {
@@ -37,7 +48,15 @@ function clamp(v: number, min: number, max: number): number {
 
 /* ------------------------- Text ------------------------- */
 
-function TextBlockInner({ block, onUpdate }: { block: TextBlock; onUpdate: BlockProps['onUpdate'] }) {
+function TextBlockInner({
+  block,
+  onUpdate,
+  onOpenWikiPage,
+}: {
+  block: TextBlock;
+  onUpdate: BlockProps['onUpdate'];
+  onOpenWikiPage?: (title: string) => void;
+}) {
   const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -48,18 +67,50 @@ function TextBlockInner({ block, onUpdate }: { block: TextBlock; onUpdate: Block
     }
   }, [block.html]);
 
+  const links = useMemo(() => extractWikiLinks(block.html || ''), [block.html]);
+  const uniqueLinks = useMemo(() => {
+    const seen = new Set<string>();
+    return links.filter((l) => {
+      const k = l.title.toLowerCase();
+      if (seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    });
+  }, [links]);
+
   return (
-    <div
-      ref={ref}
-      className="nn-text"
-      contentEditable
-      suppressContentEditableWarning
-      spellCheck
-      data-textblock={block.id}
-      data-placeholder="Text schreiben…"
-      onInput={(e) => onUpdate({ html: e.currentTarget.innerHTML }, { history: false })}
-      onBlur={(e) => onUpdate({ html: e.currentTarget.innerHTML }, { history: false })}
-    />
+    <div className="nn-text-wrap">
+      <div
+        ref={ref}
+        className={`nn-text${uniqueLinks.length ? ' has-links' : ''}`}
+        contentEditable
+        suppressContentEditableWarning
+        spellCheck
+        data-textblock={block.id}
+        data-placeholder="Text schreiben… ([[Seitentitel]] verlinkt intern)"
+        onInput={(e) => onUpdate({ html: e.currentTarget.innerHTML }, { history: false })}
+        onBlur={(e) => onUpdate({ html: e.currentTarget.innerHTML }, { history: false })}
+      />
+      {uniqueLinks.length > 0 && (
+        <div className="nn-wiki-links" contentEditable={false}>
+          {uniqueLinks.slice(0, 5).map((l) => (
+            <button
+              key={l.title.toLowerCase()}
+              type="button"
+              className="nn-wiki-chip"
+              title={`Interne Seite öffnen: ${l.title}`}
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={(e) => {
+                e.stopPropagation();
+                onOpenWikiPage?.(l.title);
+              }}
+            >
+              ↗ {l.label}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -109,6 +160,16 @@ function TableBlockInner({ block, onUpdate }: { block: TableBlock; onUpdate: Blo
 
 function ChecklistBlockInner({ block, onUpdate }: { block: ChecklistBlock; onUpdate: BlockProps['onUpdate'] }) {
   const items = block.items;
+  const patchItem = (idx: number, patch: Partial<ChecklistItem>) => {
+    const next = items.map((it, i) => {
+      if (i !== idx) return it;
+      const merged = { ...it, ...patch };
+      if ('reminderAt' in patch) merged.reminderNotifiedAt = null;
+      if (patch.done === true && merged.reminderAt != null) merged.reminderNotifiedAt = merged.reminderAt;
+      return merged;
+    });
+    onUpdate({ items: next }, { history: false });
+  };
   const update = (next: typeof items) => onUpdate({ items: next }, { history: false });
   return (
     <div className="nn-checklist">
@@ -119,36 +180,67 @@ function ChecklistBlockInner({ block, onUpdate }: { block: ChecklistBlock; onUpd
         onChange={(e) => onUpdate({ title: e.target.value }, { history: false })}
       />
       <div className="nn-check-items">
-        {items.map((it, idx) => (
-          <div className={`nn-check-item${it.done ? ' done' : ''}`} key={it.id}>
-            <input
-              type="checkbox"
-              checked={it.done}
-              onChange={(e) => {
-                const next = items.map((x, i) => (i === idx ? { ...x, done: e.target.checked } : x));
-                update(next);
-              }}
-              aria-label="Erledigt"
-            />
-            <input
-              className="nn-check-text"
-              value={it.text}
-              placeholder="Aufgabe…"
-              onChange={(e) => {
-                const next = items.map((x, i) => (i === idx ? { ...x, text: e.target.value } : x));
-                update(next);
-              }}
-            />
-            <button
-              type="button"
-              className="nn-mini-btn"
-              title="Punkt löschen"
-              onClick={() => update(items.filter((_, i) => i !== idx))}
-            >
-              <X size={13} />
-            </button>
-          </div>
-        ))}
+        {items.map((it, idx) => {
+          const prio = priorityOf(it);
+          const showMeta = !!it.text.trim() || !!it.priority || !!it.dueAt || !!it.reminderAt;
+          return (
+            <div className={`nn-check-item${it.done ? ' done' : ''} prio-${prio}`} key={it.id}>
+              <div className="nn-check-main">
+                <input
+                  type="checkbox"
+                  checked={it.done}
+                  onChange={(e) => patchItem(idx, { done: e.target.checked })}
+                  aria-label="Erledigt"
+                />
+                <input
+                  className="nn-check-text"
+                  value={it.text}
+                  placeholder="Aufgabe…"
+                  onChange={(e) => patchItem(idx, { text: e.target.value })}
+                />
+                <button
+                  type="button"
+                  className="nn-mini-btn nn-check-del"
+                  title="Punkt löschen"
+                  onClick={() => update(items.filter((_, i) => i !== idx))}
+                >
+                  <X size={13} />
+                </button>
+              </div>
+              {showMeta && (
+                <div className="nn-check-meta">
+                  <span className={`nn-prio-dot prio-${prio}`} title={`Priorität: ${PRIORITY_LABELS[prio]}`} />
+                  <select
+                    className="nn-check-prio"
+                    title="Priorität"
+                    value={it.priority ?? 'medium'}
+                    onChange={(e) => patchItem(idx, { priority: e.target.value as ChecklistItem['priority'] })}
+                  >
+                    <option value="low">Niedrig</option>
+                    <option value="medium">Mittel</option>
+                    <option value="high">Hoch</option>
+                  </select>
+                  <label className="nn-check-field" title="Fällig am">
+                    <span>Fällig</span>
+                    <input
+                      type="date"
+                      value={toDateInputValue(it.dueAt)}
+                      onChange={(e) => patchItem(idx, { dueAt: fromDateInputValue(e.target.value) })}
+                    />
+                  </label>
+                  <label className="nn-check-field" title="Erinnerung (Datum und Uhrzeit)">
+                    <span>Erinnerung</span>
+                    <input
+                      type="datetime-local"
+                      value={toDateTimeLocalValue(it.reminderAt)}
+                      onChange={(e) => patchItem(idx, { reminderAt: fromDateTimeLocalValue(e.target.value) })}
+                    />
+                  </label>
+                </div>
+              )}
+            </div>
+          );
+        })}
       </div>
       <button type="button" className="nn-mini-btn nn-check-add" onClick={() => update([...items, newChecklistItem('')])}>
         <Plus size={13} /> Punkt
@@ -264,6 +356,7 @@ export default function BlockView({
   onDuplicate,
   onOpenLink,
   onExportAttachment,
+  onOpenWikiPage,
 }: BlockProps) {
   useAssetVersion();
 
@@ -401,7 +494,7 @@ export default function BlockView({
       )}
 
       <div className="nn-block-body">
-        {block.type === 'text' && <TextBlockInner block={block} onUpdate={onUpdate} />}
+        {block.type === 'text' && <TextBlockInner block={block} onUpdate={onUpdate} onOpenWikiPage={onOpenWikiPage} />}
         {block.type === 'image' && <ImageBlockInner block={block} />}
         {block.type === 'table' && <TableBlockInner block={block} onUpdate={onUpdate} />}
         {block.type === 'checklist' && <ChecklistBlockInner block={block} onUpdate={onUpdate} />}

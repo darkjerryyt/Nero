@@ -1,5 +1,5 @@
 {
-  "timestamp": "2026-12-26T23:34:22.486Z",
+  "timestamp": "2026-12-27T11:30:17.755Z",
   "launcherExe": "C:\\Users\\darkj\\.config\\freebuff-desktop\\local-projects\\70d3ac5f-10b3-446b-817f-8d6c9d87ead5\\NeroEcosystem\\Apps\\NeroLauncher\\release\\win-unpacked\\NeroLauncher.exe",
   "testedApps": [
     "nerotabelle",
@@ -11,22 +11,22 @@
   ],
   "preState": {
     "nerotabelle": {
-      "installed": false,
-      "installedDir": false,
+      "installed": true,
+      "installedDir": true,
       "docsExisted": {
         "NeroTabelle": true
       }
     },
     "neronotizen": {
-      "installed": false,
-      "installedDir": false,
+      "installed": true,
+      "installedDir": true,
       "docsExisted": {
         "NeroNotizen": true
       }
     },
     "neroslides": {
-      "installed": false,
-      "installedDir": false,
+      "installed": true,
+      "installedDir": true,
       "docsExisted": {
         "NeroSlides": true
       }
@@ -46,14 +46,14 @@
       }
     },
     "neroedit": {
-      "installed": false,
-      "installedDir": false,
+      "installed": true,
+      "installedDir": true,
       "docsExisted": {
-        "NeroEdit": false
+        "NeroEdit": true
       }
     }
   },
-  "durationSeconds": 313,
+  "durationSeconds": 608,
   "evalError": null,
   "smokeOk": true,
   "ok": true,
@@ -76,7 +76,7 @@
               "runnable": true,
               "exePath": "C:\\Users\\darkj\\AppData\\Local\\Programs\\nerotabelle\\NeroTabelle.exe",
               "installDir": "C:\\Users\\darkj\\AppData\\Local\\Programs\\nerotabelle",
-              "installedVersion": "1.0.0",
+              "installedVersion": "2.0.0",
               "sizeBytes": 339993327,
               "source": "installer"
             }
@@ -125,24 +125,24 @@
           }
         ],
         "before": {
-          "installed": false,
-          "runnable": false,
-          "source": "none",
-          "exePath": null
+          "installed": true,
+          "runnable": true,
+          "source": "installer",
+          "exePath": "C:\\Users\\darkj\\AppData\\Local\\Programs\\nerotabelle\\NeroTabelle.exe"
         },
         "install": {
           "res": {
             "ok": true,
             "message": "Installation von NeroTabelle abgeschlossen."
           },
-          "ms": 13406
+          "ms": 29226
         },
         "afterInstall": {
           "installed": true,
           "runnable": true,
           "exePath": "C:\\Users\\darkj\\AppData\\Local\\Programs\\nerotabelle\\NeroTabelle.exe",
           "installDir": "C:\\Users\\darkj\\AppData\\Local\\Programs\\nerotabelle",
-          "installedVersion": "1.0.0",
+          "installedVersion": "2.0.0",
           "sizeBytes": 339993327,
           "source": "installer"
         },
@@ -162,7 +162,7 @@
             "ok": true,
             "message": "NeroTabelle wurde deinstalliert."
           },
-          "ms": 7136
+          "ms": 11804
         },
         "afterUninstall": {
           "installed": false,
@@ -186,8 +186,8 @@
               "runnable": true,
               "exePath": "C:\\Users\\darkj\\AppData\\Local\\Programs\\neronotizen\\NeroNotizen.exe",
               "installDir": "C:\\Users\\darkj\\AppData\\Local\\Programs\\neronotizen",
-              "installedVersion": "1.0.0",
-              "sizeBytes": 339993246,
+              "installedVersion": "2.0.0",
+              "sizeBytes": 339993247,
               "source": "installer"
             }
           },
@@ -235,25 +235,25 @@
           }
         ],
         "before": {
-          "installed": false,
-          "runnable": false,
-          "source": "none",
-          "exePath": null
+          "installed": true,
+          "runnable": true,
+          "source": "installer",
+          "exePath": "C:\\Users\\darkj\\AppData\\Local\\Programs\\neronotizen\\NeroNotizen.exe"
         },
         "install": {
           "res": {
             "ok": true,
             "message": "Installation von NeroNotizen abgeschlossen."
           },
-          "ms": 11491
+          "ms": 28291
         },
         "afterInstall": {
           "installed": true,
           "runnable": true,
           "exePath": "C:\\Users\\darkj\\AppData\\Local\\Programs\\neronotizen\\NeroNotizen.exe",
           "installDir": "C:\\Users\\darkj\\AppData\\Local\\Programs\\neronotizen",
-          "installedVersion": "1.0.0",
-          "sizeBytes": 339993246,
+          "installedVersion": "2.0.0",
+          "sizeBytes": 339993247,
           "source": "installer"
         },
         "launch": {
@@ -272,7 +272,7 @@
             "ok": true,
             "message": "NeroNotizen wurde deinstalliert."
           },
-          "ms": 6267
+          "ms": 11860
         },
         "afterUninstall": {
           "installed": false,
@@ -296,7 +296,7 @@
               "runnable": true,
               "exePath": "C:\\Users\\darkj\\AppData\\Local\\Programs\\neroslides\\NeroSlides.exe",
               "installDir": "C:\\Users\\darkj\\AppData\\Local\\Programs\\neroslides",
-              "installedVersion": "1.0.0",
+              "installedVersion": "2.0.0",
               "sizeBytes": 339993296,
               "source": "installer"
             }
@@ -345,24 +345,24 @@
           }
         ],
         "before": {
-          "installed": false,
-          "runnable": false,
-          "source": "none",
-          "exePath": null
+          "installed": true,
+          "runnable": true,
+          "source": "installer",
+          "exePath": "C:\\Users\\darkj\\AppData\\Local\\Programs\\neroslides\\NeroSlides.exe"
         },
         "install": {
           "res": {
             "ok": true,
             "message": "Installation von NeroSlides abgeschlossen."
           },
-          "ms": 10295
+          "ms": 27373
         },
         "afterInstall": {
           "installed": true,
           "runnable": true,
           "exePath": "C:\\Users\\darkj\\AppData\\Local\\Programs\\neroslides\\NeroSlides.exe",
           "installDir": "C:\\Users\\darkj\\AppData\\Local\\Programs\\neroslides",
-          "installedVersion": "1.0.0",
+          "installedVersion": "2.0.0",
           "sizeBytes": 339993296,
           "source": "installer"
         },
@@ -382,7 +382,7 @@
             "ok": true,
             "message": "NeroSlides wurde deinstalliert."
           },
-          "ms": 6235
+          "ms": 11466
         },
         "afterUninstall": {
           "installed": false,
@@ -465,7 +465,7 @@
             "ok": true,
             "message": "Installation von NeroPrint abgeschlossen."
           },
-          "ms": 23358
+          "ms": 35246
         },
         "afterInstall": {
           "installed": true,
@@ -492,7 +492,7 @@
             "ok": true,
             "message": "NeroPrint wurde deinstalliert."
           },
-          "ms": 8147
+          "ms": 12465
         },
         "afterUninstall": {
           "installed": false,
@@ -585,7 +585,7 @@
             "ok": true,
             "message": "NeroCut wurde installiert (Kopie + Desktop-Verknüpfung)."
           },
-          "ms": 1599
+          "ms": 4956
         },
         "afterInstall": {
           "installed": true,
@@ -613,7 +613,7 @@
             "ok": true,
             "message": "NeroCut wurde deinstalliert. Die portable Release-Datei bleibt erhalten."
           },
-          "ms": 1065
+          "ms": 4557
         },
         "afterUninstall": {
           "installed": false,
@@ -687,17 +687,17 @@
           }
         ],
         "before": {
-          "installed": false,
-          "runnable": false,
-          "source": "none",
-          "exePath": null
+          "installed": true,
+          "runnable": true,
+          "source": "installer",
+          "exePath": "C:\\Users\\darkj\\AppData\\Local\\Programs\\neroedit\\NeroEdit.exe"
         },
         "install": {
           "res": {
             "ok": true,
             "message": "Installation von NeroEdit abgeschlossen."
           },
-          "ms": 10190
+          "ms": 30625
         },
         "afterInstall": {
           "installed": true,
@@ -724,7 +724,7 @@
             "ok": true,
             "message": "NeroEdit wurde deinstalliert."
           },
-          "ms": 6241
+          "ms": 13415
         },
         "afterUninstall": {
           "installed": false,
@@ -780,12 +780,12 @@
     "backup": {
       "create": {
         "ok": true,
-        "name": "Nero-Backup-2026-12-26-23-33-41-836.zip",
-        "message": "Backup erstellt: Nero-Backup-2026-12-26-23-33-41-836.zip"
+        "name": "Nero-Backup-2026-12-27-11-28-38-110.zip",
+        "message": "Backup erstellt: Nero-Backup-2026-12-27-11-28-38-110.zip"
       },
       "restore": {
         "ok": true,
-        "message": "Backup Nero-Backup-2026-12-26-23-33-41-836.zip wurde wiederhergestellt. Bitte Apps neu starten."
+        "message": "Backup Nero-Backup-2026-12-27-11-28-38-110.zip wurde wiederhergestellt. Bitte Apps neu starten."
       },
       "markerAfterRestore": "vor-backup",
       "newEntryAfterRestore": null
@@ -808,13 +808,13 @@
       "add": {
         "ok": true,
         "item": {
-          "id": "extra-my522o4i-tys49",
+          "id": "extra-my5rm50l-kwpop",
           "name": "Testspiel",
           "path": "C:\\Users\\darkj\\AppData\\Local\\Temp\\nero-launcher-suite\\extras\\NeroTestSpiel.exe",
           "args": "\"Zwei Worte\" --demo",
           "kind": "game",
           "favorite": false,
-          "addedAt": 1798328024226,
+          "addedAt": 1798370922981,
           "lastLaunchedAt": null,
           "launchCount": 0,
           "icon": "data:image/png;base64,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"

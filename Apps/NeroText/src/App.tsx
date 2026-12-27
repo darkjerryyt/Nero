@@ -20,11 +20,14 @@ import {
   applyTheme,
   bytesToDataUrl,
   clearAutosave,
+  decryptBytes,
+  encryptBytes,
   escapeHtml,
   extensionOf,
   formatDate,
   getSettings,
   host,
+  isEncryptedBytes,
   listAutosaves,
   loadRecent,
   readAutosave,
@@ -35,22 +38,82 @@ import {
   writeAutosave,
   type AutosaveInfo,
   type NeroSettings,
+  type OpenedFile,
 } from '@nero/platform';
 import Toolbar, { type ToolbarState } from './components/Toolbar';
 import Editor, { type EditorHandle } from './components/Editor';
-import { CommentDialog, FindDialog, RestoreDialog, SettingsDialog, TableDialog } from './components/Dialogs';
+import { CommentDialog, FindDialog, RestoreDialog, TableDialog } from './components/Dialogs';
+import { DocumentSettingsDialog } from './components/DocumentSettingsDialog';
 import {
+  AccessibilityDialog,
+  CaptionDialog,
+  CompareDialog,
+  FootnoteDialog,
+  LinkDialog,
+  MailMergeDialog,
+  ProtectDialog,
+  ReadOnlyBanner,
+  SourcesDialog,
+  StatsDialog,
+  StylesDialog,
+  TemplatesDialog,
+  UnlockDialog,
+  type ProtectOptions,
+} from './components/ExtraDialogs';
+import {
+  countSectionBreaks,
   countWords,
   createEmptyDocument,
   deserializeNeroText,
+  documentSections,
   formatParagraphText,
   mmToPx,
   normalizeDocument,
+  normalizeSectionSpec,
   pageSizePx,
+  plainTextFromHtml,
+  sectionZero,
   serializeNeroText,
+  type CitationStyle,
   type CommentItem,
+  type CustomStyle,
   type DocumentContent,
+  type StorySource,
+  type StyleProps,
 } from './core/model';
+import {
+  analyzeFootnotes,
+  applyFootnoteNumbers,
+  buildBibliographyHtml,
+  buildCaptionHtml,
+  buildCaptionIndexHtml,
+  buildCaptionIndexInner,
+  buildCitationHtml,
+  buildFootnoteMarker,
+  buildHyperlinkHtml,
+  captionPagesFromPages,
+  createFootnote,
+  renumberCaptionsInDom,
+  renumberFootnotesInDom,
+} from './core/academic';
+import { analyzeHtml, checkAccessibility, type AccessibilityIssue, type ReadabilityStats } from './core/analysis';
+import { compareHtml, mergeDocuments } from './core/compare';
+import {
+  exportHtml,
+  exportMarkdown,
+  exportOdt,
+  exportRtf,
+  exportTxt,
+  importHtml,
+  importMarkdown,
+  importOdt,
+  importRtf,
+  importTxt,
+} from './core/formats';
+import { newDocumentFromTemplate } from './core/templates';
+import { BUILT_IN_STYLES, applyStylePropsToElement, captureStyleFromElement, clearStylePropsFromElement, createCustomStyle } from './core/styles';
+import { hashPassword, verifyPassword } from './core/protect';
+import { effectiveHeader, paginateLayout, sectionPageMetrics, type PageBox } from './core/paginate';
 import { findNext, replaceAll as replaceAllInRoot, type FindResult } from './core/search';
 import {
   addTableColumn,
@@ -66,6 +129,7 @@ import {
   getCommentMarks,
   headingPagesFromPages,
   insertTocBlock,
+  selectedBlocks,
   unwrapCommentMarks,
   wrapSelectionWithComment,
 } from './core/editOps';
@@ -80,8 +144,132 @@ import { buildDocx, importDocx } from './core/docx';
 import { paginateDocument } from './core/paginate';
 import { buildPrintHtml } from './core/print';
 
-type DocMeta = Pick<DocumentContent, 'title' | 'page' | 'header' | 'footer' | 'showPageNumbers'>;
-type DialogKind = 'settings' | 'find' | 'table' | 'comment' | 'restore' | null;
+type DocMeta = Pick<
+  DocumentContent,
+  | 'title'
+  | 'page'
+  | 'header'
+  | 'footer'
+  | 'showPageNumbers'
+  | 'sections'
+  | 'columns'
+  | 'firstPageHeader'
+  | 'differentFirstPage'
+  | 'watermark'
+  | 'background'
+  | 'pageBorder'
+  | 'customStyles'
+  | 'footnotes'
+  | 'sources'
+  | 'citationStyle'
+  | 'protection'
+>;
+type DialogKind =
+  | 'settings'
+  | 'find'
+  | 'table'
+  | 'comment'
+  | 'restore'
+  | 'footnote'
+  | 'caption'
+  | 'sources'
+  | 'link'
+  | 'compare'
+  | 'stats'
+  | 'accessibility'
+  | 'mailmerge'
+  | 'protect'
+  | 'templates'
+  | 'styles'
+  | null;
+
+interface UnlockState {
+  title: string;
+  hint: string;
+  busy?: boolean;
+  error?: string;
+  action: (password: string) => Promise<void>;
+}
+
+function metaFromDoc(c: DocumentContent): DocMeta {
+  return {
+    title: c.title,
+    page: c.page,
+    header: c.header,
+    footer: c.footer,
+    showPageNumbers: c.showPageNumbers,
+    sections: c.sections,
+    columns: c.columns,
+    firstPageHeader: c.firstPageHeader,
+    differentFirstPage: c.differentFirstPage,
+    watermark: c.watermark,
+    background: c.background,
+    pageBorder: c.pageBorder,
+    customStyles: c.customStyles,
+    footnotes: c.footnotes,
+    sources: c.sources,
+    citationStyle: c.citationStyle,
+    protection: c.protection,
+  };
+}
+
+/** Liest eine unterstützte Dokumentdatei (ohne verschlüsselte Hüllen) in ein Dokumentmodell. */
+function decodeDocument(name: string, data: Uint8Array): DocumentContent {
+  const ext = extensionOf(name);
+  let c: DocumentContent;
+  if (ext === 'docx') c = importDocx(data);
+  else if (ext === 'odt') c = importOdt(data);
+  else if (ext === 'rtf') c = importRtf(data);
+  else if (ext === 'html' || ext === 'htm') c = importHtml(data);
+  else if (ext === 'txt') c = importTxt(data);
+  else if (ext === 'md' || ext === 'markdown') c = importMarkdown(data);
+  else if (ext === 'nerotext') return deserializeNeroText(data);
+  else if (ext === 'doc') {
+    throw new Error('Das alte Word-Binärformat .doc wird nicht unterstützt. Bitte das Dokument als .docx speichern.');
+  } else throw new Error(`Nicht unterstütztes Dateiformat (.${ext || '?'}). Unterstützt: .nerotext, .docx, .odt, .rtf, .html, .txt, .md.`);
+  if (stripExtension(name)) c.title = stripExtension(name) || c.title;
+  return c;
+}
+
+const MIME_BY_EXT: Record<string, string> = {
+  nerotext: 'application/x-nerotext',
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  odt: 'application/vnd.oasis.opendocument.text',
+  rtf: 'application/rtf',
+  html: 'text/html',
+  txt: 'text/plain',
+  md: 'text/markdown',
+  pdf: 'application/pdf',
+};
+
+function resolveStyleDef(
+  id: string,
+  custom: CustomStyle[],
+  depth = 0,
+): { tag: 'p' | 'h1' | 'h2' | 'h3' | 'blockquote' | 'pre'; props: StyleProps } | null {
+  if (depth > 4) return null;
+  const builtin = BUILT_IN_STYLES.find((s) => s.id === id);
+  if (builtin) return { tag: builtin.tag, props: builtin.props };
+  const c = custom.find((s) => s.id === id);
+  if (!c) return null;
+  const base = c.basedOn ? resolveStyleDef(c.basedOn, custom, depth + 1) : null;
+  return { tag: base?.tag ?? 'p', props: { ...(base?.props ?? {}), ...c.props } };
+}
+
+function borderPreviewCss(border: DocMeta['pageBorder']): string {
+  switch (border.style) {
+    case 'line':
+      return `1px solid ${border.color}`;
+    case 'double':
+      return `${Math.max(3, border.width + 2)}px double ${border.color}`;
+    case 'dashed':
+      return `${border.width}px dashed ${border.color}`;
+    case 'dotted':
+      return `${border.width}px dotted ${border.color}`;
+    default:
+      return 'none';
+  }
+}
 
 interface ToastItem {
   id: number;
@@ -103,17 +291,10 @@ function mimeForImageExt(ext: string): string {
 }
 
 export default function App() {
-  const empty = createEmptyDocument();
   const initialSettings = getSettings();
 
   const [settings, setSettings] = useState<NeroSettings>(initialSettings);
-  const [meta, setMeta] = useState<DocMeta>({
-    title: empty.title,
-    page: empty.page,
-    header: empty.header,
-    footer: empty.footer,
-    showPageNumbers: empty.showPageNumbers,
-  });
+  const [meta, setMeta] = useState<DocMeta>(() => metaFromDoc(createEmptyDocument()));
   const [comments, setComments] = useState<CommentItem[]>([]);
   const [filePath, setFilePath] = useState<string | undefined>(undefined);
   const [fileName, setFileName] = useState('Unbenannt.nerotext');
@@ -122,7 +303,7 @@ export default function App() {
   const [autosaveAt, setAutosaveAt] = useState<number | null>(null);
   const [stats, setStats] = useState({ words: 0, chars: 0 });
   const [view, setView] = useState<'edit' | 'preview'>('edit');
-  const [pages, setPages] = useState<string[][]>([['<p><br></p>']]);
+  const [pages, setPages] = useState<PageBox[]>([]);
   const [zoom, setZoom] = useState(100);
   const [sidePanel, setSidePanel] = useState<'comments' | 'changes' | null>(null);
   const [trackChanges, setTrackChanges] = useState(false);
@@ -147,6 +328,15 @@ export default function App() {
   const [commentQuote, setCommentQuote] = useState('');
   const [restoreItems, setRestoreItems] = useState<AutosaveInfo[]>([]);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
+  const [encryptPassword, setEncryptPassword] = useState<string | null>(null);
+  const encryptPasswordRef = useRef<string | null>(null);
+  encryptPasswordRef.current = encryptPassword;
+  const [unlock, setUnlock] = useState<UnlockState | null>(null);
+  const [menu, setMenu] = useState<'insert' | 'extras' | null>(null);
+  const [speaking, setSpeaking] = useState(false);
+  const [selectedText, setSelectedText] = useState('');
+  const [readability, setReadability] = useState<ReadabilityStats | null>(null);
+  const [a11yIssues, setA11yIssues] = useState<AccessibilityIssue[]>([]);
 
   const editorRef = useRef<EditorHandle>(null);
   const docIdRef = useRef(`doc-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`);
@@ -170,6 +360,27 @@ export default function App() {
     setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 4200);
   }, []);
 
+  const patchMeta = useCallback((patch: Partial<DocMeta>) => {
+    const next = { ...metaRef.current, ...patch };
+    metaRef.current = next;
+    setMeta(next);
+  }, []);
+
+  const guardEdit = useCallback((): boolean => {
+    if (metaRef.current.protection.readOnly) {
+      toast('Das Dokument ist schreibgeschützt. Entsperren Sie die Bearbeitung über den Knopf in der Leiste.', 'warn');
+      return false;
+    }
+    return true;
+  }, [toast]);
+
+  const refreshDocumentDecor = useCallback(() => {
+    const el = editorRef.current?.getEl();
+    if (!el) return;
+    renumberCaptionsInDom(el);
+    renumberFootnotesInDom(el);
+  }, []);
+
   const buildContent = useCallback((): DocumentContent => {
     const m = metaRef.current;
     return {
@@ -180,6 +391,18 @@ export default function App() {
       footer: m.footer,
       showPageNumbers: m.showPageNumbers,
       comments: commentsRef.current,
+      sections: m.sections,
+      columns: m.columns,
+      firstPageHeader: m.firstPageHeader,
+      differentFirstPage: m.differentFirstPage,
+      watermark: m.watermark,
+      background: m.background,
+      pageBorder: m.pageBorder,
+      customStyles: m.customStyles,
+      footnotes: m.footnotes,
+      sources: m.sources,
+      citationStyle: m.citationStyle,
+      protection: m.protection,
     };
   }, []);
 
@@ -248,20 +471,19 @@ export default function App() {
   }, [refreshChanges, updateStats]);
 
   const loadContent = useCallback(
-    (content: DocumentContent, opts: { name?: string; path?: string; keepDocId?: boolean } = {}) => {
+    (content: DocumentContent, opts: { name?: string; path?: string; keepDocId?: boolean; encryptPassword?: string | null } = {}) => {
       const c = normalizeDocument(content);
-      const nextMeta: DocMeta = {
-        title: c.title,
-        page: c.page,
-        header: c.header,
-        footer: c.footer,
-        showPageNumbers: c.showPageNumbers,
-      };
+      const nextMeta: DocMeta = metaFromDoc(c);
       metaRef.current = nextMeta;
       commentsRef.current = c.comments;
       setMeta(nextMeta);
       setComments(c.comments);
       editorRef.current?.setHtml(c.html);
+      const el = editorRef.current?.getEl();
+      if (el) {
+        renumberCaptionsInDom(el);
+        renumberFootnotesInDom(el);
+      }
       setFilePath(opts.path);
       if (opts.name) {
         fileNameRef.current = opts.name;
@@ -269,11 +491,15 @@ export default function App() {
       }
       if (!opts.keepDocId) {
         docIdRef.current = `doc-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+        const pw = opts.encryptPassword ?? null;
+        encryptPasswordRef.current = pw;
+        setEncryptPassword(pw);
       }
       setDirty(false);
       setSavedAt(null);
       setAutosaveAt(null);
       setView('edit');
+      setPages([]);
       setStats(countWords(c.html));
       setChanges([]);
       refreshChanges();
@@ -281,29 +507,51 @@ export default function App() {
     [refreshChanges],
   );
 
-  const openFromBytes = useCallback(
-    async (name: string, data: Uint8Array, path?: string) => {
+  const openDecoded = useCallback(
+    async (name: string, data: Uint8Array, path?: string, password: string | null = null) => {
       const ext = extensionOf(name);
-      if (ext === 'docx') {
-        const c = importDocx(data);
-        c.title = stripExtension(name) || c.title;
-        loadContent(c, { name: `${sanitizeFileName(c.title)}.nerotext` });
-        toast('DOCX-Dokument importiert. Speichern Sie es als NeroText-Dokument.');
+      const c = decodeDocument(name, data);
+      if (ext === 'nerotext') {
+        loadContent(c, { name, path, encryptPassword: password });
+        try {
+          await recordRecent({ app: 'nerotext', name, path, data, meta: { title: c.title } });
+        } catch {
+          /* Verlauf ist optional */
+        }
         return;
       }
-      if (ext !== 'nerotext') {
-        toast('Nicht unterstütztes Dateiformat. Bitte .nerotext oder .docx öffnen.', 'err');
-        return;
-      }
-      const c = deserializeNeroText(data);
-      loadContent(c, { name, path });
-      try {
-        await recordRecent({ app: 'nerotext', name, path, data, meta: { title: c.title } });
-      } catch {
-        /* Verlauf ist optional */
-      }
+      const nextDoc = normalizeDocument({ ...c, title: stripExtension(name) || c.title });
+      loadContent(nextDoc, { name: `${sanitizeFileName(nextDoc.title)}.nerotext` });
+      toast(`${ext.toUpperCase()}-Dokument importiert. Speichern Sie es als NeroText-Dokument.`);
     },
     [loadContent, toast],
+  );
+
+  const openFromBytes = useCallback(
+    async (name: string, data: Uint8Array, path?: string) => {
+      if (isEncryptedBytes(data)) {
+        setUnlock({
+          title: 'Geschütztes Dokument öffnen',
+          hint: `„${name}“ ist mit einem Passwort verschlüsselt. Bitte geben Sie das Passwort ein.`,
+          action: async (password) => {
+            let plain: Uint8Array;
+            try {
+              plain = await decryptBytes(data, password);
+            } catch (e) {
+              throw new Error(errMsg(e));
+            }
+            await openDecoded(name, plain, path, password);
+          },
+        });
+        return;
+      }
+      try {
+        await openDecoded(name, data, path, null);
+      } catch (e) {
+        toast(`Öffnen fehlgeschlagen: ${errMsg(e)}`, 'err');
+      }
+    },
+    [openDecoded, toast],
   );
 
   const newDocument = useCallback(() => {
@@ -311,10 +559,21 @@ export default function App() {
     loadContent(createEmptyDocument(), { name: 'Unbenannt.nerotext' });
   }, [loadContent]);
 
+  const newFromTemplate = useCallback(
+    (id: string) => {
+      if (dirtyRef.current && !window.confirm('Ungespeicherte Änderungen verwerfen und ein neues Dokument aus der Vorlage beginnen?')) return;
+      const c = newDocumentFromTemplate(id);
+      loadContent(c, { name: `${sanitizeFileName(c.title, 'Dokument')}.nerotext` });
+      setDialog(null);
+      toast(`Vorlage „${c.title}“ geladen.`);
+    },
+    [loadContent, toast],
+  );
+
   const openDocument = useCallback(async () => {
     if (dirtyRef.current && !window.confirm('Ungespeicherte Änderungen verwerfen und eine andere Datei öffnen?')) return;
     try {
-      const file = await host.openFile({ extensions: ['nerotext', 'docx'] });
+      const file = await host.openFile({ extensions: ['nerotext', 'docx', 'odt', 'rtf', 'html', 'htm', 'txt', 'md'] });
       if (!file) return;
       await openFromBytes(file.name, file.data, file.path);
     } catch (e) {
@@ -325,15 +584,18 @@ export default function App() {
   const saveDocument = useCallback(
     async (forceDialog = false): Promise<boolean> => {
       try {
+        refreshDocumentDecor();
         const content = buildContent();
-        const data = serializeNeroText(content);
+        let data = serializeNeroText(content);
+        const pw = encryptPasswordRef.current;
+        if (pw) data = await encryptBytes(data, pw);
         const suggested = forceDialog
           ? `${sanitizeFileName(content.title, 'Dokument')}.nerotext`
           : fileNameRef.current || `${sanitizeFileName(content.title, 'Dokument')}.nerotext`;
         const saved = await host.saveFile({
           name: suggested,
           extensions: ['nerotext'],
-          mime: 'application/x-nerotext',
+          mime: MIME_BY_EXT.nerotext,
           data,
           subdir: 'NeroText',
         });
@@ -348,26 +610,36 @@ export default function App() {
         } catch {
           /* Verlauf ist optional */
         }
-        toast(`Gespeichert: ${saved.name}${saved.path ? ` (${saved.path})` : ''}`);
+        toast(`Gespeichert: ${saved.name}${saved.path ? ` (${saved.path})` : ''}${pw ? ' – verschlüsselt' : ''}`);
         return true;
       } catch (e) {
         toast(`Speichern fehlgeschlagen: ${errMsg(e)}`, 'err');
         return false;
       }
     },
-    [buildContent, toast],
+    [buildContent, refreshDocumentDecor, toast],
   );
 
   const refreshToc = useCallback((): boolean => {
     const el = editorRef.current?.getEl();
     if (!el) return false;
     const toc = el.querySelector<HTMLElement>('[data-nero-toc]');
-    if (!toc) return false;
+    const indexes = Array.from(el.querySelectorAll<HTMLElement>('[data-caption-index]'));
+    if (!toc && !indexes.length) return false;
     const content = buildContent();
     const p = paginateDocument({ ...content, html: el.innerHTML });
-    const entries = headingPagesFromPages(p);
-    toc.innerHTML = buildTocHtml(entries);
-    toc.setAttribute('contenteditable', 'false');
+    if (toc) {
+      toc.innerHTML = buildTocHtml(headingPagesFromPages(p));
+      toc.setAttribute('contenteditable', 'false');
+      toc.classList.add('nero-toc');
+    }
+    if (indexes.length) {
+      const captions = captionPagesFromPages(p);
+      for (const idx of indexes) {
+        const kind = idx.getAttribute('data-caption-index') === 'table' ? 'table' : 'figure';
+        idx.innerHTML = buildCaptionIndexInner(kind, captions);
+      }
+    }
     return true;
   }, [buildContent]);
 
@@ -396,8 +668,9 @@ export default function App() {
 
   const exportDocx = useCallback(async () => {
     try {
-      const content = buildContent();
+      refreshDocumentDecor();
       refreshToc();
+      const content = buildContent();
       const fresh = buildContent();
       const data = buildDocx(fresh);
       const saved = await host.saveFile({
@@ -413,13 +686,14 @@ export default function App() {
     } catch (e) {
       toast(`DOCX-Export fehlgeschlagen: ${errMsg(e)}`, 'err');
     }
-  }, [buildContent, refreshToc, toast]);
+  }, [buildContent, refreshDocumentDecor, refreshToc, toast]);
 
   const exportPdf = useCallback(async () => {
     try {
+      refreshDocumentDecor();
       refreshToc();
       const content = buildContent();
-      const p = paginateDocument(content);
+      const p = paginateLayout(content);
       setPages(p);
       const html = buildPrintHtml(content, p);
       const saved = await host.savePdf({ html, name: `${sanitizeFileName(content.title, 'Dokument')}.pdf` });
@@ -428,14 +702,46 @@ export default function App() {
     } catch (e) {
       toast(`PDF-Export fehlgeschlagen: ${errMsg(e)}`, 'err');
     }
-  }, [buildContent, refreshToc, toast]);
+  }, [buildContent, refreshDocumentDecor, refreshToc, toast]);
+
+  const exportFormat = useCallback(
+    async (fmt: 'odt' | 'rtf' | 'html' | 'txt' | 'md') => {
+      try {
+        refreshDocumentDecor();
+        refreshToc();
+        const content = buildContent();
+        const base = sanitizeFileName(content.title, 'Dokument');
+        const table: Record<string, { ext: string; data: Uint8Array; mime: string }> = {
+          odt: { ext: 'odt', data: exportOdt(content), mime: MIME_BY_EXT.odt },
+          rtf: { ext: 'rtf', data: exportRtf(content), mime: MIME_BY_EXT.rtf },
+          html: { ext: 'html', data: exportHtml(content), mime: MIME_BY_EXT.html },
+          txt: { ext: 'txt', data: exportTxt(content), mime: MIME_BY_EXT.txt },
+          md: { ext: 'md', data: exportMarkdown(content), mime: MIME_BY_EXT.md },
+        };
+        const entry = table[fmt];
+        const saved = await host.saveFile({
+          name: `${base}.${entry.ext}`,
+          extensions: [entry.ext],
+          mime: entry.mime,
+          data: entry.data,
+          subdir: 'NeroText',
+        });
+        if (saved.cancelled) return;
+        toast(`${entry.ext.toUpperCase()} exportiert: ${saved.name}${saved.path ? ` (${saved.path})` : ''}`);
+      } catch (e) {
+        toast(`Export fehlgeschlagen: ${errMsg(e)}`, 'err');
+      }
+    },
+    [buildContent, refreshDocumentDecor, refreshToc, toast],
+  );
 
   const switchToPreview = useCallback(() => {
+    refreshDocumentDecor();
     refreshToc();
     const content = buildContent();
-    setPages(paginateDocument(content));
+    setPages(paginateLayout(content));
     setView('preview');
-  }, [buildContent, refreshToc]);
+  }, [buildContent, refreshDocumentDecor, refreshToc]);
 
   /* ----------------------------- Start & Autosave ----------------------------- */
 
@@ -482,6 +788,8 @@ export default function App() {
     const intervalMs = Math.max(5, settings.autosaveSeconds || 20) * 1000;
     const timer = setInterval(async () => {
       if (!dirtyRef.current) return;
+      // Verschlüsselte Dokumente werden nicht automatisch gespeichert, damit kein ungeschützter Zwischenstand entsteht.
+      if (encryptPasswordRef.current) return;
       try {
         const content = buildContent();
         const data = serializeNeroText(content);
@@ -537,6 +845,7 @@ export default function App() {
 
   const onCommand = useCallback(
     (cmd: string) => {
+      if (!guardEdit()) return;
       editorRef.current?.exec(cmd);
       if (cmd === 'undo' || cmd === 'redo') {
         setDirty(true);
@@ -544,19 +853,26 @@ export default function App() {
         refreshChanges();
       }
     },
-    [refreshChanges, updateStats],
+    [guardEdit, refreshChanges, updateStats],
   );
 
-  const onBlockStyle = useCallback((value: string) => {
-    editorRef.current?.exec('formatBlock', value);
-    setToolbarState((s) => ({ ...s, block: value }));
-  }, []);
+  const onBlockStyle = useCallback(
+    (value: string) => {
+      if (!guardEdit()) return;
+      editorRef.current?.exec('formatBlock', value);
+      setToolbarState((s) => ({ ...s, block: value }));
+    },
+    [guardEdit],
+  );
 
-  const onFontFamily = useCallback((value: string) => {
-    if (!value) return;
-    setFontFamily(value);
-    editorRef.current?.exec('fontName', value);
-  }, []);
+  const onFontFamily = useCallback(
+    (value: string) => {
+      if (!value || !guardEdit()) return;
+      setFontFamily(value);
+      editorRef.current?.exec('fontName', value);
+    },
+    [guardEdit],
+  );
 
   const onFontSize = useCallback(
     (value: string) => {
@@ -591,22 +907,26 @@ export default function App() {
 
   const onColor = useCallback(
     (value: string) => {
+      if (!guardEdit()) return;
       setColor(value);
       editorRef.current?.exec('foreColor', value);
     },
-    [],
+    [guardEdit],
   );
 
   const insertTable = useCallback(
     (rows: number, cols: number) => {
+      if (!guardEdit()) return;
       editorRef.current?.insertHtml(createTableHtml(rows, cols));
       setDialog(null);
       editorRef.current?.focus();
+      handleChange();
     },
-    [],
+    [guardEdit, handleChange],
   );
 
   const insertImage = useCallback(async () => {
+    if (!guardEdit()) return;
     try {
       const file = await host.openFile({ extensions: ['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'svg'] });
       if (!file) return;
@@ -620,11 +940,12 @@ export default function App() {
     } catch (e) {
       toast(`Bild konnte nicht eingefügt werden: ${errMsg(e)}`, 'err');
     }
-  }, [handleChange, toast]);
+  }, [guardEdit, handleChange, toast]);
 
   /* ----------------------------- Kommentare ----------------------------- */
 
   const openCommentDialog = useCallback(() => {
+    if (!guardEdit()) return;
     const el = editorRef.current?.getEl();
     const sel = window.getSelection();
     if (!el || !sel || sel.rangeCount === 0) {
@@ -639,10 +960,11 @@ export default function App() {
     savedRangeRef.current = range.cloneRange();
     setCommentQuote(sel.toString().replace(/\s+/g, ' ').trim().slice(0, 400));
     setDialog('comment');
-  }, [toast]);
+  }, [guardEdit, toast]);
 
   const saveComment = useCallback(
     (author: string, text: string) => {
+      if (!guardEdit()) return;
       const el = editorRef.current?.getEl();
       if (!el) return;
       const id = `kommentar-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
@@ -671,7 +993,7 @@ export default function App() {
       refreshChanges();
       toast('Kommentar hinzugefügt');
     },
-    [commentQuote, refreshChanges, settings.userName, toast],
+    [commentQuote, guardEdit, refreshChanges, settings.userName, toast],
   );
 
   const goToComment = useCallback(
@@ -715,13 +1037,14 @@ export default function App() {
   /* ----------------------------- Änderungsverfolgung ----------------------------- */
 
   const toggleTrackChanges = useCallback(() => {
+    if (!guardEdit()) return;
     setTrackChanges((prev) => {
       const next = !prev;
       toast(next ? 'Änderungsverfolgung eingeschaltet: Einfügungen und Löschungen werden markiert.' : 'Änderungsverfolgung ausgeschaltet.');
       if (next) setSidePanel('changes');
       return next;
     });
-  }, [toast]);
+  }, [guardEdit, toast]);
 
   const acceptTrackedAt = useCallback(
     (index: number) => {
@@ -871,13 +1194,17 @@ export default function App() {
   const saveSettings = useCallback(
     async (
       globalPatch: Pick<NeroSettings, 'userName' | 'theme' | 'accent' | 'autosaveSeconds'>,
-      docPatch: DocMeta,
+      docPatch: Partial<DocumentContent>,
     ) => {
       try {
+        if (!docPatch.sections && !docPatch.page && !docPatch.title && !docPatch.watermark && !docPatch.background && !docPatch.pageBorder) {
+          // Nur globale Einstellungen geändert
+        }
         const nextSettings = await updateSettings(globalPatch);
         applyTheme(nextSettings);
         setSettings(nextSettings);
-        const nextMeta: DocMeta = { ...metaRef.current, ...docPatch };
+        const merged = normalizeDocument({ ...buildContent(), ...docPatch });
+        const nextMeta = metaFromDoc(merged);
         metaRef.current = nextMeta;
         setMeta(nextMeta);
         setDirty(true);
@@ -887,7 +1214,7 @@ export default function App() {
         toast(`Einstellungen konnten nicht gespeichert werden: ${errMsg(e)}`, 'err');
       }
     },
-    [toast],
+    [buildContent, toast],
   );
 
   /* ----------------------------- Autosave-Wiederherstellung ----------------------------- */
@@ -900,15 +1227,31 @@ export default function App() {
           toast('Autosave nicht gefunden.', 'err');
           return;
         }
-        const c = deserializeNeroText(aut.data);
-        docIdRef.current = docId;
-        loadContent(c, {
-          name: /\.nerotext$/i.test(aut.name) ? aut.name : `${sanitizeFileName(aut.name)}.nerotext`,
-          keepDocId: true,
-        });
-        setDirty(true);
-        setDialog(null);
-        toast(`Wiederhergestellt: ${aut.name}`);
+        const restoreBytes = (bytes: Uint8Array, pw: string | null) => {
+          const c = deserializeNeroText(bytes);
+          docIdRef.current = docId;
+          loadContent(c, {
+            name: /\.nerotext$/i.test(aut.name) ? aut.name : `${sanitizeFileName(aut.name)}.nerotext`,
+            keepDocId: true,
+          });
+          encryptPasswordRef.current = pw;
+          setEncryptPassword(pw);
+          setDirty(true);
+          setDialog(null);
+          toast(`Wiederhergestellt: ${aut.name}`);
+        };
+        if (isEncryptedBytes(aut.data)) {
+          setUnlock({
+            title: 'Autosave entsperren',
+            hint: `Der automatisch gespeicherte Stand „${aut.name}“ ist verschlüsselt.`,
+            action: async (password) => {
+              const plain = await decryptBytes(aut.data, password);
+              restoreBytes(plain, password);
+            },
+          });
+          return;
+        }
+        restoreBytes(aut.data, null);
       } catch (e) {
         toast(`Wiederherstellung fehlgeschlagen: ${errMsg(e)}`, 'err');
       }
@@ -947,6 +1290,383 @@ export default function App() {
     [handleChange, refreshToolbar],
   );
 
+  /* ----------------------------- Funktionen 2.0 ----------------------------- */
+
+  const updateSources = useCallback(
+    (sources: StorySource[], style: CitationStyle) => {
+      patchMeta({ sources, citationStyle: style });
+      setDirty(true);
+    },
+    [patchMeta],
+  );
+
+  const insertSectionBreak = useCallback(() => {
+    if (!guardEdit()) return;
+    editorRef.current?.insertHtml('<div class="nero-section-break" data-section-break="1" contenteditable="false"></div><p><br></p>');
+    const el = editorRef.current?.getEl();
+    const breaks = countSectionBreaks(el?.innerHTML || '');
+    const cur = metaRef.current;
+    const specs = [sectionZero(cur), ...cur.sections];
+    while (specs.length < breaks + 1) {
+      const last = specs[specs.length - 1];
+      specs.push(normalizeSectionSpec({ ...last, page: structuredClone(last.page) }));
+    }
+    patchMeta({ sections: specs.slice(1) });
+    setMenu(null);
+    handleChange();
+    toast('Abschnittswechsel eingefügt. Layout unter Einstellungen → Seite, Abschnitte & Spalten anpassen.');
+  }, [guardEdit, handleChange, patchMeta, toast]);
+
+  const insertFootnoteAction = useCallback(
+    (kind: 'foot' | 'end', text: string) => {
+      if (!guardEdit()) return;
+      const f = createFootnote(kind, text);
+      patchMeta({ footnotes: [...metaRef.current.footnotes, f] });
+      editorRef.current?.insertHtml(buildFootnoteMarker(f.id, kind));
+      const el = editorRef.current?.getEl();
+      if (el) renumberFootnotesInDom(el);
+      setDialog(null);
+      handleChange();
+      toast(kind === 'foot' ? 'Fußnote eingefügt.' : 'Endnote eingefügt.');
+    },
+    [guardEdit, handleChange, patchMeta, toast],
+  );
+
+  const insertCaptionAction = useCallback(
+    (kind: 'figure' | 'table', text: string) => {
+      if (!guardEdit()) return;
+      editorRef.current?.insertHtml(`${buildCaptionHtml(kind, text)}<p><br></p>`);
+      const el = editorRef.current?.getEl();
+      if (el) renumberCaptionsInDom(el);
+      setDialog(null);
+      handleChange();
+      toast('Beschriftung eingefügt.');
+    },
+    [guardEdit, handleChange, toast],
+  );
+
+  const openLinkDialog = useCallback(() => {
+    if (!guardEdit()) return;
+    const sel = window.getSelection();
+    const el = editorRef.current?.getEl();
+    const text = sel && el && sel.rangeCount > 0 && el.contains(sel.getRangeAt(0).commonAncestorContainer) ? sel.toString().trim() : '';
+    setSelectedText(text.slice(0, 200));
+    setDialog('link');
+  }, [guardEdit]);
+
+  const insertLinkAction = useCallback(
+    (text: string, url: string): string | null => {
+      if (!guardEdit()) return null;
+      const html = buildHyperlinkHtml(text, url);
+      if (!html) return 'Bitte eine gültige Adresse angeben (https://…, mailto:… oder #).';
+      editorRef.current?.insertHtml(html);
+      setDialog(null);
+      handleChange();
+      return null;
+    },
+    [guardEdit, handleChange],
+  );
+
+  const insertCitationAction = useCallback(
+    (source: StorySource, locator: string) => {
+      if (!guardEdit()) return;
+      editorRef.current?.insertHtml(`${buildCitationHtml(source, metaRef.current.citationStyle, locator || undefined)}&nbsp;`);
+      handleChange();
+      toast('Zitat eingefügt.');
+    },
+    [guardEdit, handleChange, toast],
+  );
+
+  const insertBibliographyAction = useCallback(() => {
+    if (!guardEdit()) return;
+    const cur = metaRef.current;
+    if (!cur.sources.length) {
+      toast('Bitte zuerst eine Quelle anlegen.', 'warn');
+      return;
+    }
+    editorRef.current?.insertHtml(buildBibliographyHtml(cur.sources, cur.citationStyle));
+    setDialog(null);
+    handleChange();
+    toast('Literaturverzeichnis eingefügt.');
+  }, [guardEdit, handleChange, toast]);
+
+  const insertCaptionIndexAction = useCallback(
+    (kind: 'figure' | 'table') => {
+      if (!guardEdit()) return;
+      editorRef.current?.insertHtml(buildCaptionIndexHtml(kind, []));
+      setMenu(null);
+      refreshToc();
+      handleChange();
+      toast('Verzeichnis eingefügt. Seitenzahlen werden beim Öffnen der Vorschau bzw. beim Export aktualisiert.');
+    },
+    [guardEdit, handleChange, refreshToc, toast],
+  );
+
+  const openReadability = useCallback(() => {
+    setReadability(analyzeHtml(editorRef.current?.getHtml() || '', 'de'));
+    setMenu(null);
+    setDialog('stats');
+  }, []);
+
+  const recheckReadability = useCallback(() => {
+    setReadability(analyzeHtml(editorRef.current?.getHtml() || '', 'de'));
+  }, []);
+
+  const openAccessibility = useCallback(() => {
+    setA11yIssues(checkAccessibility(editorRef.current?.getHtml() || ''));
+    setMenu(null);
+    setDialog('accessibility');
+  }, []);
+
+  const recheckAccessibility = useCallback(() => {
+    setA11yIssues(checkAccessibility(editorRef.current?.getHtml() || ''));
+  }, []);
+
+  const speechSupported = typeof window !== 'undefined' && 'speechSynthesis' in window;
+
+  const toggleSpeech = useCallback(() => {
+    if (!speechSupported) {
+      toast('Die Vorlesefunktion wird auf diesem Gerät nicht unterstützt.', 'warn');
+      return;
+    }
+    const synth = window.speechSynthesis;
+    if (speaking) {
+      synth.cancel();
+      setSpeaking(false);
+      toast('Vorlesen beendet.');
+      return;
+    }
+    const text = plainTextFromHtml(editorRef.current?.getHtml() || '').trim();
+    if (!text) {
+      toast('Kein Text zum Vorlesen vorhanden.', 'warn');
+      return;
+    }
+    try {
+      synth.cancel();
+      const utterance = new SpeechSynthesisUtterance(text.slice(0, 60000));
+      utterance.lang = 'de-DE';
+      utterance.rate = 1;
+      utterance.onend = () => setSpeaking(false);
+      utterance.onerror = () => setSpeaking(false);
+      synth.speak(utterance);
+      setSpeaking(true);
+      setMenu(null);
+      toast('Vorlesen gestartet. Erneut klicken zum Stoppen.');
+    } catch (e) {
+      toast(`Vorlesen fehlgeschlagen: ${errMsg(e)}`, 'err');
+    }
+  }, [speaking, speechSupported, toast]);
+
+  const readSecondDocument = useCallback(async (): Promise<{ name: string; doc: DocumentContent } | null> => {
+    const file: OpenedFile | null = await host.openFile({ extensions: ['nerotext', 'docx', 'odt', 'rtf', 'html', 'htm', 'txt', 'md'] });
+    if (!file) return null;
+    if (isEncryptedBytes(file.data)) {
+      throw new Error('Die gewählte Datei ist verschlüsselt. Bitte zuerst normal öffnen, entsperren und speichern.');
+    }
+    return { name: file.name, doc: decodeDocument(file.name, file.data) };
+  }, []);
+
+  const runCompare = useCallback(async (): Promise<string> => {
+    const second = await readSecondDocument();
+    if (!second) return 'Keine Datei gewählt.';
+    if (!guardEdit()) return 'Das Dokument ist schreibgeschützt.';
+    const current = buildContent();
+    const cmp = compareHtml(current.html, second.doc.html);
+    const known = new Set(current.footnotes.map((f) => f.id));
+    const footnotes = [...current.footnotes, ...second.doc.footnotes.filter((f) => !known.has(f.id))];
+    loadContent(
+      { ...current, title: current.title, html: cmp.html, footnotes },
+      { name: fileNameRef.current, path: filePath, keepDocId: true },
+    );
+    setDirty(true);
+    refreshChanges();
+    setSidePanel('changes');
+    setDialog(null);
+    toast('Vergleich erstellt: Änderungen können im Bereich „Änderungen“ angenommen oder abgelehnt werden.');
+    return `Vergleich mit „${second.name}“ erstellt: ${cmp.inserted} eingefügte und ${cmp.deleted} gelöschte Wörter in ${cmp.changedParagraphs} geänderten Absätzen.`;
+  }, [buildContent, filePath, guardEdit, loadContent, readSecondDocument, refreshChanges, toast]);
+
+  const runMerge = useCallback(async (): Promise<string> => {
+    const second = await readSecondDocument();
+    if (!second) return 'Keine Datei gewählt.';
+    if (!guardEdit()) return 'Das Dokument ist schreibgeschützt.';
+    const current = buildContent();
+    const known = new Set(current.footnotes.map((f) => f.id));
+    const footnotes = [...current.footnotes, ...second.doc.footnotes.filter((f) => !known.has(f.id))];
+    loadContent(
+      { ...current, html: mergeDocuments(current.html, second.doc.html), footnotes },
+      { name: fileNameRef.current, path: filePath, keepDocId: true },
+    );
+    setDirty(true);
+    setDialog(null);
+    toast(`„${second.name}“ wurde angehängt.`);
+    return `„${second.name}“ wurde an das Dokument angehängt (${second.doc.title}).`;
+  }, [buildContent, filePath, guardEdit, loadContent, readSecondDocument, toast]);
+
+  const applyMergedThis = useCallback(
+    (html: string) => {
+      if (!guardEdit()) return;
+      const current = buildContent();
+      loadContent({ ...current, html }, { name: fileNameRef.current, path: filePath, keepDocId: true });
+      setDirty(true);
+      toast('Dokument für den gewählten Empfänger personalisiert.');
+    },
+    [buildContent, filePath, guardEdit, loadContent, toast],
+  );
+
+  const applyMergedAll = useCallback(
+    (html: string) => {
+      if (!guardEdit()) return;
+      const current = buildContent();
+      loadContent({ ...current, html }, { name: fileNameRef.current, path: filePath, keepDocId: true });
+      setDirty(true);
+      toast('Alle Empfänger in ein Gesamtdokument zusammengeführt.');
+    },
+    [buildContent, filePath, guardEdit, loadContent, toast],
+  );
+
+  const pickMergeList = useCallback(async () => {
+    const file = await host.openFile({ extensions: ['csv', 'json', 'txt'] });
+    if (!file) return null;
+    return { name: file.name, data: file.data };
+  }, []);
+
+  const applyStyleById = useCallback(
+    (id: string) => {
+      if (!guardEdit()) return;
+      const el = editorRef.current?.getEl();
+      if (!el) return;
+      const blocks = selectedBlocks(el);
+      if (!blocks.length) {
+        toast('Bitte zuerst einen Absatz markieren.', 'warn');
+        return;
+      }
+      const resolved = resolveStyleDef(id, metaRef.current.customStyles);
+      if (!resolved) {
+        toast('Formatvorlage nicht gefunden.', 'err');
+        return;
+      }
+      if (resolved.tag !== 'p') {
+        editorRef.current?.exec('formatBlock', resolved.tag);
+      } else if (/^(H[1-6]|BLOCKQUOTE|PRE)$/.test(blocks[0].tagName)) {
+        editorRef.current?.exec('formatBlock', 'p');
+      }
+      const after = selectedBlocks(el);
+      for (const b of after.length ? after : blocks) {
+        clearStylePropsFromElement(b);
+        applyStylePropsToElement(b, resolved.props);
+      }
+      handleChange();
+      setDialog(null);
+      toast('Formatvorlage angewendet.');
+    },
+    [guardEdit, handleChange, toast],
+  );
+
+  const createStyleAction = useCallback(
+    (name: string, baseId: string, props: StyleProps) => {
+      try {
+        const base = resolveStyleDef(baseId, metaRef.current.customStyles);
+        const merged: StyleProps = { ...(base?.props ?? {}), ...props };
+        const style = createCustomStyle(name, merged, baseId === 'normal' ? undefined : baseId);
+        patchMeta({ customStyles: [...metaRef.current.customStyles, style] });
+        setDirty(true);
+        toast(`Formatvorlage „${style.name}“ gespeichert.`);
+      } catch (e) {
+        toast(errMsg(e), 'err');
+      }
+    },
+    [patchMeta, toast],
+  );
+
+  const deleteStyleAction = useCallback(
+    (id: string) => {
+      patchMeta({ customStyles: metaRef.current.customStyles.filter((s) => s.id !== id) });
+      setDirty(true);
+      toast('Formatvorlage gelöscht.');
+    },
+    [patchMeta, toast],
+  );
+
+  const getCurrentStyleProps = useCallback((): StyleProps => {
+    const el = editorRef.current?.getEl();
+    if (!el) return {};
+    const block = selectedBlocks(el)[0];
+    if (!block) {
+      toast('Kein Absatz an der Schreibmarke gefunden – es werden leere Eigenschaften übernommen.', 'warn');
+      return {};
+    }
+    return captureStyleFromElement(block);
+  }, [toast]);
+
+  const applyProtection = useCallback(
+    async (opts: ProtectOptions) => {
+      try {
+        let protection = metaRef.current.protection;
+        if (opts.readOnly) {
+          let unlockHash = opts.removeUnlock ? undefined : protection.unlockHash;
+          if (opts.unlockPassword) unlockHash = await hashPassword(opts.unlockPassword);
+          protection = { readOnly: true, ...(unlockHash ? { unlockHash } : {}) };
+        } else {
+          protection = { readOnly: false };
+        }
+        let pw = encryptPasswordRef.current;
+        if (opts.removeEncryption) pw = null;
+        else if (opts.encrypt && opts.password) pw = opts.password;
+        encryptPasswordRef.current = pw;
+        setEncryptPassword(pw);
+        patchMeta({ protection });
+        setDirty(true);
+        setDialog(null);
+        toast(
+          pw
+            ? 'Schutz übernommen. Speichern Sie das Dokument, um es verschlüsselt abzulegen; Autosave ist für verschlüsselte Dokumente aus.'
+            : 'Schutz übernommen. Speichern Sie das Dokument, um die Einstellung zu übernehmen.',
+        );
+      } catch (e) {
+        toast(`Schutz konnte nicht gesetzt werden: ${errMsg(e)}`, 'err');
+      }
+    },
+    [patchMeta, toast],
+  );
+
+  const requestUnlockReadOnly = useCallback(() => {
+    const prot = metaRef.current.protection;
+    if (!prot.readOnly) return;
+    const unlockNow = () => {
+      patchMeta({ protection: { readOnly: false } });
+      setDirty(true);
+      toast('Bearbeitung entsperrt.');
+    };
+    if (!prot.unlockHash) {
+      unlockNow();
+      return;
+    }
+    setUnlock({
+      title: 'Schreibschutz entsperren',
+      hint: 'Bitte das Entsperr-Passwort eingeben.',
+      action: async (password) => {
+        if (!(await verifyPassword(password, prot.unlockHash))) throw new Error('Falsches Passwort.');
+        unlockNow();
+      },
+    });
+  }, [patchMeta, toast]);
+
+  const handleUnlock = useCallback(
+    async (password: string) => {
+      const state = unlock;
+      if (!state) return;
+      setUnlock({ ...state, busy: true, error: undefined });
+      try {
+        await state.action(password);
+        setUnlock(null);
+      } catch (e) {
+        setUnlock({ ...state, busy: false, error: errMsg(e) });
+      }
+    },
+    [unlock],
+  );
+
   /* ----------------------------- Darstellung ----------------------------- */
 
   const paperMetrics = useMemo(() => {
@@ -964,10 +1684,10 @@ export default function App() {
     };
   }, [meta.page, meta.header, meta.footer, meta.showPageNumbers]);
 
-  const renderedPages = useMemo(() => {
-    if (view !== 'preview') return pages;
-    return pages;
-  }, [view, pages]);
+  const footnoteAnalysis = useMemo(
+    () => analyzeFootnotes(pages.map((p) => p.blocks), meta.footnotes),
+    [pages, meta.footnotes],
+  );
 
   const unsavedComments = comments.filter((c) => !c.resolved).length;
   const openIssueCount = unsavedComments + changes.length;
@@ -988,12 +1708,21 @@ export default function App() {
         onFontSize={onFontSize}
         onLineHeight={onLineHeight}
         onColor={onColor}
-        onInsertTable={() => setDialog('table')}
+        onInsertTable={() => {
+          if (!guardEdit()) return;
+          setDialog('table');
+        }}
         onInsertImage={() => void insertImage()}
-        onInsertHr={() => editorRef.current?.insertHtml('<hr>')}
-        onInsertPageBreak={() =>
-          editorRef.current?.insertHtml('<div class="nero-page-break" contenteditable="false"></div><p><br></p>')
-        }
+        onInsertHr={() => {
+          if (!guardEdit()) return;
+          editorRef.current?.insertHtml('<hr>');
+          handleChange();
+        }}
+        onInsertPageBreak={() => {
+          if (!guardEdit()) return;
+          editorRef.current?.insertHtml('<div class="nero-page-break" contenteditable="false"></div><p><br></p>');
+          handleChange();
+        }}
         onInsertToc={insertOrUpdateToc}
         onFind={() => {
           setFindStatus('');
@@ -1014,7 +1743,9 @@ export default function App() {
             className="nero-title-input"
             value={meta.title}
             aria-label="Dokumenttitel"
+            disabled={meta.protection.readOnly}
             onChange={(e) => {
+              if (!guardEdit()) return;
               const title = e.target.value;
               const next = { ...metaRef.current, title };
               metaRef.current = next;
@@ -1089,7 +1820,114 @@ export default function App() {
         </div>
       </div>
 
-      <div className="n-main">
+      {meta.protection.readOnly && <ReadOnlyBanner onUnlock={requestUnlockReadOnly} />}
+
+      {/* Dritte Leiste: Einfügen, Extras, Schutz, weitere Exportformate */}
+      <div className="nero-extrabar" role="toolbar" aria-label="Einfügen und Extras">
+        <div className="nero-menu-wrap">
+          <button
+            type="button"
+            className={`n-btn sm${menu === 'insert' ? ' active' : ''}`}
+            onClick={() => setMenu((m) => (m === 'insert' ? null : 'insert'))}
+            aria-haspopup="menu"
+            aria-expanded={menu === 'insert'}
+          >
+            <Plus size={13} /> Einfügen ▾
+          </button>
+          {menu === 'insert' && (
+            <div className="nero-menu" role="menu">
+              <button type="button" role="menuitem" onClick={() => { setMenu(null); setDialog('footnote'); }}>Fuß- oder Endnote …</button>
+              <button type="button" role="menuitem" onClick={() => { setMenu(null); setDialog('caption'); }}>Beschriftung (Abbildung/Tabelle) …</button>
+              <button type="button" role="menuitem" onClick={() => { setMenu(null); openLinkDialog(); }}>Hyperlink …</button>
+              <div className="nero-menu-sep" />
+              <button type="button" role="menuitem" onClick={() => { setMenu(null); insertSectionBreak(); }}>Abschnittswechsel</button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setMenu(null);
+                  if (!guardEdit()) return;
+                  editorRef.current?.insertHtml('<div class="nero-page-break" contenteditable="false"></div><p><br></p>');
+                  handleChange();
+                }}
+              >
+                Seitenumbruch
+              </button>
+              <div className="nero-menu-sep" />
+              <button type="button" role="menuitem" onClick={() => insertCaptionIndexAction('figure')}>Abbildungsverzeichnis einfügen</button>
+              <button type="button" role="menuitem" onClick={() => insertCaptionIndexAction('table')}>Tabellenverzeichnis einfügen</button>
+              <button type="button" role="menuitem" onClick={() => { setMenu(null); insertOrUpdateToc(); }}>Inhaltsverzeichnis einfügen/aktualisieren</button>
+            </div>
+          )}
+        </div>
+
+        <div className="nero-menu-wrap">
+          <button
+            type="button"
+            className={`n-btn sm${menu === 'extras' ? ' active' : ''}`}
+            onClick={() => setMenu((m) => (m === 'extras' ? null : 'extras'))}
+            aria-haspopup="menu"
+            aria-expanded={menu === 'extras'}
+          >
+            Extras ▾
+          </button>
+          {menu === 'extras' && (
+            <div className="nero-menu" role="menu">
+              <button type="button" role="menuitem" onClick={() => { setMenu(null); setDialog('styles'); }}>Formatvorlagen …</button>
+              <button type="button" role="menuitem" onClick={() => { setMenu(null); setDialog('templates'); }}>Neues Dokument aus Vorlage …</button>
+              <div className="nero-menu-sep" />
+              <button type="button" role="menuitem" onClick={() => { setMenu(null); setDialog('sources'); }}>Quellen &amp; Zitate …</button>
+              <button type="button" role="menuitem" onClick={() => { setMenu(null); setDialog('mailmerge'); }}>Serienbrief …</button>
+              <div className="nero-menu-sep" />
+              <button type="button" role="menuitem" onClick={() => { setMenu(null); setDialog('compare'); }}>Dokumente vergleichen / zusammenführen …</button>
+              <button type="button" role="menuitem" onClick={openReadability}>Statistik &amp; Lesbarkeit …</button>
+              <button type="button" role="menuitem" onClick={openAccessibility}>Barrierefreiheit prüfen …</button>
+              <button type="button" role="menuitem" onClick={toggleSpeech} disabled={!speechSupported}>
+                {speaking ? 'Vorlesen stoppen' : speechSupported ? 'Vorlesen starten' : 'Vorlesen (auf diesem Gerät nicht verfügbar)'}
+              </button>
+              <div className="nero-menu-sep" />
+              <button type="button" role="menuitem" onClick={() => { setMenu(null); setDialog('protect'); }}>Dokumentenschutz …</button>
+              <button type="button" role="menuitem" onClick={() => { setMenu(null); setDialog('settings'); }}>Seite, Abschnitte &amp; Design …</button>
+            </div>
+          )}
+        </div>
+
+        <span className="n-sep" />
+        <button type="button" className="n-btn sm ghost" onClick={() => setDialog('templates')} title="Neues Dokument aus Vorlage">
+          Vorlage
+        </button>
+        <button type="button" className="n-btn sm ghost" onClick={() => setDialog('styles')} title="Formatvorlagen verwalten">
+          Formatvorlagen
+        </button>
+        <button type="button" className="n-btn sm ghost" onClick={() => setDialog('protect')} title="Verschlüsselung und Schreibschutz">
+          Schutz
+        </button>
+        {speechSupported && (
+          <button type="button" className={`n-btn sm ghost${speaking ? ' active' : ''}`} onClick={toggleSpeech} title="Dokument vorlesen">
+            {speaking ? 'Vorlesen stoppen' : 'Vorlesen'}
+          </button>
+        )}
+        <span className="n-grow" />
+        <select
+          className="n-select sm nero-export-select"
+          aria-label="Weiteres Exportformat"
+          value=""
+          onChange={(e) => {
+            const v = e.target.value;
+            e.currentTarget.value = '';
+            if (v) void exportFormat(v as 'odt' | 'rtf' | 'html' | 'txt' | 'md');
+          }}
+        >
+          <option value="">Weiterer Export …</option>
+          <option value="odt">ODT (OpenDocument)</option>
+          <option value="rtf">RTF (Rich Text)</option>
+          <option value="html">HTML</option>
+          <option value="txt">TXT (Nur Text)</option>
+          <option value="md">Markdown</option>
+        </select>
+      </div>
+
+      <div className="n-main" onClick={() => menu && setMenu(null)}>
         <div className="n-content nero-content">
           {view === 'edit' ? (
             <div className="nero-editor-scroll">
@@ -1100,46 +1938,120 @@ export default function App() {
                   minHeight: paperMetrics.h,
                   padding: `${paperMetrics.top}px ${paperMetrics.right}px ${paperMetrics.bottom}px ${paperMetrics.left}px`,
                   zoom: `${zoom}%`,
+                  background: meta.background || '#ffffff',
+                  position: 'relative',
+                  overflow: 'hidden',
                 }}
               >
-                <Editor ref={editorRef} trackChanges={trackChanges} onChange={handleChange} onSelection={handleSelection} />
+                {meta.watermark.text.trim() && (
+                  <div
+                    className="nero-watermark"
+                    aria-hidden="true"
+                    style={{ opacity: meta.watermark.opacity, color: meta.watermark.color }}
+                  >
+                    {meta.watermark.text}
+                  </div>
+                )}
+                {meta.pageBorder.style !== 'none' && (
+                  <div className="nero-page-border" aria-hidden="true" style={{ border: borderPreviewCss(meta.pageBorder) }} />
+                )}
+                <div style={{ position: 'relative', zIndex: 1 }}>
+                  <Editor
+                    ref={editorRef}
+                    trackChanges={trackChanges}
+                    readOnly={meta.protection.readOnly}
+                    onChange={handleChange}
+                    onSelection={handleSelection}
+                  />
+                </div>
               </div>
               <div className="nero-paper-hint n-small n-muted">
-                A4 · {meta.page.orientation === 'landscape' ? 'Querformat' : 'Hochformat'} · automatische Speicherung nach{' '}
-                {settings.autosaveSeconds} s
+                {meta.page.format} · {meta.page.orientation === 'landscape' ? 'Querformat' : 'Hochformat'} ·{' '}
+                {meta.columns > 1 ? `${meta.columns} Spalten (Vorschau/PDF)` : '1 Spalte'} · {meta.sections.length + 1} Abschnitt(e) ·{' '}
+                automatische Speicherung nach {settings.autosaveSeconds} s
+                {encryptPassword ? ' · verschlüsselt (kein Autosave)' : ''}
               </div>
             </div>
           ) : (
             <div className="nero-preview-scroll">
               <div className="nero-preview-inner" style={{ zoom: `${zoom}%` }}>
-                {renderedPages.map((blocks, i) => (
-                  <div
-                    key={i}
-                    className="nero-page"
-                    style={{
-                      width: paperMetrics.w,
-                      height: paperMetrics.h,
-                      padding: `${paperMetrics.top}px ${paperMetrics.right}px ${paperMetrics.bottom}px ${paperMetrics.left}px`,
-                    }}
-                  >
-                    {paperMetrics.header && <div className="nero-page-header">{formatParagraphText(meta.header)}</div>}
+                {pages.map((page, i) => {
+                  const sec = page.section;
+                  const size = pageSizePx(sec.page);
+                  const m = sec.page.marginMm;
+                  const headerText = effectiveHeader(sec, page.indexInSection);
+                  const pageFootnotes = footnoteAnalysis.pageFootnotes[i] ?? [];
+                  const isLast = i === pages.length - 1;
+                  return (
                     <div
-                      className="nero-page-body nero-paper-content"
-                      // Inhalt stammt aus dem eigenen Editor und wurde dort erzeugt/bearbeitet.
-                      dangerouslySetInnerHTML={{ __html: blocks.join('') || '<p><br></p>' }}
-                    />
-                    {paperMetrics.footer && (
-                      <div className="nero-page-footer">
-                        {meta.footer.trim() && <span className="ftr-text">{formatParagraphText(meta.footer)}</span>}
-                        {meta.showPageNumbers && (
-                          <span className="ftr-pages">
-                            Seite {i + 1} von {renderedPages.length}
-                          </span>
-                        )}
+                      key={i}
+                      className="nero-page"
+                      style={{
+                        width: size.w,
+                        height: size.h,
+                        padding: `${mmToPx(m.top)}px ${mmToPx(m.right)}px ${mmToPx(m.bottom)}px ${mmToPx(m.left)}px`,
+                        background: meta.background || '#ffffff',
+                        position: 'relative',
+                      }}
+                    >
+                      {meta.watermark.text.trim() && (
+                        <div
+                          className="nero-watermark"
+                          aria-hidden="true"
+                          style={{ opacity: meta.watermark.opacity, color: meta.watermark.color }}
+                        >
+                          {meta.watermark.text}
+                        </div>
+                      )}
+                      {meta.pageBorder.style !== 'none' && (
+                        <div className="nero-page-border" aria-hidden="true" style={{ border: borderPreviewCss(meta.pageBorder) }} />
+                      )}
+                      {headerText.trim() && <div className="nero-page-header">{formatParagraphText(headerText)}</div>}
+                      <div className={`nero-page-body nero-paper-content nero-page-cols-${page.columns.length}`}>
+                        {page.columns.map((col, ci) => (
+                          <div
+                            key={ci}
+                            className="nero-page-col"
+                            // Inhalt stammt aus dem eigenen Editor und wurde dort erzeugt/bearbeitet.
+                            dangerouslySetInnerHTML={{
+                              __html: col.map((b) => applyFootnoteNumbers(b, footnoteAnalysis.markers)).join(''),
+                            }}
+                          />
+                        ))}
                       </div>
-                    )}
-                  </div>
-                ))}
+                      {pageFootnotes.length > 0 && (
+                        <div className="nero-page-footnotes">
+                          {pageFootnotes.map((f) => (
+                            <div key={f.id} className="fn-item">
+                              <span className="fn-num">{f.num}</span>
+                              {f.text}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                      {isLast && footnoteAnalysis.endnotes.length > 0 && (
+                        <div className="nero-endnotes">
+                          <div className="nero-toc-title">Endnoten</div>
+                          {footnoteAnalysis.endnotes.map((f) => (
+                            <div key={f.id} className="en-item">
+                              <span className="fn-num">{f.num}</span> {f.text}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                      {(sec.footer.trim() || sec.showPageNumbers) && (
+                        <div className="nero-page-footer">
+                          {sec.footer.trim() && <span className="ftr-text">{formatParagraphText(sec.footer)}</span>}
+                          {sec.showPageNumbers && (
+                            <span className="ftr-pages">
+                              Seite {i + 1} von {pages.length}
+                            </span>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
             </div>
           )}
@@ -1288,6 +2200,12 @@ export default function App() {
           Datei: <strong>{fileName}</strong>
         </span>
         <span className="grow" />
+        <span className="hide-narrow">
+          {meta.sections.length + 1} Abschnitt(e) · {meta.sources.length} Quelle(n) · {meta.footnotes.length} Note(n)
+        </span>
+        {meta.protection.readOnly && <span className="n-badge warn">Schreibgeschützt</span>}
+        {encryptPassword && <span className="n-badge ok">Verschlüsselt</span>}
+        {speaking && <span className="n-badge ok">Vorlesen aktiv</span>}
         {trackChanges && <span className="n-badge warn">Änderungsverfolgung aktiv</span>}
         {openIssueCount > 0 && <span className="n-badge">{openIssueCount} offene Hinweise</span>}
         {autosaveAt && <span className="hide-narrow">Autosave: {formatDate(autosaveAt)}</span>}
@@ -1301,11 +2219,71 @@ export default function App() {
 
       {/* Dialoge */}
       {dialog === 'settings' && (
-        <SettingsDialog
+        <DocumentSettingsDialog
           settings={settings}
-          doc={{ title: meta.title, page: meta.page, header: meta.header, footer: meta.footer, showPageNumbers: meta.showPageNumbers }}
+          doc={normalizeDocument(buildContent())}
           onSave={(g, d) => void saveSettings(g, d)}
           onClose={() => setDialog(null)}
+        />
+      )}
+      {dialog === 'footnote' && <FootnoteDialog onInsert={insertFootnoteAction} onClose={() => setDialog(null)} />}
+      {dialog === 'caption' && <CaptionDialog onInsert={insertCaptionAction} onClose={() => setDialog(null)} />}
+      {dialog === 'link' && (
+        <LinkDialog selectedText={selectedText} onInsert={insertLinkAction} onClose={() => setDialog(null)} />
+      )}
+      {dialog === 'sources' && (
+        <SourcesDialog
+          sources={meta.sources}
+          style={meta.citationStyle}
+          onChange={updateSources}
+          onInsertCitation={insertCitationAction}
+          onInsertBibliography={insertBibliographyAction}
+          onClose={() => setDialog(null)}
+        />
+      )}
+      {dialog === 'compare' && <CompareDialog onCompare={runCompare} onMerge={runMerge} onClose={() => setDialog(null)} />}
+      {dialog === 'stats' && readability && (
+        <StatsDialog stats={readability} onRecheck={recheckReadability} onClose={() => setDialog(null)} />
+      )}
+      {dialog === 'accessibility' && (
+        <AccessibilityDialog issues={a11yIssues} onRecheck={recheckAccessibility} onClose={() => setDialog(null)} />
+      )}
+      {dialog === 'mailmerge' && (
+        <MailMergeDialog
+          currentHtml={normalizeDocument(buildContent()).html}
+          onPickList={pickMergeList}
+          onApplyThis={applyMergedThis}
+          onApplyAll={applyMergedAll}
+          onClose={() => setDialog(null)}
+        />
+      )}
+      {dialog === 'protect' && (
+        <ProtectDialog
+          protection={meta.protection}
+          encrypted={!!encryptPassword}
+          onApply={(opts) => void applyProtection(opts)}
+          onClose={() => setDialog(null)}
+        />
+      )}
+      {dialog === 'templates' && <TemplatesDialog onPick={newFromTemplate} onClose={() => setDialog(null)} />}
+      {dialog === 'styles' && (
+        <StylesDialog
+          customStyles={meta.customStyles}
+          onApplyStyle={applyStyleById}
+          onCreateStyle={createStyleAction}
+          onDeleteStyle={deleteStyleAction}
+          getCurrentProps={getCurrentStyleProps}
+          onClose={() => setDialog(null)}
+        />
+      )}
+      {unlock && (
+        <UnlockDialog
+          title={unlock.title}
+          hint={unlock.hint}
+          error={unlock.error}
+          busy={unlock.busy}
+          onUnlock={(pw) => void handleUnlock(pw)}
+          onCancel={() => setUnlock(null)}
         />
       )}
       {dialog === 'find' && (

@@ -3,19 +3,27 @@ import {
   ChevronLeft,
   ChevronRight,
   Copy,
+  CornerDownRight,
   FilePlus2,
+  History,
+  LayoutGrid,
+  Lock,
   Plus,
+  Star,
   Tag,
   Trash2,
+  ZoomIn,
+  ZoomOut,
 } from 'lucide-react';
 import { formatDate, host } from '@nero/platform';
 import { useAssetVersion } from '../hooks';
+import { resolveWikiTitle } from '../model/links';
 import { allPages, findPage, pageStats } from '../model/notebook';
-import { currentPage, exportAttachmentBlock, useApp } from '../model/store';
-import type { AttachmentBlock, BackgroundType, Block, LinkBlock, Page } from '../model/types';
+import { currentNotebook, currentPage, exportAttachmentBlock, isNotebookLocked, useApp } from '../model/store';
+import type { AttachmentBlock, BackgroundType, Block, LinkBlock, Page, ShapeKind } from '../model/types';
 import { PAGE_H, PAGE_W } from '../model/types';
 import BlockView from './BlockView';
-import { useDialogs } from './Dialogs';
+import { NotebookLockDialog, VersionHistoryDialog, useDialogs } from './Dialogs';
 import DrawingCanvas from './DrawingCanvas';
 
 const BACKGROUND_OPTIONS: { id: BackgroundType; label: string }[] = [
@@ -24,6 +32,13 @@ const BACKGROUND_OPTIONS: { id: BackgroundType; label: string }[] = [
   { id: 'grid', label: 'Kariert' },
   { id: 'dots', label: 'Punktraster' },
 ];
+
+const SHAPE_LABELS: Record<ShapeKind, string> = {
+  line: 'Linie',
+  arrow: 'Pfeil',
+  rect: 'Rechteck',
+  ellipse: 'Ellipse',
+};
 
 function PageTitleInput({ pageId, title }: { pageId: string; title: string }) {
   const [draft, setDraft] = useState(title);
@@ -109,14 +124,20 @@ export default function PageView({ onOpenTemplates }: { onOpenTemplates: () => v
   useAssetVersion();
 
   const viewportRef = useRef<HTMLDivElement>(null);
-  const [scale, setScale] = useState(1);
+  const [fitScale, setFitScale] = useState(1);
+  const [zoomMode, setZoomMode] = useState<number | 'fit'>('fit');
+  const [versionsOpen, setVersionsOpen] = useState(false);
+  const [lockRemoveOpen, setLockRemoveOpen] = useState(false);
+  const [unlockPw, setUnlockPw] = useState('');
+  const [unlockError, setUnlockError] = useState('');
+  const [unlockBusy, setUnlockBusy] = useState(false);
 
   useEffect(() => {
     const el = viewportRef.current;
     if (!el) return;
     const update = () => {
       const w = el.clientWidth - 28;
-      setScale(Math.max(0.3, Math.min(1, w / PAGE_W)));
+      setFitScale(Math.max(0.3, Math.min(1, w / PAGE_W)));
     };
     update();
     let ro: ResizeObserver | null = null;
@@ -131,7 +152,7 @@ export default function PageView({ onOpenTemplates }: { onOpenTemplates: () => v
     };
   }, [page?.id]);
 
-  const notebook = state.notebooks.find((n) => n.id === state.activeNotebookId) ?? null;
+  const notebook = currentNotebook(state);
   const pageLinks = notebook
     ? allPages(notebook)
         .filter((p) => p.page.id !== page?.id)
@@ -159,9 +180,113 @@ export default function PageView({ onOpenTemplates }: { onOpenTemplates: () => v
     );
   }
 
+  const locked = isNotebookLocked(state, notebook);
+
+  if (locked && notebook) {
+    const submitUnlock = async () => {
+      setUnlockError('');
+      if (!unlockPw) {
+        setUnlockError('Bitte das Passwort eingeben.');
+        return;
+      }
+      setUnlockBusy(true);
+      const ok = await useApp.getState().unlockNotebook(notebook.id, unlockPw);
+      setUnlockBusy(false);
+      if (ok) {
+        setUnlockPw('');
+        setUnlockError('');
+      } else {
+        setUnlockError('Falsches Passwort.');
+      }
+    };
+    return (
+      <div className="nn-pagearea">
+        <div className="nn-pagebar">
+          <Lock size={15} className="n-accent" />
+          <strong>{notebook.title}</strong>
+          <span className="n-badge warn">Gesperrt</span>
+          <div className="nn-pagebar-actions">
+            <button type="button" className="n-btn sm ghost" onClick={() => setLockRemoveOpen(true)}>
+              Sperre entfernen
+            </button>
+          </div>
+        </div>
+        <div className="nn-viewport nn-locked-wrap">
+          <form
+            className="nn-locked-box n-panel"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void submitUnlock();
+            }}
+          >
+            <div className="nn-locked-icon">
+              <Lock size={26} />
+            </div>
+            <h2>Notizbuch gesperrt</h2>
+            <p className="n-small n-muted">
+              „{notebook.title}“ ist mit einem Passwort geschützt. Der Inhalt bleibt verdeckt, bis du das Passwort
+              eingibst. Die Sperre gilt für diese Sitzung.
+            </p>
+            <div className="n-field">
+              <label htmlFor="nn-page-unlock">Passwort</label>
+              <input
+                id="nn-page-unlock"
+                className="n-input"
+                type="password"
+                autoFocus
+                value={unlockPw}
+                autoComplete="current-password"
+                onChange={(e) => setUnlockPw(e.target.value)}
+              />
+            </div>
+            {unlockError && <div className="nn-form-error">{unlockError}</div>}
+            <div className="n-row" style={{ justifyContent: 'flex-end' }}>
+              <button
+                type="button"
+                className="n-btn ghost sm"
+                onClick={() => useApp.getState().lockSession(notebook.id)}
+              >
+                Gesperrt lassen
+              </button>
+              <button type="submit" className="n-btn primary" disabled={unlockBusy}>
+                Entsperren
+              </button>
+            </div>
+          </form>
+        </div>
+        {lockRemoveOpen && (
+          <NotebookLockDialog notebookId={notebook.id} mode="remove" onClose={() => setLockRemoveOpen(false)} />
+        )}
+      </div>
+    );
+  }
+
   const loc = findPage(state.notebooks, page.id);
   const stats = pageStats(page);
   const store = useApp.getState();
+  const parentLoc = page.parentId ? findPage(state.notebooks, page.parentId) : null;
+  const parentPage = parentLoc && !parentLoc.page.deletedAt && !parentLoc.notebook.deletedAt ? parentLoc.page : null;
+  // Mögliche übergeordnete Seiten (ohne sich selbst und eigene Unterseiten, um Kreise zu vermeiden).
+  const sectionPages = loc?.section.pages ?? [];
+  const forbiddenParents = new Set<string>([page.id]);
+  let grew = true;
+  while (grew) {
+    grew = false;
+    for (const p of sectionPages) {
+      if (p.parentId && forbiddenParents.has(p.parentId) && !forbiddenParents.has(p.id)) {
+        forbiddenParents.add(p.id);
+        grew = true;
+      }
+    }
+  }
+  const parentOptions = sectionPages.filter((p) => !forbiddenParents.has(p.id) && !p.deletedAt);
+
+  const scale = zoomMode === 'fit' ? fitScale : Math.min(2, Math.max(0.5, zoomMode / 100));
+  const stepZoom = (dir: -1 | 1) => {
+    const current = Math.round(scale * 100);
+    const next = Math.max(50, Math.min(200, current + dir * 10));
+    setZoomMode(next);
+  };
 
   const updateBlock = (blockId: string, patch: Partial<Block>, opts?: { history?: boolean }) => {
     useApp.getState().updateBlock(page.id, blockId, patch, opts);
@@ -180,31 +305,76 @@ export default function PageView({ onOpenTemplates }: { onOpenTemplates: () => v
     }
   };
 
+  const openWikiPage = (title: string) => {
+    const s = useApp.getState();
+    const target = resolveWikiTitle(s.notebooks, title, s.activeNotebookId);
+    if (target) {
+      if (s.tagFilter) s.setTagFilter(null);
+      s.selectPage(target.page.id);
+    } else {
+      s.toast(`Keine Seite mit dem Titel „${title}“ gefunden. Lege die Seite an oder korrigiere den Link.`, 'warn');
+    }
+  };
+
   const exportAttachment = (block: AttachmentBlock) => {
     void exportAttachmentBlock(block.assetId, block.name, block.mime);
   };
 
   const confirmDeletePage = async () => {
     const ok = await dialogs.askConfirm({
-      title: 'Seite löschen',
-      message: `Soll die Seite „${page.title}“ wirklich gelöscht werden?`,
-      okLabel: 'Löschen',
+      title: 'Seite in den Papierkorb',
+      message: `Soll die Seite „${page.title}“ in den Papierkorb verschoben werden? Du kannst sie dort wiederherstellen.`,
+      okLabel: 'In Papierkorb',
       danger: true,
     });
     if (ok) {
       useApp.getState().deletePage(page.id);
-      useApp.getState().toast('Seite gelöscht', 'info');
+      useApp.getState().toast('Seite in den Papierkorb verschoben', 'info');
     }
   };
 
   const drawMode = state.tool !== 'select';
   const drawHint =
-    state.tool === 'pen' ? 'Stift' : state.tool === 'highlighter' ? 'Textmarker' : 'Radierer';
+    state.tool === 'pen'
+      ? 'Stift'
+      : state.tool === 'highlighter'
+        ? 'Textmarker'
+        : state.tool === 'shape'
+          ? `Form: ${SHAPE_LABELS[state.shapeKind]} (ziehen zum Zeichnen)`
+          : 'Radierer';
 
   return (
     <div className="nn-pagearea">
       <div className="nn-pagebar">
+        {parentPage && (
+          <button
+            type="button"
+            className="nn-parent-link"
+            title={`Zur übergeordneten Seite: ${parentPage.title}`}
+            onClick={() => useApp.getState().selectPage(parentPage.id)}
+          >
+            <CornerDownRight size={13} /> {parentPage.title}
+          </button>
+        )}
         <PageTitleInput pageId={page.id} title={page.title} />
+        <select
+          className="n-select nn-bg-select nn-parent-select"
+          title="Übergeordnete Seite (Seite als Unterseite verschieben)"
+          aria-label="Übergeordnete Seite"
+          value={parentPage ? parentPage.id : ''}
+          onChange={(e) => {
+            const value = e.target.value || null;
+            useApp.getState().setPageParent(page.id, value);
+            useApp.getState().toast(value ? 'Seite als Unterseite verschoben.' : 'Seite auf die oberste Ebene verschoben.', 'ok');
+          }}
+        >
+          <option value="">Ebene: oben</option>
+          {parentOptions.map((p) => (
+            <option key={p.id} value={p.id}>
+              ↳ {p.title}
+            </option>
+          ))}
+        </select>
         <select
           className="n-select nn-bg-select"
           title="Seitenhintergrund"
@@ -219,6 +389,67 @@ export default function PageView({ onOpenTemplates }: { onOpenTemplates: () => v
         </select>
         <TagsEditor page={page} />
         <div className="nn-pagebar-actions">
+          <button
+            type="button"
+            className={`n-btn icon sm${page.favorite ? ' fav-active' : ''}`}
+            title={page.favorite ? 'Aus Favoriten entfernen' : 'Zu Favoriten hinzufügen'}
+            onClick={() => useApp.getState().toggleFavoritePage(page.id)}
+          >
+            <Star size={15} fill={page.favorite ? 'currentColor' : 'none'} />
+          </button>
+          <button
+            type="button"
+            className="n-btn icon sm"
+            title="Unterseite anlegen"
+            onClick={() => {
+              const id = useApp.getState().createSubpage(page.id, 'blank', 'Neue Unterseite');
+              if (id) useApp.getState().toast('Unterseite angelegt', 'ok');
+            }}
+          >
+            <CornerDownRight size={15} />
+          </button>
+          <button
+            type="button"
+            className={`n-btn icon sm${state.showGridOverlay ? ' active' : ''}`}
+            title="Raster ein-/ausblenden"
+            onClick={() => useApp.getState().toggleGridOverlay()}
+          >
+            <LayoutGrid size={15} />
+          </button>
+          <button type="button" className="n-btn icon sm" title="Verkleinern" onClick={() => stepZoom(-1)}>
+            <ZoomOut size={15} />
+          </button>
+          <button
+            type="button"
+            className="n-btn sm nn-zoom-btn"
+            title="Zoom zurücksetzen (an Seitenbreite anpassen)"
+            onClick={() => setZoomMode('fit')}
+          >
+            {zoomMode === 'fit' ? 'Anpassen' : `${Math.round(scale * 100)}%`}
+          </button>
+          <button type="button" className="n-btn icon sm" title="Vergrößern" onClick={() => stepZoom(1)}>
+            <ZoomIn size={15} />
+          </button>
+          <button
+            type="button"
+            className="n-btn icon sm"
+            title="Versionsverlauf der Seite"
+            onClick={() => setVersionsOpen(true)}
+          >
+            <History size={15} />
+          </button>
+          {notebook?.lock && (
+            <button
+              type="button"
+              className="n-btn icon sm"
+              title="Sperre verwalten oder entfernen"
+              onClick={() => {
+                if (notebook.lock) setLockRemoveOpen(true);
+              }}
+            >
+              <Lock size={15} />
+            </button>
+          )}
           <button
             type="button"
             className="n-btn icon sm"
@@ -243,7 +474,7 @@ export default function PageView({ onOpenTemplates }: { onOpenTemplates: () => v
           >
             <Copy size={15} />
           </button>
-          <button type="button" className="n-btn icon sm danger" title="Seite löschen" onClick={() => void confirmDeletePage()}>
+          <button type="button" className="n-btn icon sm danger" title="Seite in den Papierkorb" onClick={() => void confirmDeletePage()}>
             <Trash2 size={15} />
           </button>
         </div>
@@ -271,9 +502,11 @@ export default function PageView({ onOpenTemplates }: { onOpenTemplates: () => v
               if (e.target === e.currentTarget && state.selectedBlockId) useApp.getState().selectBlock(null);
             }}
           >
+            {state.showGridOverlay && <div className="nn-grid-overlay" aria-hidden="true" />}
             <DrawingCanvas
               strokes={page.strokes}
               tool={state.tool}
+              shapeKind={state.shapeKind}
               color={state.penColor}
               width={state.penWidth}
               onAddStroke={(stroke) => store.addStroke(page.id, stroke)}
@@ -297,6 +530,7 @@ export default function PageView({ onOpenTemplates }: { onOpenTemplates: () => v
                   onDuplicate={() => useApp.getState().duplicateBlock(page.id, block.id)}
                   onOpenLink={openLink}
                   onExportAttachment={exportAttachment}
+                  onOpenWikiPage={openWikiPage}
                 />
               ))}
             </div>
@@ -307,11 +541,9 @@ export default function PageView({ onOpenTemplates }: { onOpenTemplates: () => v
       </div>
 
       <div className="nn-statusbar">
+        <span>{loc ? `${loc.notebook.title} › ${loc.section.name}` : 'Notizbuch'}</span>
         <span>
-          {loc ? `${loc.notebook.title} › ${loc.section.name}` : 'Notizbuch'}
-        </span>
-        <span>
-          {stats.blocks} Blöcke · {stats.strokes} Striche · {stats.words} Wörter
+          {stats.blocks} Blöcke · {stats.strokes} Zeichnungen · {stats.words} Wörter
         </span>
         <span className="grow" />
         {state.dirty ? (
@@ -323,6 +555,11 @@ export default function PageView({ onOpenTemplates }: { onOpenTemplates: () => v
           {state.lastAutosaveAt ? `Autosave ${new Date(state.lastAutosaveAt).toLocaleTimeString('de-DE')}` : 'Autosave aktiv'}
         </span>
       </div>
+
+      {versionsOpen && <VersionHistoryDialog pageId={page.id} onClose={() => setVersionsOpen(false)} />}
+      {lockRemoveOpen && notebook && (
+        <NotebookLockDialog notebookId={notebook.id} mode="remove" onClose={() => setLockRemoveOpen(false)} />
+      )}
     </div>
   );
 }

@@ -11,22 +11,27 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import type { ChartSpec } from '@nero/platform';
+import { CHART_TYPES, type ChartSpec } from '@nero/platform';
 import {
   ANIMATIONS,
+  ANIMATION_TRIGGERS,
   clamp,
   LAYOUTS,
   SHAPES,
   THEMES,
   TRANSITIONS,
+  animationsOf,
   clone,
+  effectiveFields,
   type ZOrderDirection,
 } from '../model';
 import type {
   AnimationSpec,
   ChartElement,
   ImageElement,
+  InkElement,
   LayoutId,
+  MediaElement,
   Presentation,
   ShapeElement,
   Slide,
@@ -110,6 +115,7 @@ export interface PropertiesPanelProps {
   onDuplicate: () => void;
   onDelete: () => void;
   onEditChart: () => void;
+  onEditMaster?: () => void;
   onClose?: () => void;
 }
 
@@ -128,9 +134,14 @@ export function PropertiesPanel({
   onDuplicate,
   onDelete,
   onEditChart,
+  onEditMaster,
   onClose,
 }: PropertiesPanelProps) {
   const theme = presentation.theme;
+  const slideFields = effectiveFields(presentation, slide);
+  const sectionNames = Array.from(new Set(presentation.slides.map((s) => (s.section || '').trim()).filter(Boolean)));
+  const updateFields = (patch: Partial<NonNullable<Slide['fields']>>) =>
+    onUpdateSlide({ fields: { ...(slide.fields || {}), ...patch } });
 
   const patch = (p: Record<string, unknown>, key?: string) => {
     if (selected) onUpdateElement(selected.id, p, key);
@@ -159,7 +170,13 @@ export function PropertiesPanel({
                       ? 'Bild'
                       : selected.kind === 'chart'
                         ? 'Diagramm'
-                        : 'Tabelle'}
+                        : selected.kind === 'ink'
+                          ? 'Freihandzeichnung'
+                          : selected.kind === 'media'
+                            ? selected.mediaType === 'video'
+                              ? 'Video'
+                              : 'Audio'
+                            : 'Tabelle'}
               </span>
             </div>
 
@@ -198,6 +215,12 @@ export function PropertiesPanel({
             {/* Bild */}
             {selected.kind === 'image' && <ImageProps el={selected} patch={patch} />}
 
+            {/* Freihandzeichnung */}
+            {selected.kind === 'ink' && <InkProps el={selected} patch={patch} />}
+
+            {/* Video / Audio */}
+            {selected.kind === 'media' && <MediaProps el={selected} patch={patch} />}
+
             {/* Diagramm */}
             {selected.kind === 'chart' && (
               <div className="n-col">
@@ -213,11 +236,33 @@ export function PropertiesPanel({
                       )
                     }
                   >
-                    <option value="bar">Balkendiagramm</option>
-                    <option value="line">Liniendiagramm</option>
-                    <option value="pie">Kreisdiagramm</option>
+                    {CHART_TYPES.map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.name}
+                      </option>
+                    ))}
                   </select>
                 </div>
+                <label className="prop-check">
+                  <input
+                    type="checkbox"
+                    checked={!!selected.spec.dataLabels}
+                    onChange={(e) =>
+                      patch({ spec: { ...selected.spec, dataLabels: e.target.checked } }, `chart-dl-${selected.id}`)
+                    }
+                  />
+                  <span>Datenbeschriftungen anzeigen</span>
+                </label>
+                <label className="prop-check">
+                  <input
+                    type="checkbox"
+                    checked={!!selected.spec.trendline}
+                    onChange={(e) =>
+                      patch({ spec: { ...selected.spec, trendline: e.target.checked } }, `chart-tl-${selected.id}`)
+                    }
+                  />
+                  <span>Trendlinie anzeigen</span>
+                </label>
                 <button className="n-btn" onClick={onEditChart}>
                   Daten bearbeiten…
                 </button>
@@ -297,6 +342,65 @@ export function PropertiesPanel({
             </div>
           </div>
           <div className="n-field">
+            <label htmlFor="prop-section">Abschnitt</label>
+            <input
+              id="prop-section"
+              className="n-input"
+              list="prop-section-list"
+              value={slide.section || ''}
+              placeholder="Ohne Abschnitt (Name eingeben oder wählen)"
+              onChange={(e) => onUpdateSlide({ section: e.target.value.trim() ? e.target.value : undefined })}
+            />
+            <datalist id="prop-section-list">
+              {sectionNames.map((name) => (
+                <option key={name} value={name} />
+              ))}
+            </datalist>
+          </div>
+          <div className="prop-row">
+            <span className="n-small n-muted">Felder</span>
+            <div className="n-col" style={{ gap: 4 }}>
+              <label className="prop-check">
+                <input
+                  type="checkbox"
+                  checked={slideFields.showSlideNumber}
+                  onChange={(e) => updateFields({ showSlideNumber: e.target.checked })}
+                />
+                <span className="n-small">Foliennummer</span>
+              </label>
+              <label className="prop-check">
+                <input
+                  type="checkbox"
+                  checked={slideFields.showDate}
+                  onChange={(e) => updateFields({ showDate: e.target.checked })}
+                />
+                <span className="n-small">Datum</span>
+              </label>
+              <label className="prop-check">
+                <input
+                  type="checkbox"
+                  checked={slideFields.showFooter}
+                  onChange={(e) => updateFields({ showFooter: e.target.checked })}
+                />
+                <span className="n-small">Fußzeile</span>
+              </label>
+              {slideFields.showFooter && (
+                <input
+                  className="n-input"
+                  value={slide.fields?.footerText ?? ''}
+                  placeholder={presentation.master?.footerText || 'Fußzeilentext'}
+                  aria-label="Fußzeilentext dieser Folie"
+                  onChange={(e) => updateFields({ footerText: e.target.value })}
+                />
+              )}
+              {slide.fields && (
+                <button className="n-btn sm ghost" onClick={() => onUpdateSlide({ fields: undefined })} title="Felder wieder vom Master übernehmen">
+                  Auf Master-Standard zurücksetzen
+                </button>
+              )}
+            </div>
+          </div>
+          <div className="n-field">
             <label htmlFor="prop-transition">Übergang</label>
             <select
               id="prop-transition"
@@ -342,6 +446,11 @@ export function PropertiesPanel({
         {/* Design */}
         <section className="prop-section">
           <div className="prop-section-title">Design der Präsentation</div>
+          {onEditMaster && (
+            <button className="n-btn sm" onClick={onEditMaster} title="Folienmaster, Markentext, Fußzeile und Felder bearbeiten">
+              Folienmaster bearbeiten…
+            </button>
+          )}
           <div className="n-field">
             <label htmlFor="prop-theme-preset">Vorlage / Palette</label>
             <select
@@ -733,66 +842,173 @@ function TableProps({ el, patch }: { el: TableElement; patch: PatchFn }) {
   );
 }
 
-function AnimationProps({ el, patch }: { el: SlideElement; patch: PatchFn }) {
-  const anim: AnimationSpec = el.animation || { type: 'none' };
-  const update = (p: Partial<AnimationSpec>, key?: string) => patch({ animation: { ...anim, ...p } }, key);
+function InkProps({ el, patch }: { el: InkElement; patch: PatchFn }) {
+  return (
+    <div className="n-col">
+      <ColorOrNone label="Stiftfarbe" value={el.color} onChange={(v) => patch({ color: v }, `inkcolor-${el.id}`)} />
+      <NumberField
+        label="Stärke"
+        value={el.strokeWidth}
+        min={1}
+        max={80}
+        unit="px"
+        onChange={(v) => patch({ strokeWidth: v }, `inkwidth-${el.id}`)}
+      />
+      <span className="n-small n-muted">{el.points.length} Punkt(e) · Freihandzeichnung</span>
+    </div>
+  );
+}
+
+function MediaProps({ el, patch }: { el: MediaElement; patch: PatchFn }) {
   return (
     <div className="n-col">
       <div className="n-field">
-        <label htmlFor="prop-anim">Animation</label>
+        <label htmlFor="prop-media-type">Medienart</label>
         <select
-          id="prop-anim"
+          id="prop-media-type"
           className="n-select"
-          value={anim.type}
-          onChange={(e) => {
-            const type = e.target.value as AnimationSpec['type'];
-            update({ type, direction: type === 'fly' ? anim.direction || 'left' : undefined }, `anim-${el.id}`);
-          }}
+          value={el.mediaType}
+          onChange={(e) => patch({ mediaType: e.target.value === 'audio' ? 'audio' : 'video' }, `mediatype-${el.id}`)}
         >
-          {ANIMATIONS.map((a) => (
-            <option key={a.id} value={a.id}>
-              {a.name}
-            </option>
-          ))}
+          <option value="video">Video</option>
+          <option value="audio">Audio</option>
         </select>
       </div>
-      {anim.type === 'fly' && (
-        <div className="n-field">
-          <label htmlFor="prop-anim-dir">Richtung</label>
-          <select
-            id="prop-anim-dir"
-            className="n-select"
-            value={anim.direction || 'left'}
-            onChange={(e) => update({ direction: e.target.value as AnimationSpec['direction'] }, `animdir-${el.id}`)}
-          >
-            <option value="left">Von links</option>
-            <option value="right">Von rechts</option>
-            <option value="top">Von oben</option>
-            <option value="bottom">Von unten</option>
-          </select>
-        </div>
-      )}
-      {anim.type !== 'none' && (
-        <div className="prop-grid2">
-          <NumberField
-            label="Dauer"
-            value={anim.durationMs ?? 500}
-            min={50}
-            max={10000}
-            step={50}
-            unit="ms"
-            onChange={(v) => update({ durationMs: v }, `animdur-${el.id}`)}
-          />
-          <NumberField
-            label="Verzögerung"
-            value={anim.delayMs ?? 0}
-            min={0}
-            max={10000}
-            step={50}
-            unit="ms"
-            onChange={(v) => update({ delayMs: v }, `animdelay-${el.id}`)}
-          />
-        </div>
+      <span className="n-small n-muted">Datei: {el.assetId}</span>
+      <span className="n-small n-muted">Wiedergabe im Präsentationsmodus mit Steuerelementen.</span>
+    </div>
+  );
+}
+
+const EFFECTIVE_ANIM_OPTIONS = ANIMATIONS.filter((a) => a.id !== 'none');
+
+function AnimationProps({ el, patch }: { el: SlideElement; patch: PatchFn }) {
+  const anims = animationsOf(el);
+  const apply = (next: AnimationSpec[], key?: string) => {
+    const cleaned = next.filter((a) => a.type !== 'none');
+    patch(
+      {
+        animation: cleaned[0] ? { ...cleaned[0] } : { type: 'none' },
+        animations: cleaned.length ? cleaned : undefined,
+      },
+      key,
+    );
+  };
+  const updateAt = (i: number, p: Partial<AnimationSpec>, key?: string) => {
+    const next = anims.map((a, ai) => (ai === i ? { ...a, ...p } : a));
+    if (p.type) {
+      const item = next[i];
+      const phase = ANIMATIONS.find((a) => a.id === p.type)?.phase;
+      if (phase !== 'enter') item.direction = undefined;
+      else if (item.type === 'fly' || item.type === 'wipe') item.direction = item.direction || 'left';
+      item.trigger = item.trigger || 'click';
+      item.durationMs = item.durationMs ?? 500;
+      item.delayMs = item.delayMs ?? 0;
+    }
+    apply(next, key);
+  };
+
+  return (
+    <div className="n-col">
+      {anims.length === 0 && <span className="n-small n-muted">Keine Animation. Element ist sofort sichtbar.</span>}
+      {anims.map((anim, i) => {
+        const needsDirection = anim.type === 'fly' || anim.type === 'wipe';
+        return (
+          <div key={i} className="anim-item">
+            <div className="anim-item-head">
+              <span className="n-small n-muted">Animation {i + 1}</span>
+              <button
+                className="n-btn icon sm ghost danger"
+                title="Animation entfernen"
+                onClick={() => apply(anims.filter((_, ai) => ai !== i), `animdel-${el.id}`)}
+              >
+                <Trash2 size={13} />
+              </button>
+            </div>
+            <select
+              className="n-select"
+              value={anim.type}
+              aria-label={`Animationsart ${i + 1}`}
+              onChange={(e) => updateAt(i, { type: e.target.value as AnimationSpec['type'] }, `anim-${el.id}-${i}`)}
+            >
+              {EFFECTIVE_ANIM_OPTIONS.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.name}
+                </option>
+              ))}
+            </select>
+            <div className="prop-grid2">
+              <label className="prop-field">
+                <span>Start</span>
+                <select
+                  className="n-select"
+                  value={anim.trigger || 'click'}
+                  aria-label={`Start der Animation ${i + 1}`}
+                  onChange={(e) => updateAt(i, { trigger: e.target.value as AnimationSpec['trigger'] }, `animtrig-${el.id}-${i}`)}
+                >
+                  {ANIMATION_TRIGGERS.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {needsDirection ? (
+                <label className="prop-field">
+                  <span>Richtung</span>
+                  <select
+                    className="n-select"
+                    value={anim.direction || 'left'}
+                    aria-label={`Richtung der Animation ${i + 1}`}
+                    onChange={(e) => updateAt(i, { direction: e.target.value as AnimationSpec['direction'] }, `animdir-${el.id}-${i}`)}
+                  >
+                    <option value="left">Von links</option>
+                    <option value="right">Von rechts</option>
+                    <option value="top">Von oben</option>
+                    <option value="bottom">Von unten</option>
+                  </select>
+                </label>
+              ) : (
+                <div />
+              )}
+              <NumberField
+                label="Dauer"
+                value={anim.durationMs ?? 500}
+                min={50}
+                max={10000}
+                step={50}
+                unit="ms"
+                onChange={(v) => updateAt(i, { durationMs: v }, `animdur-${el.id}-${i}`)}
+              />
+              <NumberField
+                label="Verzögerung"
+                value={anim.delayMs ?? 0}
+                min={0}
+                max={10000}
+                step={50}
+                unit="ms"
+                onChange={(v) => updateAt(i, { delayMs: v }, `animdelay-${el.id}-${i}`)}
+              />
+            </div>
+          </div>
+        );
+      })}
+      <button
+        className="n-btn sm"
+        onClick={() =>
+          apply(
+            [...anims, { type: 'fade', trigger: 'click', durationMs: 500, delayMs: 0 }],
+            `animadd-${el.id}`,
+          )
+        }
+        title="Weitere Animation für dieses Element hinzufügen"
+      >
+        + Animation hinzufügen
+      </button>
+      {anims.length > 1 && (
+        <span className="n-small n-muted">
+          Reihenfolge: Animation 1 → {anims.length}. „Mit/Nach vorheriger“ startet in derselben Klickgruppe.
+        </span>
       )}
     </div>
   );

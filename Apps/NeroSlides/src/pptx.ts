@@ -2,6 +2,8 @@ import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import type { ChartSpec } from '@nero/platform';
 import { extFromMime, mimeFromName } from './assets';
 import {
+  effectiveSlideBackground,
+  masterElementsForSlide,
   normalizePresentation,
   THEMES,
 } from './model';
@@ -141,15 +143,15 @@ function textBodyXml(el: TextElement): string {
   return `<p:txBody>${bodyPr}<a:lstStyle/>${paras}</p:txBody>`;
 }
 
-function textShapeXml(el: TextElement, id: number): string {
+function textShapeXml(el: TextElement, id: number, label = ''): string {
   return (
-    `<p:sp><p:nvSpPr><p:cNvPr id="${id}" name="Text ${id}"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr>` +
+    `<p:sp><p:nvSpPr><p:cNvPr id="${id}" name="${label}Text ${id}"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr>` +
     `<p:spPr>${xfrmXml(el)}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/></p:spPr>` +
     `${textBodyXml(el)}</p:sp>`
   );
 }
 
-function shapeXml(el: ShapeElement, id: number): string {
+function shapeXml(el: ShapeElement, id: number, label = ''): string {
   const opacity = el.opacity != null && el.opacity < 1 ? el.opacity : 1;
   const alpha = opacity < 1 ? `<a:alpha val="${Math.round(opacity * 100000)}"/>` : '';
 
@@ -159,13 +161,19 @@ function shapeXml(el: ShapeElement, id: number): string {
     const color = pptxHex(el.stroke, 'FFFFFF') ?? 'FFFFFF';
     const lnW = Math.max(1, Math.round((el.strokeWidth || 2) * EMU));
     return (
-      `<p:sp><p:nvSpPr><p:cNvPr id="${id}" name="Linie ${id}"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>` +
+      `<p:sp><p:nvSpPr><p:cNvPr id="${id}" name="${label}Linie ${id}"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>` +
       `<p:spPr>${xfrmXml(rect, true)}<a:prstGeom prst="line"><a:avLst/></a:prstGeom>` +
       `<a:ln w="${lnW}"><a:solidFill><a:srgbClr val="${color}">${alpha}</a:srgbClr></a:solidFill></a:ln></p:spPr></p:sp>`
     );
   }
 
-  const prst = el.shape === 'arrow' ? 'rightArrow' : el.shape;
+  const prstMap: Record<string, string> = {
+    arrow: 'rightArrow',
+    diamond: 'diamond',
+    star: 'star5',
+    callout: 'wedgeRoundRectCallout',
+  };
+  const prst = prstMap[el.shape] || el.shape;
   const fillColor = el.shape === 'arrow' ? pptxHex(el.stroke, 'FFFFFF') ?? pptxHex(el.fill, 'FFFFFF') : pptxHex(el.fill);
   const fillXml = fillColor
     ? `<a:solidFill><a:srgbClr val="${fillColor}">${alpha}</a:srgbClr></a:solidFill>`
@@ -176,7 +184,7 @@ function shapeXml(el: ShapeElement, id: number): string {
       ? `<a:ln w="${Math.max(1, Math.round(el.strokeWidth * EMU))}"><a:solidFill><a:srgbClr val="${strokeHex}"/></a:solidFill></a:ln>`
       : '<a:ln><a:noFill/></a:ln>';
   return (
-    `<p:sp><p:nvSpPr><p:cNvPr id="${id}" name="Form ${id}"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>` +
+    `<p:sp><p:nvSpPr><p:cNvPr id="${id}" name="${label}Form ${id}"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>` +
     `<p:spPr>${xfrmXml(el)}<a:prstGeom prst="${prst}"><a:avLst/></a:prstGeom>${fillXml}${lnXml}</p:spPr></p:sp>`
   );
 }
@@ -455,12 +463,16 @@ export function exportPptx(pres: Presentation, assets: AssetMap, opts: PptxExpor
 
     let shapeId = 2;
     const elementsXml: string[] = [];
-    for (const el of slide.elements) {
+    // Master- und Feldelemente liegen hinter den Folienelementen.
+    const masterEls = masterElementsForSlide(pres, si);
+    const allElements = [...masterEls, ...slide.elements];
+    for (const el of allElements) {
       const id = shapeId++;
+      const label = el.id.startsWith('master-') ? 'NeroMaster ' : '';
       if (el.kind === 'text') {
-        elementsXml.push(textShapeXml(el, id));
+        elementsXml.push(textShapeXml(el, id, label));
       } else if (el.kind === 'shape') {
-        elementsXml.push(shapeXml(el, id));
+        elementsXml.push(shapeXml(el, id, label));
       } else if (el.kind === 'table') {
         elementsXml.push(tableXml(el, id));
       } else if (el.kind === 'image') {
@@ -480,14 +492,16 @@ export function exportPptx(pres: Presentation, assets: AssetMap, opts: PptxExpor
           elementsXml.push(tableXml(chartAsTable(el, theme), id));
         }
       }
+      // Freihandzeichnungen und Medien werden nicht als PowerPoint-Objekt exportiert.
     }
 
-    const bgColor = pptxHex(slide.background || theme.bg, 'FFFFFF') ?? 'FFFFFF';
+    const bgColor = pptxHex(effectiveSlideBackground(pres, slide), 'FFFFFF') ?? 'FFFFFF';
     const bg = `<p:bg><p:bgPr><a:solidFill><a:srgbClr val="${bgColor}"/></a:solidFill><a:effectLst/></p:bgPr></p:bg>`;
+    const trXml = slideTransitionXml(slide.transition);
     const slideXml =
       `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n` +
       `<p:sld ${NS}><p:cSld>${bg}<p:spTree>${groupPropsXml()}${elementsXml.join('')}</p:spTree></p:cSld>` +
-      '<p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>';
+      `<p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr>${trXml}</p:sld>`;
     files[`ppt/slides/slide${si + 1}.xml`] = strToU8(slideXml);
     files[`ppt/slides/_rels/slide${si + 1}.xml.rels`] = strToU8(relsXml(relItems));
     slideIds.push(`<p:sldId id="${256 + si}" r:id="${slides.length ? `rId${firstSlideRelIndex + si}` : ''}"/>`);
@@ -785,7 +799,19 @@ function prstToShape(prst: string): ShapeKind {
   if (prst === 'rightArrow' || prst === 'arrow' || prst === 'leftArrow' || prst === 'upArrow' || prst === 'downArrow') {
     return 'arrow';
   }
+  if (prst === 'diamond') return 'diamond';
+  if (prst === 'star5' || prst === 'star4' || prst === 'star6') return 'star';
+  if (prst === 'wedgeRoundRectCallout' || prst === 'wedgeRectCallout' || prst === 'callout1' || prst === 'callout2') return 'callout';
   return 'rect';
+}
+
+function slideTransitionXml(tr: { type: string; durationMs: number } | undefined): string {
+  if (!tr || tr.type === 'none') return '';
+  const kind =
+    tr.type === 'push' || tr.type === 'wipe' || tr.type === 'zoom' || tr.type === 'fade'
+      ? tr.type
+      : 'fade';
+  return `<p:transition spd="med"><p:${kind}/></p:transition>`;
 }
 
 function parseChartXml(xml: string): ChartSpec | null {
@@ -969,6 +995,14 @@ export function importPptx(data: Uint8Array, fallbackTheme?: SlideTheme): DocDat
       for (const child of Array.from(spTree.children)) {
         const name = child.localName;
         if (name === 'sp') {
+          // Foliennummer, Fußzeile und Datum sind Felder und werden nicht als Text importiert.
+          const ph = firstDesc(child, 'ph');
+          const phType = ph?.getAttribute('type') || '';
+          if (phType === 'sldNum' || phType === 'ftr' || phType === 'dt' || phType === 'hdr') continue;
+          if (phType === 'sldImg') continue;
+          // Eigene Master-/Feldschriften (NeroMaster) werden beim Import nicht als Folientext dupliziert.
+          const nameAttr = firstDesc(child, 'cNvPr')?.getAttribute('name') || '';
+          if (nameAttr.startsWith('NeroMaster')) continue;
           const box = xfrmBox(child, sx, sy);
           if (!box) continue;
           const spPr = firstChild(child, 'spPr');

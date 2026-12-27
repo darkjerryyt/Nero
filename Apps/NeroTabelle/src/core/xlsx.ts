@@ -2,7 +2,7 @@ import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import type { Cell, CellStyle, MergeRange, NumFmt, SheetData, Workbook } from '../types';
 import { cellRef, colRowFromRef, parseRangeBounds } from './address';
 import { createContext, evalCell, type EvalContext } from './engine';
-import { isError } from './values';
+import { excelFormatToGerman, germanFormatToExcel, isError } from './values';
 import { createSheet, sheetBounds } from './workbook';
 
 /* ================================================================== */
@@ -92,6 +92,58 @@ const DE_TO_EN: Record<string, string> = {
   KLEIN: 'LOWER',
   GLÄTTEN: 'TRIM',
   PRODUKT: 'PRODUCT',
+  SUMMENPRODUKT: 'SUMPRODUCT',
+  REST: 'MOD',
+  VORZEICHEN: 'SIGN',
+  MEDIAN: 'MEDIAN',
+  MODUS: 'MODE',
+  ANZAHL2: 'COUNTA',
+  STABW: 'STDEV',
+  STABWN: 'STDEVP',
+  VARIANZ: 'VAR',
+  VARIANZEN: 'VARP',
+  QUARTILE: 'QUARTILE',
+  PERZENTIL: 'PERCENTILE',
+  WENNS: '_xlfn.IFS',
+  WENNNV: '_xlfn.IFNA',
+  INDEX: 'INDEX',
+  VERGLEICH: 'MATCH',
+  VERWEIS: 'LOOKUP',
+  SUCHEN: 'SEARCH',
+  FINDEN: 'FIND',
+  ERSETZEN: 'REPLACE',
+  WECHSELN: 'SUBSTITUTE',
+  TEXT: 'TEXT',
+  TEXTVERKETTEN: '_xlfn.TEXTJOIN',
+  DATUM: 'DATE',
+  JAHR: 'YEAR',
+  MONAT: 'MONTH',
+  TAG: 'DAY',
+  WOCHENTAG: 'WEEKDAY',
+  NETTOARBEITSTAGE: 'NETWORKDAYS',
+  FILTER: '_xlfn.FILTER',
+  SORTIEREN: '_xlfn.SORT',
+  EINDEUTIG: '_xlfn.UNIQUE',
+  SEQUENZ: '_xlfn.SEQUENCE',
+  BW: 'PV',
+  ZW: 'FV',
+  RMZ: 'PMT',
+  NBW: 'NPV',
+  IKV: 'IRR',
+  ZINS: 'RATE',
+  DBSUMME: 'DSUM',
+  DBANZAHL: 'DCOUNT',
+  DBMITTELWERT: 'DAVERAGE',
+  DBMAX: 'DMAX',
+  DBMIN: 'DMIN',
+  ISTNV: 'ISNA',
+  ISTGERADE: 'ISEVEN',
+  ISTUNGERADE: 'ISODD',
+  TYP: 'TYPE',
+  NV: 'NA',
+  GRAD: 'DEGREES',
+  BOGENMASS: 'RADIANS',
+  PROGNOSE: 'FORECAST',
   WAHR: 'TRUE',
   FALSCH: 'FALSE',
 };
@@ -149,7 +201,7 @@ export function formulaToXlsx(f: string): string {
 /* Formatvorlagen für den Export                                       */
 /* ================================================================== */
 
-const CUSTOM_FMTS: { id: number; code: string }[] = [
+const BASE_CUSTOM_FMTS: { id: number; code: string }[] = [
   { id: 164, code: '#,##0.00\\ "€"' },
   { id: 165, code: 'DD.MM.YYYY' },
 ];
@@ -178,6 +230,18 @@ class StyleTables {
   borderMap = new Map<string, number>([['none', 0]]);
   xfs: string[] = ['<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'];
   xfMap = new Map<string, number>([['default', 0]]);
+  customFmts: { id: number; code: string }[] = BASE_CUSTOM_FMTS.map((f) => ({ ...f }));
+  customFmtMap = new Map<string, number>();
+
+  customFmtId(pattern: string): number {
+    const code = germanFormatToExcel(pattern);
+    const hit = this.customFmtMap.get(code);
+    if (hit != null) return hit;
+    const id = 166 + this.customFmts.filter((f) => f.id >= 166).length;
+    this.customFmts.push({ id, code });
+    this.customFmtMap.set(code, id);
+    return id;
+  }
 
   fontId(style: CellStyle): number {
     if (!style.bold && !style.italic && !style.underline && !style.color) return 0;
@@ -246,7 +310,9 @@ class StyleTables {
 
   styleIndex(style: CellStyle | undefined): number {
     if (!style) return 0;
-    const numFmtId = NUMFMT_IDS[style.numFmt ?? 'general'] ?? 0;
+    const numFmtId = style.customNumFmt && style.customNumFmt.trim()
+      ? this.customFmtId(style.customNumFmt)
+      : NUMFMT_IDS[style.numFmt ?? 'general'] ?? 0;
     const fontId = this.fontId(style);
     const fillId = this.fillId(style);
     const borderId = this.borderId(style);
@@ -275,11 +341,11 @@ class StyleTables {
   }
 
   toXml(): string {
-    const numFmts = CUSTOM_FMTS.map((f) => `<numFmt numFmtId="${f.id}" formatCode="${xmlEsc(f.code)}"/>`).join('');
+    const numFmts = this.customFmts.map((f) => `<numFmt numFmtId="${f.id}" formatCode="${xmlEsc(f.code)}"/>`).join('');
     return (
       `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
       `<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">` +
-      `<numFmts count="${CUSTOM_FMTS.length}">${numFmts}</numFmts>` +
+      `<numFmts count="${this.customFmts.length}">${numFmts}</numFmts>` +
       `<fonts count="${this.fonts.length}">${this.fonts.join('')}</fonts>` +
       `<fills count="${this.fills.length}">${this.fills.join('')}</fills>` +
       `<borders count="${this.borders.length}">${this.borders.join('')}</borders>` +
@@ -584,8 +650,15 @@ function parseStyles(xml: string | undefined): CellStyle[] {
     const numFmtId = Number(getAttr(attrs, 'numFmtId') ?? '0');
     if (numFmtId && numFmtId !== 0) {
       let nf: NumFmt = 'general';
-      if (numFmtCodes.has(numFmtId)) nf = parseNumFmtCode(numFmtCodes.get(numFmtId) as string);
-      else if (numFmtId === 2) nf = 'number';
+      const code = numFmtCodes.get(numFmtId);
+      if (code != null) {
+        nf = parseNumFmtCode(code);
+        // Eigene Formate (IDs ab 164) und unbekannte Muster als benutzerdefiniertes Muster erhalten
+        const standardCodes = /^(general|@|0(?:\.0+)?|#,##0(?:\.0+)?|0+%|DD\.MM\.YYYY|#,##0\.00\\ "€")$/i;
+        if (code.trim() !== '' && (numFmtId >= 164 || !standardCodes.test(code.trim()))) {
+          style.customNumFmt = excelFormatToGerman(code.trim());
+        }
+      } else if (numFmtId === 2) nf = 'number';
       else if (numFmtId === 3 || numFmtId === 4) nf = 'thousands';
       else if (numFmtId === 9 || numFmtId === 10) nf = 'percent';
       else if (numFmtId >= 14 && numFmtId <= 22) nf = 'date';

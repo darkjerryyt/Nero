@@ -517,3 +517,311 @@
     gap: 6px;
   }
 }
+
+/* ============================ NeroText 2.0 ============================ */
+
+.nero-extrabar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding: 5px 12px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+  position: relative;
+  z-index: 20;
+}
+.nero-export-select {
+  width: 158px;
+  height: 26px;
+  font-size: 12px;
+}
+.nero-menu-wrap {
+  position: relative;
+  display: inline-flex;
+}
+.nero-menu {
+  position: absolute;
+  top: calc(100% + 5px);
+  left: 0;
+  min-width: 290px;
+  max-width: min(360px, 92vw);
+  background: var(--panel);
+  border: 1px solid var(--line2);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow);
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  z-index: 60;
+}
+.nero-menu button[role='menuitem'] {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  font: inherit;
+  font-size: 13px;
+  padding: 7px 10px;
+  border-radius: var(--radius-xs);
+  cursor: pointer;
+}
+.nero-menu button[role='menuitem']:hover:not(:disabled) {
+  background: var(--hover, rgba(255, 255, 255, 0.06));
+  color: var(--accent);
+}
+.nero-menu button[role='menuitem']:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.nero-menu-sep {
+  height: 1px;
+  background: var(--line);
+  margin: 4px 2px;
+}
+
+.nero-readonly-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 7px 14px;
+  background: rgba(255, 176, 32, 0.12);
+  border-bottom: 1px solid rgba(255, 176, 32, 0.35);
+  color: var(--warn, #ffb020);
+  font-size: 13px;
+}
+.nero-readonly-banner span {
+  color: var(--text);
+}
+
+.nero-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.nero-watermark {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%) rotate(-42deg);
+  font-size: 76px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 0;
+  user-select: none;
+  font-family: 'Segoe UI', system-ui, sans-serif;
+}
+.nero-page-border {
+  position: absolute;
+  left: 22px;
+  top: 22px;
+  right: 22px;
+  bottom: 22px;
+  pointer-events: none;
+  z-index: 0;
+}
+.nero-page > *:not(.nero-watermark):not(.nero-page-border) {
+  position: relative;
+  z-index: 1;
+}
+
+.nero-paper-content sup.nero-footnote-ref {
+  font-size: 0.72em;
+  vertical-align: super;
+  color: #067a06;
+  font-weight: 700;
+  cursor: help;
+}
+.nero-paper-content .nero-citation {
+  color: #0a5c2a;
+  border-bottom: 1px dotted #8ab89a;
+}
+.nero-paper-content .nero-caption {
+  font-size: 0.86em;
+  color: #4a5a50;
+  margin: 0.3em 0 0.9em;
+  text-align: center;
+  user-select: none;
+}
+.nero-paper-content .nero-bibliography {
+  border-top: 1px solid #c9d2cd;
+  padding-top: 8px;
+  margin: 0.8em 0;
+  user-select: text;
+}
+.nero-paper-content .nero-bibliography .bib-entry {
+  margin: 0 0 0.5em;
+  font-size: 0.95em;
+}
+.nero-paper-content .nero-section-break {
+  height: 0;
+  border-top: 2px solid #5e8f6f;
+  margin: 18px 0 20px;
+  position: relative;
+  user-select: none;
+}
+.nero-paper-content .nero-section-break::after {
+  content: 'Abschnittswechsel';
+  position: absolute;
+  top: 3px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #3d6a4d;
+  background: #fff;
+  padding: 0 6px;
+  font-family: 'Segoe UI', system-ui, sans-serif;
+}
+.nero-editor[contenteditable='false'] {
+  cursor: default;
+  caret-color: transparent;
+}
+
+/* Vorschau: Spalten, Noten, Endnoten */
+.nero-page-body {
+  display: flex;
+  gap: 22px;
+}
+.nero-page-col {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+}
+.nero-page-footnotes {
+  flex: none;
+  border-top: 1px solid #bbb;
+  margin-top: 4px;
+  padding-top: 4px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: #222;
+}
+.nero-page-footnotes .fn-num,
+.nero-endnotes .fn-num {
+  font-weight: 700;
+  margin-right: 4px;
+  vertical-align: super;
+  font-size: 80%;
+}
+.nero-endnotes {
+  flex: none;
+  margin-top: 10px;
+  border-top: 1px solid #bbb;
+  padding-top: 6px;
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+.nero-endnotes .en-item {
+  margin: 2px 0;
+}
+
+/* Dialoge */
+.nero-protect-info {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+}
+.nero-strength-bar {
+  height: 5px;
+  border-radius: 999px;
+  background: var(--line);
+  overflow: hidden;
+  margin-top: 5px;
+  max-width: 260px;
+}
+.nero-strength-bar span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  border-radius: inherit;
+}
+.nero-style-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+  gap: 8px;
+}
+.nero-style-btn {
+  height: auto !important;
+  min-height: 62px;
+  padding: 8px 10px !important;
+  flex-direction: column;
+  align-items: flex-start !important;
+  justify-content: center;
+  gap: 3px;
+}
+.nero-style-sample {
+  font-weight: 600;
+  font-size: 14px;
+}
+.nero-color-dot {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  cursor: pointer;
+}
+.nero-template-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 10px;
+}
+.nero-template-card {
+  appearance: none;
+  text-align: left;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px;
+  background: var(--panel2);
+  border: 1px solid var(--line);
+  transition: border-color 0.15s ease, transform 0.15s ease;
+}
+.nero-template-card:hover {
+  border-color: var(--accent);
+  transform: translateY(-1px);
+}
+.nero-stat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 8px;
+}
+.nero-stat-card {
+  padding: 10px 12px;
+}
+.nero-stat-value {
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--text);
+  word-break: break-word;
+}
+.nero-mm-preview {
+  background: var(--bg2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  padding: 10px;
+  max-height: 240px;
+  overflow: auto;
+  white-space: pre-wrap;
+  margin: 0;
+}
+
+@media (max-width: 720px) {
+  .nero-grid-3 {
+    grid-template-columns: 1fr;
+  }
+  .nero-export-select {
+    width: 136px;
+  }
+}

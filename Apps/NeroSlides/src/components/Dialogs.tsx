@@ -1,15 +1,29 @@
 import React, { useMemo, useState } from 'react';
-import { BarChart3, Check, FileText, FolderOpen, Plus, Trash2, X } from 'lucide-react';
+import { BarChart3, Check, FileText, FolderOpen, Plus, Trash2, Wand2, X } from 'lucide-react';
 import {
+  CHART_TYPES,
   chartToSvg,
   formatDate,
   formatBytes,
+  uid,
   type AutosaveInfo,
   type ChartSpec,
   type NeroSettings,
   type NeroTheme,
 } from '@nero/platform';
-import { TEMPLATES } from '../model';
+import {
+  SMARTART_KINDS,
+  TEMPLATES,
+  TEMPLATE_CATEGORIES,
+  THEMES,
+  createSmartArtElements,
+  defaultMaster,
+  effectiveSlideBackground,
+  masterElementsForSlide,
+  type SmartArtKind,
+} from '../model';
+import type { Presentation, Slide, SlideElement, SlideMaster, TemplateCategory } from '../types';
+import type { CoachFix, PresentationAnalysis } from '../coach';
 import { SlideView } from './SlideView';
 
 export function Modal({
@@ -59,16 +73,17 @@ export function NewPresentationDialog({
 }) {
   const [templateId, setTemplateId] = useState('neon');
   const [title, setTitle] = useState('');
+  const [category, setCategory] = useState<TemplateCategory | 'alle'>('alle');
   const previews = useMemo(
     () =>
-      TEMPLATES.map((tpl) => {
+      TEMPLATES.filter((tpl) => category === 'alle' || tpl.category === category).map((tpl) => {
         try {
           return { tpl, slide: tpl.make()[0] };
         } catch {
           return { tpl, slide: null };
         }
       }),
-    [],
+    [category],
   );
 
   return (
@@ -106,6 +121,21 @@ export function NewPresentationDialog({
         />
       </div>
       <div className="n-label">Vorlage wählen</div>
+      <div className="filter-row template-categories">
+        <button type="button" className={`filter-chip${category === 'alle' ? ' active' : ''}`} onClick={() => setCategory('alle')}>
+          Alle <span>{TEMPLATES.length}</span>
+        </button>
+        {TEMPLATE_CATEGORIES.filter((c) => TEMPLATES.some((t) => t.category === c.id)).map((c) => (
+          <button
+            key={c.id}
+            type="button"
+            className={`filter-chip${category === c.id ? ' active' : ''}`}
+            onClick={() => setCategory(c.id)}
+          >
+            {c.name} <span>{TEMPLATES.filter((t) => t.category === c.id).length}</span>
+          </button>
+        ))}
+      </div>
       <div className="template-grid">
         {previews.map(({ tpl, slide }) => (
           <button
@@ -119,6 +149,7 @@ export function NewPresentationDialog({
             </div>
             <div className="template-name">
               <span>{tpl.name}</span>
+              <span className="n-badge">{TEMPLATE_CATEGORIES.find((c) => c.id === tpl.category)?.name || tpl.category}</span>
               {templateId === tpl.id && <Check size={14} className="n-accent" />}
             </div>
             <div className="template-desc">{tpl.description}</div>
@@ -169,6 +200,8 @@ export function ChartDialog({
   };
   const [title, setTitle] = useState(start.title || '');
   const [type, setType] = useState<ChartSpec['type']>(start.type);
+  const [dataLabels, setDataLabels] = useState(!!start.dataLabels);
+  const [trendline, setTrendline] = useState(!!start.trendline);
   const [labelsText, setLabelsText] = useState((start.labels || []).join(', '));
   const [series, setSeries] = useState<{ name: string; values: string }[]>(
     (start.series || []).length
@@ -181,6 +214,7 @@ export function ChartDialog({
   const builtSeries = series.map((s, i) => ({
     name: s.name.trim() || `Reihe ${i + 1}`,
     values: parseValues(s.values),
+    x: start.series[i]?.x,
   }));
   const previewSpec: ChartSpec = {
     neroChart: 1,
@@ -188,6 +222,8 @@ export function ChartDialog({
     type,
     labels: labels.length ? labels : ['Kategorie 1'],
     series: builtSeries.length ? builtSeries : [{ name: 'Reihe 1', values: [] }],
+    dataLabels,
+    trendline,
   };
   const previewSvg = chartToSvg(previewSpec, {
     width: 560,
@@ -215,6 +251,8 @@ export function ChartDialog({
         name: s.name,
         values: labels.map((_, i) => s.values[i] ?? 0),
       })),
+      dataLabels,
+      trendline,
     };
     onSave(normalized);
   };
@@ -255,10 +293,22 @@ export function ChartDialog({
               value={type}
               onChange={(e) => setType(e.target.value as ChartSpec['type'])}
             >
-              <option value="bar">Balkendiagramm</option>
-              <option value="line">Liniendiagramm</option>
-              <option value="pie">Kreisdiagramm</option>
+              {CHART_TYPES.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.name}
+                </option>
+              ))}
             </select>
+          </div>
+          <div className="n-row" style={{ gap: 14, flexWrap: 'wrap' }}>
+            <label className="prop-check">
+              <input type="checkbox" checked={dataLabels} onChange={(e) => setDataLabels(e.target.checked)} />
+              <span>Datenbeschriftungen</span>
+            </label>
+            <label className="prop-check">
+              <input type="checkbox" checked={trendline} onChange={(e) => setTrendline(e.target.checked)} />
+              <span>Trendlinie</span>
+            </label>
           </div>
           <div className="n-field">
             <label htmlFor="chart-labels">Kategorien (durch Komma trennen)</label>
@@ -489,11 +539,15 @@ export function ImportDialog({
   onImportPptx,
   onImportNeroText,
   onInsertChart,
+  onInsertSlides,
+  onMergeSlides,
   onClose,
 }: {
   onImportPptx: () => void;
   onImportNeroText: () => void;
   onInsertChart: () => void;
+  onInsertSlides?: () => void;
+  onMergeSlides?: () => void;
   onClose: () => void;
 }) {
   return (
@@ -519,6 +573,24 @@ export function ImportDialog({
           <span className="n-block n-small n-muted">Eine .nerochart.json-Datei (oder ein Diagramm-JSON) wird als Diagramm auf der aktuellen Folie eingefügt.</span>
         </span>
       </button>
+      {onInsertSlides && (
+        <button className="import-option" onClick={onInsertSlides}>
+          <span className="import-icon"><FileText size={20} /></span>
+          <span>
+            <strong>Folien aus anderer Präsentation einfügen</strong>
+            <span className="n-block n-small n-muted">Die Folien einer .neroslides-Datei werden nach der aktuellen Folie eingefügt (Design und Master bleiben erhalten).</span>
+          </span>
+        </button>
+      )}
+      {onMergeSlides && (
+        <button className="import-option" onClick={onMergeSlides}>
+          <span className="import-icon"><FileText size={20} /></span>
+          <span>
+            <strong>Präsentation zusammenführen</strong>
+            <span className="n-block n-small n-muted">Alle Folien einer .neroslides-Datei werden an das Ende dieser Präsentation angehängt.</span>
+          </span>
+        </button>
+      )}
     </Modal>
   );
 }
@@ -558,6 +630,382 @@ export function ConfirmDialog({
       }
     >
       <p style={{ margin: 0 }}>{message}</p>
+    </Modal>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Präsentationscoach                                                  */
+/* ------------------------------------------------------------------ */
+
+export function CoachDialog({
+  analysis,
+  summary,
+  onClose,
+  onGotoSlide,
+  onFix,
+  onGenerateNotes,
+  onSummarySlide,
+  onCopySummary,
+}: {
+  analysis: PresentationAnalysis;
+  summary: string;
+  onClose: () => void;
+  onGotoSlide: (index: number) => void;
+  onFix: (fix: CoachFix, slideIndex: number) => void;
+  onGenerateNotes: (overwrite: boolean) => void;
+  onSummarySlide: () => void;
+  onCopySummary: () => void;
+}) {
+  const [copied, setCopied] = useState(false);
+  const sevClass = (s: 'info' | 'warn' | 'error') => (s === 'error' ? 'err' : s === 'warn' ? 'warn' : '');
+  const sevLabel = (s: 'info' | 'warn' | 'error') => (s === 'error' ? 'Kritisch' : s === 'warn' ? 'Hinweis' : 'Tipp');
+  const fixLabel: Record<CoachFix, string> = { split: 'Text aufteilen', fonts: 'Schrift vergrößern', title: 'Titel ergänzen' };
+  const { stats } = analysis;
+  return (
+    <Modal
+      title="Präsentationscoach"
+      onClose={onClose}
+      wide
+      footer={
+        <>
+          <button className="n-btn" onClick={onClose}>
+            Schließen
+          </button>
+          <button className="n-btn primary" onClick={onSummarySlide}>
+            Zusammenfassung als Folie
+          </button>
+        </>
+      }
+    >
+      <div className="coach-top">
+        <div className="coach-score" title="Bewertung aus Textmenge, Schriftgrößen, Kontrast und Konsistenz">
+          <div className={`coach-score-value${analysis.score >= 80 ? ' good' : analysis.score >= 55 ? ' mid' : ' bad'}`}>
+            {analysis.score}
+          </div>
+          <div className="n-small n-muted">Design-Score (0–100)</div>
+        </div>
+        <div className="coach-stats">
+          <span className="n-badge">{stats.slideCount} Folien</span>
+          <span className="n-badge">{stats.wordCount} Wörter</span>
+          <span className="n-badge">ca. {stats.estimatedMinutes} min Vortrag</span>
+          <span className="n-badge">max. {stats.maxWordsOnSlide} Wörter/Folie</span>
+          {stats.minFontSize != null && <span className="n-badge">kleinste Schrift {Math.round(stats.minFontSize)} px</span>}
+          <span className="n-badge">{stats.animations} Animation(en)</span>
+          {stats.slidesWithoutNotes > 0 && <span className="n-badge warn">{stats.slidesWithoutNotes}× ohne Notizen</span>}
+        </div>
+      </div>
+
+      <div className="n-row" style={{ flexWrap: 'wrap', gap: 8 }}>
+        <button className="n-btn sm" onClick={() => onGenerateNotes(false)} title="Nur fehlende Notizen ergänzen">
+          <Wand2 size={14} /> Sprechernotizen ergänzen
+        </button>
+        <button className="n-btn sm" onClick={() => onGenerateNotes(true)} title="Alle Notizen neu generieren">
+          Alle Notizen neu generieren
+        </button>
+        <button
+          className="n-btn sm"
+          onClick={() => {
+            onCopySummary();
+            setCopied(true);
+            setTimeout(() => setCopied(false), 2000);
+          }}
+        >
+          {copied ? <Check size={14} /> : null} Zusammenfassung kopieren
+        </button>
+      </div>
+
+      <div className="coach-findings">
+        {analysis.findings.length === 0 ? (
+          <div className="n-empty">
+            <Check size={24} /> Keine Auffälligkeiten – die Präsentation ist gut strukturiert.
+          </div>
+        ) : (
+          analysis.findings.map((f) => (
+            <div key={f.id} className={`coach-finding ${f.severity}`}>
+              <div className="coach-finding-head">
+                <span className={`n-badge ${sevClass(f.severity)}`}>{sevLabel(f.severity)}</span>
+                <span className="n-small n-muted">
+                  {f.slideIndex >= 0 ? `Folie ${f.slideIndex + 1}` : 'Gesamte Präsentation'}
+                </span>
+              </div>
+              <div className="coach-finding-text">{f.message}</div>
+              {f.hint && <div className="n-small n-muted">{f.hint}</div>}
+              <div className="n-row" style={{ gap: 6 }}>
+                {f.slideIndex >= 0 && (
+                  <button className="n-btn sm" onClick={() => onGotoSlide(f.slideIndex)}>
+                    Folie öffnen
+                  </button>
+                )}
+                {f.fix && f.slideIndex >= 0 && (
+                  <button className="n-btn sm primary" onClick={() => onFix(f.fix as CoachFix, f.slideIndex)}>
+                    {fixLabel[f.fix]}
+                  </button>
+                )}
+              </div>
+            </div>
+          ))
+        )}
+      </div>
+
+      <div className="n-divider" />
+      <div className="n-label">Zusammenfassung</div>
+      <textarea className="n-textarea n-mono" readOnly rows={6} value={summary} aria-label="Zusammenfassung der Präsentation" />
+    </Modal>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* SmartArt-ähnliche Grafik                                             */
+/* ------------------------------------------------------------------ */
+
+export function SmartArtDialog({
+  onInsert,
+  onClose,
+}: {
+  onInsert: (kind: SmartArtKind, items: string[]) => void;
+  onClose: () => void;
+}) {
+  const [kind, setKind] = useState<SmartArtKind>('process');
+  const [text, setText] = useState('Idee\nPlanung\nUmsetzung\nKontrolle');
+  const items = text
+    .split('\n')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const previewElements = useMemo(() => createSmartArtElements(kind, items, THEMES[0]), [kind, text]);
+  const previewSlide: Slide = useMemo(
+    () => ({ id: 'preview', layout: 'blank', elements: previewElements, notes: '', transition: { type: 'none', durationMs: 0 } }),
+    [previewElements],
+  );
+  return (
+    <Modal
+      title="SmartArt-ähnliche Grafik"
+      onClose={onClose}
+      wide
+      footer={
+        <>
+          <button className="n-btn" onClick={onClose}>
+            Abbrechen
+          </button>
+          <button
+            className="n-btn primary"
+            disabled={!items.length}
+            onClick={() => onInsert(kind, items)}
+          >
+            <Check size={15} /> Auf Folie einfügen
+          </button>
+        </>
+      }
+    >
+      <div className="chart-dialog-grid">
+        <div className="n-col">
+          <div className="n-field">
+            <label htmlFor="smartart-kind">Diagrammtyp</label>
+            <select id="smartart-kind" className="n-select" value={kind} onChange={(e) => setKind(e.target.value as SmartArtKind)}>
+              {SMARTART_KINDS.map((k) => (
+                <option key={k.id} value={k.id}>
+                  {k.name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="n-field">
+            <label htmlFor="smartart-items">Einträge (eine Zeile pro Punkt, max. 8)</label>
+            <textarea
+              id="smartart-items"
+              className="n-textarea"
+              rows={7}
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+            />
+          </div>
+          <span className="n-small n-muted">
+            Die Grafik besteht aus echten Formen und Textfeldern – jedes Element bleibt einzeln bearbeitbar.
+          </span>
+        </div>
+        <div className="n-col">
+          <div className="n-label">Vorschau</div>
+          <div className="chart-preview smartart-preview">
+            <SlideView slide={previewSlide} theme={THEMES[0]} assets={{}} width={560} height={315} />
+          </div>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+/* Folienmaster                                                        */
+/* ------------------------------------------------------------------ */
+
+export function MasterDialog({
+  presentation,
+  slide,
+  slideIndex,
+  selected,
+  onSave,
+  onClose,
+}: {
+  presentation: Presentation;
+  slide: Slide;
+  slideIndex: number;
+  selected?: SlideElement | null;
+  onSave: (master: SlideMaster) => void;
+  onClose: () => void;
+}) {
+  const initial = presentation.master ?? defaultMaster();
+  const [useCustomBg, setUseCustomBg] = useState(!!initial.background);
+  const [background, setBackground] = useState(initial.background || presentation.theme.bg);
+  const [brandText, setBrandText] = useState(initial.brandText || '');
+  const [showSlideNumber, setShowSlideNumber] = useState(initial.showSlideNumber);
+  const [showFooter, setShowFooter] = useState(initial.showFooter);
+  const [showDate, setShowDate] = useState(initial.showDate);
+  const [footerText, setFooterText] = useState(initial.footerText || '');
+  const [dateFormat, setDateFormat] = useState<'short' | 'long'>(initial.dateFormat || 'short');
+  const [elements, setElements] = useState<SlideElement[]>(initial.elements || []);
+
+  const draft: SlideMaster = {
+    background: useCustomBg ? background : undefined,
+    elements,
+    brandText: brandText.trim() || undefined,
+    showSlideNumber,
+    showFooter,
+    showDate,
+    footerText: footerText.trim() || undefined,
+    dateFormat,
+  };
+  const tempPres: Presentation = { ...presentation, master: draft };
+  const masterEls = masterElementsForSlide(tempPres, slideIndex);
+  const bg = effectiveSlideBackground(tempPres, slide);
+
+  return (
+    <Modal
+      title="Folienmaster bearbeiten"
+      onClose={onClose}
+      wide
+      footer={
+        <>
+          <button className="n-btn" onClick={onClose}>
+            Abbrechen
+          </button>
+          <button className="n-btn primary" onClick={() => onSave(draft)}>
+            <Check size={15} /> Master übernehmen
+          </button>
+        </>
+      }
+    >
+      <div className="chart-dialog-grid">
+        <div className="n-col">
+          <div className="prop-row">
+            <span className="n-small n-muted">Hintergrund</span>
+            <div className="n-row">
+              <label className="prop-check" style={{ margin: 0 }}>
+                <input type="checkbox" checked={useCustomBg} onChange={(e) => setUseCustomBg(e.target.checked)} />
+                <span className="n-small">Eigener Master-Hintergrund</span>
+              </label>
+              <input
+                type="color"
+                className="color-input"
+                disabled={!useCustomBg}
+                value={/^#[0-9a-fA-F]{6}$/.test(background) ? background : presentation.theme.bg}
+                onChange={(e) => setBackground(e.target.value)}
+                aria-label="Master-Hintergrundfarbe"
+              />
+            </div>
+          </div>
+          <div className="n-field">
+            <label htmlFor="master-brand">Markentext oben links (Platzhalter möglich)</label>
+            <input
+              id="master-brand"
+              className="n-input"
+              value={brandText}
+              placeholder="z. B. NERO · {{titel}}"
+              onChange={(e) => setBrandText(e.target.value)}
+            />
+          </div>
+          <div className="n-field">
+            <label htmlFor="master-footer">Fußzeilentext</label>
+            <input
+              id="master-footer"
+              className="n-input"
+              value={footerText}
+              placeholder="z. B. Vertraulich · {{datum}}"
+              onChange={(e) => setFooterText(e.target.value)}
+            />
+          </div>
+          <div className="n-row" style={{ flexWrap: 'wrap', gap: 12 }}>
+            <label className="prop-check">
+              <input type="checkbox" checked={showSlideNumber} onChange={(e) => setShowSlideNumber(e.target.checked)} />
+              <span className="n-small">Foliennummer</span>
+            </label>
+            <label className="prop-check">
+              <input type="checkbox" checked={showFooter} onChange={(e) => setShowFooter(e.target.checked)} />
+              <span className="n-small">Fußzeile</span>
+            </label>
+            <label className="prop-check">
+              <input type="checkbox" checked={showDate} onChange={(e) => setShowDate(e.target.checked)} />
+              <span className="n-small">Datum</span>
+            </label>
+          </div>
+          <div className="n-field">
+            <label htmlFor="master-date-format">Datumsformat</label>
+            <select
+              id="master-date-format"
+              className="n-select"
+              value={dateFormat}
+              onChange={(e) => setDateFormat(e.target.value === 'long' ? 'long' : 'short')}
+            >
+              <option value="short">Kurz (27.12.2026)</option>
+              <option value="long">Lang (27. Dezember 2026)</option>
+            </select>
+          </div>
+          <div className="n-divider" />
+          <div className="n-label">Master-Elemente ({elements.length})</div>
+          {selected && (
+            <button
+              className="n-btn sm"
+              onClick={() =>
+                setElements([
+                  ...elements,
+                  { ...(JSON.parse(JSON.stringify(selected)) as SlideElement), id: `m-${uid('el')}`, x: 56, y: 56 },
+                ])
+              }
+              title="Kopie des ausgewählten Elements (z. B. Logo) auf allen Folien anzeigen"
+            >
+              <Plus size={14} /> Ausgewähltes Element zum Master hinzufügen
+            </button>
+          )}
+          {elements.length > 0 && (
+            <div className="master-elements-list">
+              {elements.map((el) => (
+                <div key={el.id} className="master-element-row">
+                  <span className="n-small">
+                    {el.kind === 'text' ? `Text: ${el.text.slice(0, 40)}` : el.kind === 'shape' ? `Form: ${el.shape}` : el.kind === 'image' ? 'Bild' : el.kind === 'chart' ? 'Diagramm' : el.kind === 'table' ? 'Tabelle' : el.kind}
+                  </span>
+                  <button
+                    className="n-btn icon sm ghost danger"
+                    title="Master-Element entfernen"
+                    onClick={() => setElements(elements.filter((x) => x.id !== el.id))}
+                  >
+                    <Trash2 size={13} />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+          <p className="n-small n-muted">
+            Platzhalter in Texten: <span className="n-mono">{'{{nr}}'}</span>, <span className="n-mono">{'{{datum}}'}</span>,{' '}
+            <span className="n-mono">{'{{fuss}}'}</span>, <span className="n-mono">{'{{titel}}'}</span>. Einzelne Folien können Felder im
+            Eigenschaften-Panel überschreiben.
+          </p>
+        </div>
+        <div className="n-col">
+          <div className="n-label">Vorschau (Folie {slideIndex + 1})</div>
+          <div className="chart-preview master-preview">
+            <SlideView slide={slide} theme={presentation.theme} assets={{}} width={560} height={315} masterElements={masterEls} background={bg} />
+          </div>
+        </div>
+      </div>
     </Modal>
   );
 }

@@ -8,6 +8,7 @@ import { workbookToPrintHtml } from './print';
 import { toText, type Value } from './values';
 import { deserializeNeroWorkbook, serializeWorkbook } from './workbook';
 import { exportXlsx, importXlsx } from './xlsx';
+import { exportOds, importOds, jsonToWorkbook, tsvToWorkbook, xmlToWorkbook } from './importers';
 
 export interface LoadedWorkbook {
   workbook: Workbook;
@@ -15,25 +16,30 @@ export interface LoadedWorkbook {
   path?: string;
 }
 
-/** Lädt eine Arbeitsmappe abhängig von der Dateiendung (.nerotabelle, .xlsx, .csv). */
+/** Lädt eine Arbeitsmappe abhängig von der Dateiendung. */
 export function loadWorkbookFromBytes(name: string, data: Uint8Array): Workbook {
   const lower = name.toLowerCase();
+  const title = name.replace(/\.[^.]+$/, '') || 'Import';
   if (lower.endsWith('.nerotabelle')) return deserializeNeroWorkbook(data);
   if (lower.endsWith('.xlsx')) return importXlsx(data, name);
-  if (lower.endsWith('.csv') || lower.endsWith('.txt')) {
-    const text = bytesToText(data);
-    return csvToWorkbook(text, name.replace(/\.[^.]+$/, '') || 'Import');
-  }
-  throw new Error('Unbekanntes Dateiformat. Unterstützt: .nerotabelle, .xlsx, .csv');
+  if (lower.endsWith('.ods')) return importOds(data, title);
+  if (lower.endsWith('.csv') || lower.endsWith('.txt')) return csvToWorkbook(bytesToText(data), title);
+  if (lower.endsWith('.tsv')) return tsvToWorkbook(bytesToText(data), title);
+  if (lower.endsWith('.json')) return jsonToWorkbook(bytesToText(data), title);
+  if (lower.endsWith('.xml')) return xmlToWorkbook(bytesToText(data), title);
+  throw new Error('Unbekanntes Dateiformat. Unterstützt: .nerotabelle, .xlsx, .ods, .csv, .tsv, .json, .xml');
 }
 
-export { serializeWorkbook, exportXlsx, workbookToCsv, workbookToPrintHtml };
+export { serializeWorkbook, exportXlsx, exportOds, workbookToCsv, workbookToPrintHtml };
+export { importOds, jsonToWorkbook, tsvToWorkbook, xmlToWorkbook, importXlsx };
 
 export interface ChartBuildOptions {
   type: ChartType;
   title?: string;
   firstRowHeader: boolean;
   firstColLabels: boolean;
+  dataLabels?: boolean;
+  trendline?: boolean;
 }
 
 function numericValue(v: Value): number {
@@ -70,7 +76,7 @@ export function buildChartSpec(wb: Workbook, sheetIndex: number, bounds: RangeBo
     return `Zeile ${ri + startRow + 1}`;
   };
 
-  if (opts.type === 'pie') {
+  if (opts.type === 'pie' || opts.type === 'doughnut') {
     let valueCol = -1;
     for (let c = startCol; c < cols; c++) {
       if (dataRows.some((row) => row[c]?.t === 'number')) {
@@ -83,27 +89,41 @@ export function buildChartSpec(wb: Workbook, sheetIndex: number, bounds: RangeBo
     const values: number[] = [];
     for (let i = 0; i < dataRows.length; i++) {
       const num = numericValue(dataRows[i][valueCol] ?? { t: 'empty' });
-      const label = labelFor(i);
-      if (label.startsWith('Zeile ')) labels.push(label);
-      else labels.push(label);
+      labels.push(labelFor(i));
       values.push(num);
     }
     const seriesName = opts.firstRowHeader ? toText(rows[0]?.[valueCol] ?? { t: 'empty' }) || 'Werte' : 'Werte';
     return makeChartSpec({
       title: opts.title ?? '',
-      type: 'pie',
+      type: opts.type,
       labels,
-      series: [{ name: seriesName, values }],
+      series: [{ name: seriesName, values, color: undefined }],
+      dataLabels: opts.dataLabels,
+      trendline: opts.trendline,
     });
   }
 
-  const series = [];
+  // Streudiagramm: erste Spalte (falls Beschriftungsspalte) oder Index als X-Werte
+  const scatterX: number[] = [];
+  if (opts.type === 'scatter') {
+    for (let i = 0; i < dataRows.length; i++) {
+      const raw = opts.firstColLabels ? toText(dataRows[i][0] ?? { t: 'empty' }) : '';
+      const num = Number(raw.replace(',', '.'));
+      scatterX.push(opts.firstColLabels && raw.trim() !== '' && Number.isFinite(num) ? num : i + 1);
+    }
+  }
+
+  const series: { name: string; values: number[]; x?: number[] }[] = [];
   for (let c = startCol; c < cols; c++) {
     const name = opts.firstRowHeader
       ? toText(rows[0]?.[c] ?? { t: 'empty' }) || `Reihe ${c - startCol + 1}`
       : `Reihe ${c - startCol + 1}`;
     const values = dataRows.map((row) => numericValue(row[c] ?? { t: 'empty' }));
-    series.push({ name, values });
+    if (opts.type === 'scatter') {
+      series.push({ name, values, x: scatterX.slice() });
+    } else {
+      series.push({ name, values });
+    }
   }
   if (!series.length) {
     series.push({
@@ -117,6 +137,8 @@ export function buildChartSpec(wb: Workbook, sheetIndex: number, bounds: RangeBo
     type: opts.type,
     labels,
     series,
+    dataLabels: opts.dataLabels,
+    trendline: opts.trendline,
   });
 }
 

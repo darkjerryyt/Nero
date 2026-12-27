@@ -35,6 +35,11 @@ describe('NeroText-Oberfläche (Smoke-Test)', () => {
     expect(text).toContain('Speichern');
     expect(text).toContain('Vorschau');
     expect(text).toContain('Wörter:');
+    expect(text).toContain('Einfügen');
+    expect(text).toContain('Extras');
+    expect(text).toContain('Vorlage');
+    expect(text).toContain('Formatvorlagen');
+    expect(text).toContain('Schutz');
     expect(container.querySelector('.nero-editor')).not.toBeNull();
 
     await act(async () => {

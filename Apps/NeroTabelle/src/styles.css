@@ -152,6 +152,14 @@
   font-weight: 700;
   font-size: 13px;
   flex: none;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  padding: 4px 2px;
+  border-radius: 6px;
+}
+.formula-fx:hover {
+  background: var(--accent-dim);
 }
 .formula-input {
   flex: 1;
@@ -639,5 +647,194 @@
   }
   .sheet-tab {
     height: 36px;
+  }
+}
+
+/* ================= NeroTabelle 2.0: Fixierung, Sparklines, Werkzeuge ================= */
+.grid-freeze {
+  position: absolute;
+  overflow: hidden;
+  background: var(--bg2);
+  z-index: 4;
+}
+.grid-freeze-rows {
+  border-bottom: 2px solid var(--line2);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.28);
+}
+.grid-freeze-cols {
+  border-right: 2px solid var(--line2);
+  box-shadow: 4px 0 10px rgba(0, 0, 0, 0.28);
+}
+.grid-freeze-corner {
+  z-index: 5;
+  box-shadow: 4px 4px 10px rgba(0, 0, 0, 0.28);
+}
+.grid-freeze .grid-cell {
+  cursor: cell;
+}
+.cell-spark {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  margin-right: 5px;
+  color: var(--accent-strong);
+  pointer-events: none;
+}
+.cell-spark svg {
+  display: block;
+  width: 84px;
+  height: 20px;
+}
+.grid-cell.cell-locked {
+  background-image: repeating-linear-gradient(135deg, transparent, transparent 7px, rgba(255, 255, 255, 0.025) 7px, rgba(255, 255, 255, 0.025) 8px);
+}
+.custom-fmt-input {
+  width: 150px;
+  height: 28px;
+  padding: 0 8px;
+  font-size: 12px;
+  flex: none;
+}
+.table-toolbar {
+  flex-wrap: wrap;
+  overflow-x: visible;
+}
+.sheet-tab.protected {
+  font-style: italic;
+}
+.tool-form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 10px;
+}
+.tool-textarea {
+  resize: vertical;
+  min-height: 84px;
+  font-family: Consolas, 'Courier New', monospace;
+  font-size: 12px;
+  height: auto;
+  padding: 8px 10px;
+  line-height: 1.5;
+}
+.hint-box {
+  padding: 9px 12px;
+  border: 1px solid var(--line2);
+  border-radius: 10px;
+  background: var(--bg2);
+  font-size: 12.5px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: flex-start;
+}
+.hint-box.ok {
+  border-color: rgba(0, 255, 0, 0.35);
+  background: var(--accent-dim);
+}
+.hint-box.err {
+  border-color: var(--err);
+  color: var(--err);
+}
+[data-theme='light'] .hint-box.ok {
+  background: rgba(0, 160, 0, 0.08);
+}
+.tool-table-wrap {
+  overflow: auto;
+  max-height: 240px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.stat-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+.stat-table th,
+.stat-table td {
+  padding: 5px 8px;
+  border-bottom: 1px solid var(--line);
+  text-align: right;
+  white-space: nowrap;
+}
+.stat-table th:first-child,
+.stat-table td:first-child {
+  text-align: left;
+}
+.stat-table thead th {
+  position: sticky;
+  top: 0;
+  background: var(--panel2);
+  z-index: 1;
+  font-weight: 600;
+  color: var(--muted);
+}
+.fn-layout {
+  display: grid;
+  grid-template-columns: minmax(180px, 1fr) minmax(220px, 1.2fr);
+  gap: 12px;
+  min-height: 260px;
+}
+.fn-list {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  max-height: 300px;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 4px;
+  background: var(--bg2);
+}
+.fn-item {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+  text-align: left;
+  font: inherit;
+  font-size: 12.5px;
+}
+.fn-item:hover {
+  background: var(--panel2);
+}
+.fn-item.active {
+  border-color: var(--accent);
+  background: var(--accent-dim);
+}
+.fn-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel2);
+  align-items: flex-start;
+}
+.fn-title {
+  font-weight: 700;
+  font-size: 15px;
+}
+.fn-syntax {
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: var(--bg2);
+  border: 1px solid var(--line);
+  width: 100%;
+  box-sizing: border-box;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 760px) {
+  .fn-layout {
+    grid-template-columns: 1fr;
+  }
+  .custom-fmt-input {
+    width: 120px;
   }
 }

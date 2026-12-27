@@ -9,17 +9,22 @@ import {
   FileDown,
   FilePlus,
   FileText,
+  Film,
   FolderOpen,
+  GraduationCap,
   Image as ImageIcon,
   LayoutGrid,
+  LayoutTemplate,
   Minus,
   MonitorPlay,
+  PenTool,
   Play,
   Plus,
   Presentation as PresentationIcon,
   Redo2,
   Save,
   Settings,
+  Shapes,
   SlidersHorizontal,
   Square,
   StickyNote,
@@ -73,9 +78,13 @@ import {
   duplicateElementInSlide,
   duplicateSlideAt,
   insertSlide,
+  insertSlidesFrom,
+  mergeAssets,
+  mergePresentations,
   moveSlide,
   newChartElement,
   newImageElement,
+  newMediaElement,
   newShapeElement,
   newTableElement,
   newTextElement,
@@ -84,13 +93,29 @@ import {
   presentationFromOutline,
   removeElementFromSlide,
   removeSlide,
+  renameSection,
   serializePresentation,
   setSlideLayout,
+  createSmartArtElements,
+  effectiveSlideBackground,
+  masterElementsForSlide,
   updateElementInSlide,
   updateSlideAt,
   THEMES,
+  type SmartArtKind,
   type ZOrderDirection,
 } from './model';
+import {
+  addSlideTitle,
+  analyzePresentation,
+  buildSummarySlide,
+  distributeText,
+  fillSpeakerNotes,
+  fixSmallFonts,
+  summarizePresentation,
+  type CoachFix,
+} from './coach';
+import { AUDIO_EXTENSIONS, VIDEO_EXTENSIONS, isVideoFile } from './assets';
 import {
   exportPptx,
   importPptx,
@@ -114,11 +139,14 @@ import { PropertiesPanel } from './components/PropertiesPanel';
 import { PresentMode, SpeakerMode } from './components/PresentMode';
 import {
   ChartDialog,
+  CoachDialog,
   ConfirmDialog,
   ImportDialog,
+  MasterDialog,
   NewPresentationDialog,
   RestoreDialog,
   SettingsDialog,
+  SmartArtDialog,
 } from './components/Dialogs';
 
 type DialogState =
@@ -127,6 +155,9 @@ type DialogState =
   | { type: 'import' }
   | { type: 'restore'; autosaves: AutosaveInfo[] }
   | { type: 'chart'; elementId: string | null }
+  | { type: 'coach' }
+  | { type: 'smartart' }
+  | { type: 'master' }
   | { type: 'confirm'; title: string; message: string; confirmLabel: string; danger?: boolean; onConfirm: () => void }
   | null;
 
@@ -252,6 +283,7 @@ export default function App() {
   const [propsOpen, setPropsOpen] = useState<boolean>(() => (typeof window === 'undefined' ? true : window.innerWidth >= 980));
   const [settingsVersion, setSettingsVersion] = useState(0);
   const [histVersion, setHistVersion] = useState(0);
+  const [drawMode, setDrawMode] = useState(false);
 
   const historyRef = useRef<{ past: Presentation[]; future: Presentation[] }>({ past: [], future: [] });
   const lastCommitRef = useRef<{ key: string; ts: number } | null>(null);
@@ -394,6 +426,7 @@ export default function App() {
       setLastSaved(null);
       setAutosavedAt(null);
       setView('edit');
+      setDrawMode(false);
     },
     [],
   );
@@ -905,6 +938,196 @@ export default function App() {
     setDialog({ type: 'chart', elementId: null });
   }, []);
 
+  const addInk = useCallback(
+    (el: SlideElement) => {
+      insertElement(el);
+      toast('Freihandzeichnung eingefügt');
+    },
+    [insertElement, toast],
+  );
+
+  const addSmartArt = useCallback(
+    (kind: SmartArtKind, items: string[]) => {
+      const theme = docRef.current.presentation.theme;
+      const elements = createSmartArtElements(kind, items, theme);
+      if (!elements.length) return;
+      const idx = currentSlideRef.current;
+      commitPres((p) => updateSlideAt(p, idx, (s) => ({ ...s, elements: [...s.elements, ...elements] })));
+      setSelectedId(elements[0].id);
+      setEditingId(null);
+      setDialog(null);
+      setView('edit');
+      toast(`Grafik mit ${elements.length} Elementen eingefügt`);
+    },
+    [commitPres, toast],
+  );
+
+  const addMedia = useCallback(async () => {
+    const f = await host.openFile({
+      extensions: [...VIDEO_EXTENSIONS, ...AUDIO_EXTENSIONS],
+      mime: 'video/*,audio/*',
+    });
+    if (!f) return;
+    try {
+      const ext = extensionOf(f.name) || (isVideoFile(f.name) ? 'mp4' : 'mp3');
+      const key = `media-${uid('a')}.${ext}`;
+      const mediaType = isVideoFile(f.name) ? 'video' : 'audio';
+      const d = docRef.current;
+      const idx = currentSlideRef.current;
+      const slide = d.presentation.slides[idx];
+      const off = nextElementOffset(slide?.elements.length ?? 0);
+      const el = newMediaElement(key, mediaType, d.presentation.theme, {
+        x: (mediaType === 'video' ? 340 : 380) + off.dx,
+        y: (mediaType === 'video' ? 190 : 310) + off.dy,
+      });
+      const mime = mimeFromName(f.name);
+      applyDoc((prev) => ({
+        presentation: updateSlideAt(prev.presentation, idx, (s) => addElementToSlide(s, el)),
+        assets: { ...prev.assets, [key]: { bytes: f.data, mime } },
+      }));
+      setSelectedId(el.id);
+      setEditingId(null);
+      setView('edit');
+      toast(mediaType === 'video' ? 'Video eingefügt' : 'Audio eingefügt');
+    } catch (e) {
+      toast(`Medien konnten nicht eingefügt werden: ${errorMessage(e)}`, 'err');
+    }
+  }, [applyDoc, toast]);
+
+  const importDeck = useCallback(
+    async (mode: 'insert' | 'merge') => {
+      setDialog(null);
+      const f = await host.openFile({ extensions: [SLIDE_EXT] });
+      if (!f) return;
+      try {
+        const incoming = deserializePresentation(f.data);
+        const d = docRef.current;
+        const currentIdx = currentSlideRef.current;
+        const preset =
+          mode === 'insert'
+            ? insertSlidesFrom(d.presentation, incoming.presentation, currentIdx)
+            : mergePresentations(d.presentation, incoming.presentation);
+        const assets = mergeAssets(d.assets, incoming.assets, preset.slides, preset.master);
+        applyDoc(() => ({ presentation: preset, assets }));
+        setSelectedId(null);
+        setEditingId(null);
+        setView('edit');
+        toast(
+          mode === 'insert'
+            ? `${incoming.presentation.slides.length} Folie(n) aus „${incoming.presentation.title}“ eingefügt`
+            : `Präsentation „${incoming.presentation.title}“ zusammengeführt (${incoming.presentation.slides.length} Folien)`,
+        );
+      } catch (e) {
+        toast(`Import fehlgeschlagen: ${errorMessage(e)}`, 'err');
+      }
+    },
+    [applyDoc, toast],
+  );
+
+  const updateMaster = useCallback(
+    (master: NonNullable<Presentation['master']>) => {
+      commitPres((p) => ({ ...p, master }));
+      setDialog(null);
+      toast('Folienmaster aktualisiert');
+    },
+    [commitPres, toast],
+  );
+
+  const renameSectionHandler = useCallback(
+    (oldName: string, newName: string) => {
+      commitPres((p) => renameSection(p, oldName, newName));
+      toast(`Abschnitt „${oldName}“ in „${newName}“ umbenannt`);
+    },
+    [commitPres, toast],
+  );
+
+  const generateNotes = useCallback(
+    (overwrite: boolean) => {
+      const before = docRef.current.presentation;
+      const next = fillSpeakerNotes(before, overwrite);
+      if (next === before) {
+        toast('Alle Folien haben bereits Sprechernotizen.', 'warn');
+        return;
+      }
+      commitPres(() => next);
+      toast(overwrite ? 'Sprechernotizen neu generiert' : 'Fehlende Sprechernotizen ergänzt');
+    },
+    [commitPres, toast],
+  );
+
+  const summarySlide = useCallback(() => {
+    let addedIndex = 0;
+    commitPres((p) => {
+      const slideToAdd = buildSummarySlide(p);
+      addedIndex = p.slides.length;
+      return { ...p, slides: [...p.slides, slideToAdd] };
+    });
+    setDialog(null);
+    selectSlide(addedIndex);
+    setSelectedId(null);
+    setEditingId(null);
+    setView('edit');
+    toast('Zusammenfassungsfolie am Ende eingefügt');
+  }, [commitPres, selectSlide, toast]);
+
+  const coachFix = useCallback(
+    (fix: CoachFix, slideIndex: number) => {
+      if (fix === 'split') {
+        const before = docRef.current.presentation;
+        const next = distributeText(before, slideIndex);
+        if (next === before) {
+          toast('Kein langer Aufzählungstext zum Aufteilen gefunden.', 'warn');
+          return;
+        }
+        commitPres(() => next);
+        toast('Text auf fortgesetzte Folien aufgeteilt');
+      } else if (fix === 'fonts') {
+        commitPres((p) => fixSmallFonts(p, slideIndex));
+        toast('Schriftgrößen vergrößert');
+      } else if (fix === 'title') {
+        commitPres((p) => addSlideTitle(p, slideIndex));
+        toast('Überschrift ergänzt');
+      }
+    },
+    [commitPres, toast],
+  );
+
+  const copySummary = useCallback(() => {
+    const text = summarizePresentation(docRef.current.presentation);
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        void navigator.clipboard.writeText(text).catch(() => undefined);
+        toast('Zusammenfassung in die Zwischenablage kopiert');
+      } else {
+        toast('Zwischenablage nicht verfügbar – Text im Dialog markieren und kopieren.', 'warn');
+      }
+    } catch {
+      toast('Zwischenablage nicht verfügbar – Text im Dialog markieren und kopieren.', 'warn');
+    }
+  }, [toast]);
+
+  const applyRehearsalTimings = useCallback(
+    (timings: Record<number, number>) => {
+      const entries = Object.entries(timings);
+      if (!entries.length) return;
+      commitPres((p) => ({
+        ...p,
+        slides: p.slides.map((s, i) =>
+          timings[i] != null && timings[i] > 0 ? { ...s, rehearsalMs: Math.round(timings[i]) } : s,
+        ),
+      }));
+    },
+    [commitPres],
+  );
+
+  const saveSlideRehearsal = useCallback(
+    (slideIndex: number, ms: number) => {
+      commitPres((p) => updateSlideAt(p, slideIndex, (s) => ({ ...s, rehearsalMs: Math.round(ms) })));
+      toast(`Probenzeit für Folie ${slideIndex + 1}: ${Math.round(ms / 1000)} s`);
+    },
+    [commitPres, toast],
+  );
+
   /* -------------------------- Präsentation -------------------------- */
 
   const startPresentation = useCallback((fromIndex: number, speaker: boolean) => {
@@ -964,6 +1187,10 @@ export default function App() {
         return;
       }
       if (e.key === 'Escape') {
+        if (drawMode) {
+          setDrawMode(false);
+          return;
+        }
         setSelectedId(null);
         setEditingId(null);
         return;
@@ -990,6 +1217,7 @@ export default function App() {
     confirmIfDirty,
     deleteSelected,
     dialog,
+    drawMode,
     duplicateSelected,
     duplicateSlideAtIdx,
     handleOpen,
@@ -1030,6 +1258,7 @@ export default function App() {
         startIndex={presenting.index}
         onClose={() => setPresenting(null)}
         onSpeaker={(i) => setPresenting({ mode: 'speaker', index: i })}
+        onTimings={applyRehearsalTimings}
       />
     ) : (
       <SpeakerMode
@@ -1038,6 +1267,7 @@ export default function App() {
         startIndex={presenting.index}
         onClose={() => setPresenting(null)}
         onPresent={(i) => setPresenting({ mode: 'present', index: i })}
+        onRehearsal={saveSlideRehearsal}
       />
     );
   }
@@ -1140,6 +1370,30 @@ export default function App() {
         <button className="n-btn sm" onClick={openChartDialog} title="Diagramm einfügen">
           <BarChart3 size={15} />
         </button>
+        <button
+          className={`n-btn sm${drawMode ? ' active' : ''}`}
+          onClick={() => {
+            setDrawMode((v) => !v);
+            setSelectedId(null);
+            setEditingId(null);
+          }}
+          title="Freihandstift: auf der Folie zeichnen (Esc beendet)"
+          aria-pressed={drawMode}
+        >
+          <PenTool size={15} /> <span className="tb-label">Stift</span>
+        </button>
+        <button className="n-btn sm" onClick={() => void addMedia()} title="Video oder Audio einfügen">
+          <Film size={15} /> <span className="tb-label">Medien</span>
+        </button>
+        <button className="n-btn sm" onClick={() => setDialog({ type: 'smartart' })} title="SmartArt-ähnliche Grafik einfügen">
+          <Shapes size={15} /> <span className="tb-label">Grafik</span>
+        </button>
+        <button className="n-btn sm" onClick={() => setDialog({ type: 'coach' })} title="Präsentationscoach: Textmenge, Schrift, Kontrast und Konsistenz prüfen">
+          <GraduationCap size={15} /> <span className="tb-label">Coach</span>
+        </button>
+        <button className="n-btn sm" onClick={() => setDialog({ type: 'master' })} title="Folienmaster bearbeiten">
+          <LayoutTemplate size={15} /> <span className="tb-label">Master</span>
+        </button>
 
         <span className="n-sep" />
         <button className="n-btn icon sm" onClick={addSlide} title="Neue Folie" aria-label="Neue Folie">
@@ -1228,6 +1482,12 @@ export default function App() {
               onEditingChange={setEditingId}
               beginTransaction={beginTransaction}
               liveUpdate={liveUpdate}
+              masterElements={masterElementsForSlide(pres, safeIndex)}
+              background={effectiveSlideBackground(pres, slide)}
+              drawMode={drawMode}
+              drawColor={pres.theme.accent}
+              drawWidth={6}
+              onAddInk={addInk}
             />
           )}
           {view === 'sorter' && (
@@ -1245,6 +1505,7 @@ export default function App() {
               onDuplicate={duplicateSlideAtIdx}
               onDelete={deleteSlideAt}
               onAdd={addSlide}
+              onRenameSection={renameSectionHandler}
             />
           )}
           {view === 'notes' && slide && (
@@ -1278,6 +1539,7 @@ export default function App() {
             onDuplicate={duplicateSelected}
             onDelete={deleteSelected}
             onEditChart={() => setDialog({ type: 'chart', elementId: selectedId })}
+            onEditMaster={() => setDialog({ type: 'master' })}
             onClose={() => setPropsOpen(false)}
           />
         )}
@@ -1288,6 +1550,8 @@ export default function App() {
           Folie {safeIndex + 1} / {total}
         </span>
         <span>{slide?.elements.length ?? 0} Element(e)</span>
+        {slide?.section && <span>Abschnitt: {slide.section}</span>}
+        {slide?.rehearsalMs != null && <span>Probenzeit: {Math.round(slide.rehearsalMs / 1000)} s</span>}
         {selected && (
           <span className="n-accent">
             Ausgewählt:{' '}
@@ -1299,12 +1563,19 @@ export default function App() {
                   ? 'Bild'
                   : selected.kind === 'chart'
                     ? 'Diagramm'
-                    : 'Tabelle'}
+                    : selected.kind === 'ink'
+                      ? 'Freihandzeichnung'
+                      : selected.kind === 'media'
+                        ? selected.mediaType === 'video'
+                          ? 'Video'
+                          : 'Audio'
+                        : 'Tabelle'}
           </span>
         )}
+        {drawMode && <span className="n-badge warn">Freihandstift aktiv</span>}
         <span className="grow" />
         <span>Design: {pres.theme.name}</span>
-        <span>NeroSlides 1.0.0</span>
+        <span>NeroSlides 2.0.0</span>
       </footer>
 
       {dialog?.type === 'new' && <NewPresentationDialog onCancel={() => setDialog(null)} onCreate={createNew} />}
@@ -1319,6 +1590,40 @@ export default function App() {
           onImportPptx={() => confirmIfDirty(doImportPptx)}
           onImportNeroText={() => confirmIfDirty(doImportNeroText)}
           onInsertChart={() => void doInsertChartFile()}
+          onInsertSlides={() => void importDeck('insert')}
+          onMergeSlides={() => void importDeck('merge')}
+        />
+      )}
+
+      {dialog?.type === 'coach' && (
+        <CoachDialog
+          analysis={analyzePresentation(pres)}
+          summary={summarizePresentation(pres)}
+          onClose={() => setDialog(null)}
+          onGotoSlide={(i) => {
+            selectSlide(i);
+            setSelectedId(null);
+            setEditingId(null);
+            setView('edit');
+            setDialog(null);
+          }}
+          onFix={coachFix}
+          onGenerateNotes={generateNotes}
+          onSummarySlide={summarySlide}
+          onCopySummary={copySummary}
+        />
+      )}
+
+      {dialog?.type === 'smartart' && <SmartArtDialog onInsert={addSmartArt} onClose={() => setDialog(null)} />}
+
+      {dialog?.type === 'master' && slide && (
+        <MasterDialog
+          presentation={pres}
+          slide={slide}
+          slideIndex={safeIndex}
+          selected={selected}
+          onSave={updateMaster}
+          onClose={() => setDialog(null)}
         />
       )}
 
