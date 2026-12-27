@@ -60,6 +60,7 @@ export interface LauncherCtx {
   askClearRecents: () => void;
   openFile: (file: FoundFile) => void;
   revealPath: (filePath: string) => void;
+  revealExtra: (ex: ExtraItem) => void;
   updateExtraItem: (id: string, patch: ExtraPatch) => void;
   launchExtra: (ex: ExtraItem) => void;
   closeExtra: (ex: ExtraItem) => void;

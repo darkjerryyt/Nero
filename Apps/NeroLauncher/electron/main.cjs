@@ -753,7 +753,17 @@ createNeroApp({
       const action = payload && payload.action;
       const def = MANIFEST.find((a) => a.id === appId);
       const before = def ? findApp(appId) : null;
-      const res = await performOperate(appId, action);
+      let override = null;
+      // Reparatur nutzt immer das lokale Paket der installierten Version – kein stiller Versionssprung.
+      if (def && (action === 'install' || action === 'update')) {
+        const offer = cloudOfferForOperate(appId);
+        if (offer) {
+          const pkg = await ensureCloudPackage(appId);
+          if (!pkg.ok) return { ok: false, error: pkg.error || 'Cloud-Paket konnte nicht geladen werden.' };
+          override = pkg.path;
+        }
+      }
+      const res = await performOperate(appId, action, override);
       if (def) {
         const after = res && res.ok ? findApp(appId) : null;
         appendUpdateLog({
@@ -885,6 +895,7 @@ createNeroApp({
         splash: cfg.splash !== false,
         startPage: ['home', 'apps', 'updates', 'discovery', 'projects', 'extras', 'backup'].includes(cfg.startPage) ? cfg.startPage : 'home',
         updateCheck: ['manual', 'daily', 'weekly'].includes(u.check) ? u.check : 'manual',
+        updateSource: typeof u.source === 'string' ? u.source : '',
         autoInstall: !!u.autoInstall,
         lastCheckedAt: typeof u.lastCheckedAt === 'number' ? u.lastCheckedAt : null,
         autoBackup: !!b.auto,
@@ -913,6 +924,13 @@ createNeroApp({
         cfg.startPage = p.startPage;
       }
       cfg.update = cfg.update || {};
+      if (typeof p.updateSource === 'string') {
+        const src = p.updateSource.trim();
+        if (src && !D.isAllowedUpdateUrl(src)) {
+          return { ok: false, error: 'Bitte eine vollständige HTTPS-Adresse zu updates.json angeben.' };
+        }
+        cfg.update.source = src;
+      }
       if (['manual', 'daily', 'weekly'].includes(p.updateCheck)) cfg.update.check = p.updateCheck;
       if (typeof p.autoInstall === 'boolean') cfg.update.autoInstall = p.autoInstall;
       cfg.backup = cfg.backup || {};
@@ -988,6 +1006,245 @@ createNeroApp({
       }
     }
 
+    /* ---------------- Cloud-Update-Quelle ---------------- */
+
+    function cloudUpdatesFile() {
+      return path.join(dataDir(), 'cloud-updates.json');
+    }
+
+    function cloudSourceUrl() {
+      const cfg = loadConfig();
+      return cfg.update && typeof cfg.update.source === 'string' ? cfg.update.source.trim() : '';
+    }
+
+    function readCloudCache() {
+      try {
+        const c = JSON.parse(fs.readFileSync(cloudUpdatesFile(), 'utf8'));
+        if (!c || c.version !== 1 || typeof c.url !== 'string') return null;
+        return c;
+      } catch {
+        return null;
+      }
+    }
+
+    function writeCloudCache(cache) {
+      try {
+        ensureDir(dataDir());
+        const tmp = cloudUpdatesFile() + '.tmp';
+        fs.writeFileSync(tmp, JSON.stringify(cache, null, 2), 'utf8');
+        fs.renameSync(tmp, cloudUpdatesFile());
+      } catch {
+        /* Cache ist optional */
+      }
+    }
+
+    function cloudState() {
+      const url = cloudSourceUrl();
+      const empty = { configured: !!url, url, fetchedAt: null, generatedAt: null, error: null, apps: [] };
+      if (!url) return empty;
+      const cache = readCloudCache();
+      if (!cache || cache.url !== url) return empty;
+      return {
+        ...empty,
+        fetchedAt: typeof cache.fetchedAt === 'number' ? cache.fetchedAt : null,
+        generatedAt: typeof cache.generatedAt === 'number' ? cache.generatedAt : null,
+        error: typeof cache.error === 'string' ? cache.error : null,
+        apps: Array.isArray(cache.apps) ? cache.apps : [],
+      };
+    }
+
+    /** Lädt updates.json von der eingetragenen Cloud-Adresse und merkt sich das Ergebnis. */
+    async function fetchCloudUpdates() {
+      const url = cloudSourceUrl();
+      if (!url) return { ok: false, error: 'Keine Update-Quelle eingerichtet.' };
+      if (!D.isAllowedUpdateUrl(url)) return { ok: false, error: 'Die Update-Quelle muss eine HTTPS-Adresse sein.' };
+      const prev = readCloudCache();
+      const keep = prev && prev.url === url ? prev : null;
+      const fail = (error) => {
+        writeCloudCache({
+          version: 1,
+          url,
+          fetchedAt: keep ? keep.fetchedAt || null : null,
+          generatedAt: keep ? keep.generatedAt || null : null,
+          error,
+          apps: keep && Array.isArray(keep.apps) ? keep.apps : [],
+        });
+        return { ok: false, error };
+      };
+      if (typeof fetch !== 'function') return fail('Netzwerkfunktion ist nicht verfügbar.');
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 15000);
+      try {
+        const res = await fetch(url, {
+          signal: ctrl.signal,
+          headers: { accept: 'application/json', 'cache-control': 'no-cache' },
+        });
+        if (!res.ok) return fail(`Server antwortet mit HTTP ${res.status}.`);
+        // Umleitungen dürfen nicht von HTTPS auf ungesichertes HTTP wechseln.
+        if (res.url && !D.isAllowedUpdateUrl(res.url)) return fail('Die Update-Quelle leitet auf eine unzulässige Adresse um.');
+        if (Number(res.headers.get('content-length') || 0) > 1024 * 1024) return fail('Manifest ist zu groß (max. 1 MB).');
+        let text = '';
+        let bytes = 0;
+        const decoder = new TextDecoder();
+        for await (const chunk of res.body) {
+          bytes += chunk.length;
+          if (bytes > 1024 * 1024) return fail('Manifest ist zu groß (max. 1 MB).');
+          text += decoder.decode(chunk, { stream: true });
+        }
+        text += decoder.decode();
+        let parsed;
+        try {
+          parsed = JSON.parse(text);
+        } catch {
+          return fail('Manifest ist kein gültiges JSON.');
+        }
+        const check = D.parseUpdateManifest(parsed, url);
+        if (!check.ok) return fail(check.error || 'Manifest ist ungültig.');
+        const now = Date.now();
+        writeCloudCache({
+          version: 1,
+          url,
+          fetchedAt: now,
+          generatedAt: check.generatedAt || now,
+          error: null,
+          apps: check.apps,
+        });
+        return { ok: true, fetchedAt: now, apps: check.apps };
+      } catch (e) {
+        return fail(
+          ctrl.signal.aborted
+            ? 'Zeitüberschreitung beim Abruf der Update-Quelle.'
+            : `Abruf fehlgeschlagen: ${String((e && e.message) || e)}`,
+        );
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
+    /** Cloud-Eintrag für eine App, wenn er neuer ist als das lokale Angebot (oder lokal fehlt). */
+    function cloudOfferFor(appId, localLatestVersion, localAvailable) {
+      const cloud = cloudState();
+      if (!cloud.configured || !cloud.apps.length) return null;
+      const entry = cloud.apps.find((a) => a && a.appId === appId);
+      return D.chooseCloudOffer(entry, localLatestVersion, localAvailable);
+    }
+
+    function cloudOfferForOperate(appId) {
+      const def = MANIFEST.find((a) => a.id === appId);
+      if (!def) return null;
+      const st = findApp(appId);
+      const localAvailable = !!(st && (st.installerAvailable || st.portableAvailable));
+      return cloudOfferFor(appId, def.version, localAvailable);
+    }
+
+    async function downloadCloudFile(url, dest, expectedSha, maxBytes = 800 * 1024 * 1024) {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 10 * 60 * 1000);
+      const part = dest + '.part';
+      let stream = null;
+      let streamError = null;
+      try {
+        const res = await fetch(url, { signal: ctrl.signal });
+        if (!res.ok) return { ok: false, error: `Download fehlgeschlagen (HTTP ${res.status}).` };
+        if (res.url && !D.isAllowedUpdateUrl(res.url)) {
+          return { ok: false, error: 'Der Download leitet auf eine unzulässige Adresse um.' };
+        }
+        const len = Number(res.headers.get('content-length') || 0);
+        if (len && len > maxBytes) return { ok: false, error: 'Datei ist zu groß.' };
+        ensureDir(path.dirname(dest));
+        stream = fs.createWriteStream(part);
+        stream.on('error', (e) => {
+          streamError = e;
+        });
+        const hash = crypto.createHash('sha256');
+        let total = 0;
+        for await (const chunk of res.body) {
+          if (streamError) throw streamError;
+          total += chunk.length;
+          if (total > maxBytes) throw new Error('Datei ist zu groß.');
+          hash.update(chunk);
+          if (!stream.write(chunk)) {
+            await new Promise((resolve, reject) => {
+              stream.once('drain', resolve);
+              stream.once('error', reject);
+            });
+          }
+        }
+        await new Promise((resolve, reject) => {
+          if (streamError) return reject(streamError);
+          stream.once('error', reject);
+          stream.end(resolve);
+        });
+        stream = null;
+        const actual = hash.digest('hex');
+        if (actual !== expectedSha) {
+          try {
+            fs.rmSync(part, { force: true });
+          } catch {
+            /* ignore */
+          }
+          return { ok: false, error: 'Prüfsumme des Downloads stimmt nicht – Datei wurde verworfen.' };
+        }
+        fs.renameSync(part, dest);
+        return { ok: true, path: dest, bytes: total };
+      } catch (e) {
+        try {
+          if (stream) stream.destroy();
+        } catch {
+          /* ignore */
+        }
+        try {
+          fs.rmSync(part, { force: true });
+        } catch {
+          /* ignore */
+        }
+        return {
+          ok: false,
+          error: ctrl.signal.aborted
+            ? 'Download abgebrochen (Zeitüberschreitung).'
+            : `Download fehlgeschlagen: ${String((e && e.message) || e)}`,
+        };
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
+    /** Lädt das Cloud-Paket einer App herunter (oder nutzt eine bereits geprüfte Kopie). */
+    async function ensureCloudPackage(appId) {
+      let offer = null;
+      if (appId === 'nerolauncher') {
+        const rel = effectiveReleaseDir();
+        let files = [];
+        try {
+          files = (rel ? fs.readdirSync(rel) : []).filter((f) => /^NeroLauncher-Setup-\d+(?:\.\d+){1,3}\.exe$/i.test(f));
+        } catch {
+          files = [];
+        }
+        files.sort((a, b) => D.compareVersions(D.installerVersionFromName(b), D.installerVersionFromName(a)));
+        const localLatest = files[0] ? D.installerVersionFromName(files[0]) || app.getVersion() : app.getVersion();
+        offer = cloudOfferFor('nerolauncher', localLatest, !!files[0]);
+      } else {
+        offer = cloudOfferForOperate(appId);
+      }
+      if (!offer) return { ok: false, error: 'Kein Cloud-Paket für dieses Programm verfügbar.' };
+      if (!offer.sha256) {
+        return { ok: false, error: 'Im Cloud-Manifest fehlt die SHA-256-Prüfsumme – Download abgebrochen.' };
+      }
+      const dest = path.join(dataDir(), 'downloads', path.basename(offer.file));
+      try {
+        if (fs.existsSync(dest)) {
+          const actual = await sha256File(dest);
+          if (actual === offer.sha256) return { ok: true, path: dest, cached: true };
+          fs.rmSync(dest, { force: true });
+        }
+      } catch {
+        /* neu laden */
+      }
+      const dl = await downloadCloudFile(offer.url, dest, offer.sha256);
+      if (!dl.ok) return dl;
+      return { ok: true, path: dl.path };
+    }
+
     function rollbackCandidatesFor(appDef, currentVersion) {
       const rel = effectiveReleaseDir();
       if (!rel || !appDef) return [];
@@ -1016,18 +1273,23 @@ createNeroApp({
       const apps = status.apps.map((app) => {
         const def = MANIFEST.find((a) => a.id === app.id);
         const fileAvailable = !!(app.installerAvailable || app.portableAvailable);
-        const installerFile = fileAvailable ? (app.portable ? app.portableExe || null : app.installer || null) : null;
-        const installerVersion = installerFile ? D.installerVersionFromName(installerFile) || app.version : null;
+        const localFile = fileAvailable ? (app.portable ? app.portableExe || null : app.installer || null) : null;
+        const localLatest = app.version || (localFile ? D.installerVersionFromName(localFile) : null);
+        const offer = cloudOfferFor(app.id, localLatest, fileAvailable);
+        const installerFile = offer ? offer.file : localFile;
+        const installerVersion = offer ? offer.version : localFile ? D.installerVersionFromName(localFile) || app.version : null;
         const installedVersion = app.installed ? app.installedVersion || (app.source === 'portable-release' ? app.version : null) : null;
-        const latestVersion = app.version || installerVersion;
+        const latestVersion = offer ? offer.version : app.version || installerVersion;
         const updateAvailable = !!(app.installed && installedVersion && D.compareVersions(installedVersion, latestVersion) < 0);
-        const installAvailable = !app.installed && fileAvailable;
+        const packageFromCloud = !!offer;
+        const installAvailable = !app.installed && (fileAvailable || packageFromCloud);
         let stateKey = 'no-package';
         if (updateAvailable) stateKey = 'update';
         else if (app.installed) stateKey = 'current';
         else if (installAvailable) stateKey = 'install';
         else if (app.runnable) stateKey = 'portable';
         const rollback = app.installed ? rollbackCandidatesFor(def || app, installedVersion) : [];
+        const expected = installerFile ? (offer ? offer.sha256 : D.checksumFor(checksums, installerFile)) : null;
         return {
           appId: app.id,
           name: app.name,
@@ -1044,11 +1306,15 @@ createNeroApp({
           installerVersion,
           portable: !!app.portable,
           installerAvailable: fileAvailable,
+          packageFromCloud,
+          cloud: offer
+            ? { version: offer.version, file: offer.file, url: offer.url, sha256: offer.sha256 || null, size: offer.size || null }
+            : null,
           state: stateKey,
           updateAvailable,
           installAvailable,
-          checksumExpected: installerFile ? D.checksumFor(checksums, installerFile) : null,
-          checksumAvailable: !!(installerFile && D.checksumFor(checksums, installerFile)),
+          checksumExpected: expected,
+          checksumAvailable: !!expected,
           rollback: rollback.map((r) => ({ file: r.file, version: r.version })),
           history: RELEASE_NOTES[app.id] || [],
           exePath: app.exePath,
@@ -1066,13 +1332,17 @@ createNeroApp({
       }
       selfFiles.sort((a, b) => D.compareVersions(D.installerVersionFromName(b), D.installerVersionFromName(a)));
       const selfFile = selfFiles[0] || null;
-      const selfLatest = selfFile ? D.installerVersionFromName(selfFile) || app.getVersion() : app.getVersion();
+      const selfLocalLatest = selfFile ? D.installerVersionFromName(selfFile) || app.getVersion() : app.getVersion();
+      const selfOffer = cloudOfferFor('nerolauncher', selfLocalLatest, !!selfFile);
+      const selfLatest = selfOffer ? selfOffer.version : selfLocalLatest;
       const selfCurrent = app.getVersion();
       const selfInstalled = path.basename(process.execPath).toLowerCase() === 'nerolauncher.exe';
+      const selfInstallerFile = selfOffer ? selfOffer.file : selfFile;
+      const selfExpected = selfInstallerFile ? (selfOffer ? selfOffer.sha256 : D.checksumFor(checksums, selfInstallerFile)) : null;
       const selfEntry = {
         appId: 'nerolauncher',
         name: 'Nero Launcher',
-        description: 'Zentrale Plattform – Selbst-Update aus dem Release-Ordner.',
+        description: 'Zentrale Plattform – Selbst-Update aus dem Release-Ordner oder der Cloud-Quelle.',
         accent: '#00FF00',
         iconKey: 'launcher',
         installed: true,
@@ -1081,20 +1351,25 @@ createNeroApp({
         source: selfInstalled ? 'installer' : 'portable',
         installedVersion: selfCurrent,
         latestVersion: selfLatest,
-        installerFile: selfFile,
-        installerVersion: selfFile ? selfLatest : null,
+        installerFile: selfInstallerFile,
+        installerVersion: selfInstallerFile ? selfLatest : null,
         portable: false,
         installerAvailable: !!selfFile,
+        packageFromCloud: !!selfOffer,
+        cloud: selfOffer
+          ? { version: selfOffer.version, file: selfOffer.file, url: selfOffer.url, sha256: selfOffer.sha256 || null, size: selfOffer.size || null }
+          : null,
         state: D.compareVersions(selfCurrent, selfLatest) < 0 ? 'update' : 'current',
         updateAvailable: D.compareVersions(selfCurrent, selfLatest) < 0,
         installAvailable: false,
-        checksumExpected: selfFile ? D.checksumFor(checksums, selfFile) : null,
-        checksumAvailable: !!(selfFile && D.checksumFor(checksums, selfFile)),
+        checksumExpected: selfExpected,
+        checksumAvailable: !!selfExpected,
         rollback: [],
         history: RELEASE_NOTES.nerolauncher || [],
         exePath: process.execPath,
         selfUpdate: true,
       };
+      const cs = cloudState();
       return {
         ok: true,
         generatedAt: Date.now(),
@@ -1104,6 +1379,14 @@ createNeroApp({
         apps: [selfEntry, ...apps],
         history: readUpdateLog().entries,
         schedule: { check: ls.updateCheck, autoInstall: ls.autoInstall, lastCheckedAt: ls.lastCheckedAt },
+        cloud: {
+          configured: cs.configured,
+          url: cs.url,
+          fetchedAt: cs.fetchedAt,
+          generatedAt: cs.generatedAt,
+          error: cs.error,
+          appCount: cs.apps.length,
+        },
         pendingUpdates: apps.filter((a) => a.updateAvailable).length,
         installableCount: apps.filter((a) => a.installAvailable).length,
       };
@@ -1161,6 +1444,73 @@ createNeroApp({
 
     ipcMain.handle('nero:launcher:verify-package', async (_ev, payload) => verifyPackage(payload));
 
+    // Stellt die neuesten Installer aus dem Release-Ordner samt updates.json für eine Cloud bereit.
+    ipcMain.handle('nero:launcher:update-export', async () => {
+      const rel = effectiveReleaseDir();
+      if (!rel || !fs.existsSync(rel)) return { ok: false, error: 'Release-Ordner nicht gefunden.' };
+      const outDir = path.join(docsRoot(), 'Cloud-Updates');
+      try {
+        ensureDir(outDir);
+        let files = [];
+        try {
+          files = fs.readdirSync(rel);
+        } catch {
+          files = [];
+        }
+        const entries = [];
+        const selfFiles = files
+          .filter((f) => /^NeroLauncher-Setup-\d+(?:\.\d+){1,3}\.exe$/i.test(f))
+          .sort((a, b) => D.compareVersions(D.installerVersionFromName(b), D.installerVersionFromName(a)));
+        if (selfFiles[0]) {
+          entries.push({ appId: 'nerolauncher', name: 'Nero Launcher', version: D.installerVersionFromName(selfFiles[0]), file: selfFiles[0] });
+        }
+        for (const def of MANIFEST) {
+          const wanted = def.portable ? def.portableExe : def.installer;
+          if (!wanted) continue;
+          const actual = files.find((f) => f.toLowerCase() === String(wanted).toLowerCase());
+          if (actual) entries.push({ appId: def.id, name: def.name, version: def.version, file: actual });
+        }
+        const manifestApps = [];
+        for (const e of entries) {
+          const src = path.join(rel, e.file);
+          const dst = path.join(outDir, e.file);
+          const sha = await cachedSha256(src);
+          if (!sha) continue;
+          let size = 0;
+          try {
+            size = fs.statSync(src).size;
+          } catch {
+            continue;
+          }
+          let needCopy = true;
+          try {
+            needCopy = !fs.existsSync(dst) || fs.statSync(dst).size !== size;
+          } catch {
+            needCopy = true;
+          }
+          if (needCopy) fs.copyFileSync(src, dst);
+          manifestApps.push({ appId: e.appId, name: e.name, version: e.version, file: e.file, sha256: sha, size });
+        }
+        if (!manifestApps.length) return { ok: false, error: 'Keine Installationspakete im Release-Ordner gefunden.' };
+        const manifest = { schema: 1, generatedAt: Date.now(), apps: manifestApps };
+        fs.writeFileSync(path.join(outDir, 'updates.json'), JSON.stringify(manifest, null, 2), 'utf8');
+        fs.writeFileSync(
+          path.join(outDir, 'SHA256SUMS.txt'),
+          manifestApps.map((a) => `${a.sha256}  ${a.file}`).join('\n') + '\n',
+          'utf8',
+        );
+        await shell.openPath(outDir);
+        return {
+          ok: true,
+          dir: outDir,
+          count: manifestApps.length,
+          message: `${manifestApps.length} Paket(e) für die Cloud vorbereitet: ${outDir}. Lade den ganzen Ordner hoch und trage die Adresse der updates.json als Update-Quelle ein.`,
+        };
+      } catch (e) {
+        return { ok: false, error: `Export fehlgeschlagen: ${String((e && e.message) || e)}` };
+      }
+    });
+
     ipcMain.handle('nero:launcher:update-center', async () => updateCenterState());
 
     ipcMain.handle('nero:launcher:update-check', async (_ev, payload) => {
@@ -1171,26 +1521,42 @@ createNeroApp({
       const last = typeof cfg.update.lastCheckedAt === 'number' ? cfg.update.lastCheckedAt : 0;
       const interval = schedule === 'daily' ? 86400000 : schedule === 'weekly' ? 7 * 86400000 : 0;
       const due = p.force ? true : schedule === 'manual' ? false : !last || Date.now() - last >= interval;
-      const before = await updateCenterState();
       if (!due) {
+        const before = await updateCenterState();
         return { ok: true, due: false, checkedAt: last, pendingUpdates: before.pendingUpdates, updated: [], message: 'Die nächste planmäßige Prüfung ist noch nicht fällig.' };
       }
+      let cloud = null;
+      if (cloudSourceUrl()) {
+        const fetched = await fetchCloudUpdates();
+        cloud = { ok: fetched.ok, error: fetched.error || null, apps: fetched.ok ? fetched.apps.length : 0 };
+      }
+      const before = await updateCenterState();
       cfg.update.lastCheckedAt = Date.now();
       saveConfig(cfg);
       const updated = [];
       if (p.force !== true && schedule !== 'manual' && cfg.update.autoInstall && p.auto !== false) {
         for (const a of D.batchUpdateTargets(before.apps)) {
-          const ver = await verifyPackage({ appId: a.appId, kind: 'installer' });
-          if (ver.hasExpected && !ver.ok) {
-            updated.push({ appId: a.appId, ok: false, message: 'Prüfsumme stimmt nicht – Update übersprungen.' });
-            continue;
+          let override = null;
+          if (a.packageFromCloud) {
+            const pkg = await ensureCloudPackage(a.appId);
+            if (!pkg.ok) {
+              updated.push({ appId: a.appId, ok: false, message: pkg.error || 'Cloud-Paket konnte nicht geladen werden.' });
+              continue;
+            }
+            override = pkg.path;
+          } else {
+            const ver = await verifyPackage({ appId: a.appId, kind: 'installer' });
+            if (ver.hasExpected && !ver.ok) {
+              updated.push({ appId: a.appId, ok: false, message: 'Prüfsumme stimmt nicht – Update übersprungen.' });
+              continue;
+            }
           }
           const st = findApp(a.appId);
           if (st && st.running) {
             updated.push({ appId: a.appId, ok: false, message: `${a.name} läuft noch – Update übersprungen.` });
             continue;
           }
-          const result = await performOperate(a.appId, 'update');
+          const result = await performOperate(a.appId, 'update', override);
           const after = result.ok ? findApp(a.appId) : null;
           appendUpdateLog({
             appId: a.appId,
@@ -1207,35 +1573,62 @@ createNeroApp({
           }
         }
       }
-      return { ok: true, due: true, checkedAt: cfg.update.lastCheckedAt, pendingUpdates: before.pendingUpdates, updated };
+      const parts = [];
+      if (cloud && !cloud.ok) parts.push(`Cloud-Quelle nicht erreichbar: ${cloud.error}`);
+      if (cloud && cloud.ok) parts.push(`Cloud-Quelle: ${cloud.apps} Eintrag/Einträge.`);
+      return {
+        ok: true,
+        due: true,
+        checkedAt: cfg.update.lastCheckedAt,
+        pendingUpdates: before.pendingUpdates,
+        updated,
+        cloud,
+        message: parts.join(' ') || undefined,
+      };
     });
 
     // Startet den Installer eines neueren Launchers (Selbst-Update). Der Installer wird nur auf
     // ausdrückliche Nutzeraktion über die Windows-Shell geöffnet; die laufende App bleibt unberührt.
     ipcMain.handle('nero:launcher:run-self-update', async () => {
       const rel = effectiveReleaseDir();
-      if (!rel) return { ok: false, error: 'Release-Ordner nicht gefunden.' };
       let files = [];
       try {
-        files = fs.readdirSync(rel).filter((f) => /^NeroLauncher-Setup-\d+(?:\.\d+){1,3}\.exe$/i.test(f));
+        files = (rel ? fs.readdirSync(rel) : []).filter((f) => /^NeroLauncher-Setup-\d+(?:\.\d+){1,3}\.exe$/i.test(f));
       } catch {
         files = [];
       }
       files.sort((a, b) => D.compareVersions(D.installerVersionFromName(b), D.installerVersionFromName(a)));
-      const newest = files[0];
-      if (!newest) return { ok: false, error: 'Kein NeroLauncher-Installer im Release-Ordner gefunden.' };
-      if (D.compareVersions(app.getVersion(), D.installerVersionFromName(newest)) >= 0) {
+      const newest = files[0] || null;
+      const localLatest = newest ? D.installerVersionFromName(newest) || app.getVersion() : app.getVersion();
+      const offer = cloudOfferFor('nerolauncher', localLatest, !!newest);
+      let installerPath = rel && newest ? path.join(rel, newest) : null;
+      let installerName = newest;
+      let installerVersion = newest ? D.installerVersionFromName(newest) : null;
+      if (offer) {
+        const pkg = await ensureCloudPackage('nerolauncher');
+        if (!pkg.ok) return { ok: false, error: pkg.error || 'Cloud-Paket konnte nicht geladen werden.' };
+        installerPath = pkg.path;
+        installerName = path.basename(pkg.path);
+        installerVersion = offer.version;
+      }
+      if (!installerPath) {
+        if (!cloudSourceUrl()) return { ok: false, error: 'Kein NeroLauncher-Installer im Release-Ordner gefunden.' };
         return { ok: true, upToDate: true, message: 'Nero Launcher ist bereits aktuell.' };
       }
-      const checksums = readChecksums();
-      const expected = D.checksumFor(checksums, newest);
-      if (expected) {
-        const actual = await cachedSha256(path.join(rel, newest));
-        if (!actual || actual !== expected) return { ok: false, error: `Prüfsumme von ${newest} stimmt nicht – Update abgebrochen.` };
+      if (D.compareVersions(app.getVersion(), installerVersion || '0.0.0') >= 0) {
+        return { ok: true, upToDate: true, message: 'Nero Launcher ist bereits aktuell.' };
       }
-      const err = await shell.openPath(path.join(rel, newest));
+      if (!offer) {
+        const checksums = readChecksums();
+        const expected = D.checksumFor(checksums, installerName);
+        if (expected) {
+          const actual = await cachedSha256(installerPath);
+          if (!actual || actual !== expected) return { ok: false, error: `Prüfsumme von ${installerName} stimmt nicht – Update abgebrochen.` };
+        }
+      }
+      const err = await shell.openPath(installerPath);
       if (err) return { ok: false, error: `Installer konnte nicht geöffnet werden: ${err}` };
-      return { ok: true, installer: newest, message: `Installer ${newest} wurde geöffnet. Bitte folge den Schritten und starte den Launcher danach neu.` };
+      return { ok: true, installer: installerName, message: `Installer ${installerName} wurde geöffnet. Bitte folge den Schritten und starte den Launcher danach neu.` };
     });
 
     ipcMain.handle('nero:launcher:update-all', async () => {
@@ -1244,17 +1637,27 @@ createNeroApp({
       if (!targets.length) return { ok: true, results: [], message: 'Alle Programme sind aktuell.' };
       const results = [];
       for (const a of targets) {
-        const ver = await verifyPackage({ appId: a.appId, kind: 'installer' });
-        if (ver.hasExpected && !ver.ok) {
-          results.push({ appId: a.appId, name: a.name, ok: false, message: 'Prüfsumme stimmt nicht – Update übersprungen.' });
-          continue;
+        let override = null;
+        if (a.packageFromCloud) {
+          const pkg = await ensureCloudPackage(a.appId);
+          if (!pkg.ok) {
+            results.push({ appId: a.appId, name: a.name, ok: false, message: pkg.error || 'Cloud-Paket konnte nicht geladen werden.' });
+            continue;
+          }
+          override = pkg.path;
+        } else {
+          const ver = await verifyPackage({ appId: a.appId, kind: 'installer' });
+          if (ver.hasExpected && !ver.ok) {
+            results.push({ appId: a.appId, name: a.name, ok: false, message: 'Prüfsumme stimmt nicht – Update übersprungen.' });
+            continue;
+          }
         }
         const st = findApp(a.appId);
         if (st && st.running) {
           results.push({ appId: a.appId, name: a.name, ok: false, message: `${a.name} läuft noch.` });
           continue;
         }
-        const result = await performOperate(a.appId, 'update');
+        const result = await performOperate(a.appId, 'update', override);
         const after = result.ok ? findApp(a.appId) : null;
         appendUpdateLog({
           appId: a.appId,
@@ -1538,6 +1941,33 @@ createNeroApp({
       return set;
     }
 
+    function normDir(p) {
+      return String(p || '').replace(/\//g, '\\').replace(/\\+$/, '').toLowerCase();
+    }
+
+    /** Laufende Prozesse mit Pfad (für Steam-Spiele: Prozess liegt im Spielordner). */
+    function processPaths() {
+      const out = powershell(
+        "Get-Process -ErrorAction SilentlyContinue | ForEach-Object { $p=$null; try { $p=$_.Path } catch {}; if($p){ $_.ProcessName + '|' + $p } }",
+        10000,
+      );
+      const list = [];
+      for (const line of out.split(/\r?\n/)) {
+        const i = line.indexOf('|');
+        if (i <= 0) continue;
+        const name = line.slice(0, i).trim();
+        const exe = normDir(line.slice(i + 1));
+        if (name && exe) list.push({ name, path: exe });
+      }
+      return list;
+    }
+
+    function dirProcesses(procs, dir) {
+      const root = normDir(dir);
+      if (!root) return [];
+      return procs.filter((p) => p.path.startsWith(root + '\\'));
+    }
+
     async function iconDataUrl(filePath) {
       try {
         const img = await app.getFileIcon(filePath, { size: 'large' });
@@ -1552,6 +1982,8 @@ createNeroApp({
       const items = loadExtras();
       const exeNames = items.filter((i) => /\.exe$/i.test(i.path)).map((i) => safeProcName(i.path)).filter(Boolean);
       const running = runningNamesOf(exeNames);
+      const hasSteam = items.some((i) => i.steamAppId && i.installDir);
+      const procs = hasSteam ? processPaths() : [];
       return items
         .map((it) => {
           let exists = false;
@@ -1562,11 +1994,14 @@ createNeroApp({
           }
           const launcable = /\.(exe|lnk|bat|cmd)$/i.test(it.path);
           const proc = safeProcName(it.path);
+          const runningNow = it.steamAppId && it.installDir
+            ? dirProcesses(procs, it.installDir).length > 0
+            : !!(exists && proc && running.has(proc.toLowerCase()));
           return {
             ...it,
             exists,
             runnable: exists && launcable,
-            running: !!(exists && proc && running.has(proc.toLowerCase())),
+            running: runningNow,
           };
         })
         .sort(
@@ -1605,7 +2040,7 @@ createNeroApp({
 
     /** Legt einen Eintrag für „Spiele & Programme“ an (gemeinsam für Einzel- und Sammelübernahme). */
     function extraItemFrom(filePath, p, withFavorite) {
-      return {
+      const item = {
         id: 'extra-' + crypto.randomUUID(),
         name: String(p.name || '').trim().slice(0, 80) || path.basename(filePath).replace(/\.(exe|lnk|bat|cmd)$/i, ''),
         path: filePath,
@@ -1617,6 +2052,11 @@ createNeroApp({
         launchCount: 0,
         icon: null,
       };
+      const steamAppId = /^\d{1,10}$/.test(String(p.steamAppId || '')) ? String(p.steamAppId) : '';
+      const installDir = typeof p.installDir === 'string' ? p.installDir.trim().slice(0, 400) : '';
+      if (steamAppId) item.steamAppId = steamAppId;
+      if (steamAppId && installDir) item.installDir = installDir;
+      return item;
     }
 
     function isExistingFile(filePath) {
@@ -1674,6 +2114,9 @@ createNeroApp({
         const np = p.path.trim();
         if (!fs.existsSync(np) || !fs.statSync(np).isFile()) return { ok: false, error: 'Neue Datei nicht gefunden.' };
         it.path = np;
+        // Ein geänderter Pfad ist kein Steam-Spiel mehr; alte Steam-Felder würden sonst falsch schließen.
+        delete it.steamAppId;
+        delete it.installDir;
       }
       saveExtras(items);
       return { ok: true };
@@ -1728,6 +2171,23 @@ createNeroApp({
       const items = loadExtras();
       const it = items.find((i) => i.id === id);
       if (!it) return { ok: false, error: 'Eintrag nicht gefunden.' };
+      if (it.steamAppId && it.installDir) {
+        const names = [...new Set(dirProcesses(processPaths(), it.installDir).map((p) => p.name))];
+        const clean = names.filter((n) => /^[a-z0-9_. -]+$/i.test(n));
+        if (!clean.length) return { ok: true, stillRunning: false, message: `${it.name} läuft nicht.` };
+        const forced = !!(payload && payload.force);
+        const res = await closeProcesses(clean, forced);
+        const still = dirProcesses(processPaths(), it.installDir).length > 0;
+        return {
+          ok: res.ok || !still,
+          stillRunning: still,
+          message: still
+            ? forced
+              ? `${it.name} konnte nicht beendet werden.`
+              : `${it.name} reagiert nicht auf Schließen – Fenster ist noch offen.`
+            : `${it.name} wurde beendet.`,
+        };
+      }
       if (!/\.exe$/i.test(it.path)) {
         return { ok: false, error: 'Schließen wird nur für .exe-Programme unterstützt.' };
       }
@@ -1763,9 +2223,14 @@ createNeroApp({
       return { ok: true, count: apps.length, apps, durationMs: res.durationMs, errors: res.errors || [] };
     });
 
-    ipcMain.handle('nero:launcher:extras-reveal', (_ev, payload) => {
+    ipcMain.handle('nero:launcher:extras-reveal', async (_ev, payload) => {
       const it = loadExtras().find((i) => i.id === (payload && payload.id));
-      if (!it || !fs.existsSync(it.path)) return { ok: false, error: 'Datei nicht gefunden.' };
+      if (!it) return { ok: false, error: 'Datei nicht gefunden.' };
+      if (it.steamAppId && it.installDir && fs.existsSync(it.installDir)) {
+        const err = await shell.openPath(it.installDir);
+        return err ? { ok: false, error: err } : { ok: true };
+      }
+      if (!fs.existsSync(it.path)) return { ok: false, error: 'Datei nicht gefunden.' };
       shell.showItemInFolder(it.path);
       return { ok: true };
     });

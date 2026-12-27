@@ -165,8 +165,78 @@ function rollbackCandidates(app, fileNames, currentVersion) {
 /** Programme, die ein Sammel- oder automatisches Update still installieren darf. Der Launcher selbst wird nie still ersetzt. */
 function batchUpdateTargets(apps) {
   return (Array.isArray(apps) ? apps : []).filter(
-    (a) => a && !a.selfUpdate && a.appId !== 'nerolauncher' && a.updateAvailable && a.installerAvailable,
+    (a) => a && !a.selfUpdate && a.appId !== 'nerolauncher' && a.updateAvailable && (a.installerAvailable || a.packageFromCloud),
   );
+}
+
+/** Erlaubte Adresse für die Cloud-Update-Quelle: HTTPS (HTTP nur auf dem eigenen Rechner). */
+function isAllowedUpdateUrl(value) {
+  let u;
+  try {
+    u = new URL(String(value == null ? '' : value).trim());
+  } catch {
+    return false;
+  }
+  if (u.username || u.password) return false;
+  if (u.protocol === 'https:') return true;
+  return u.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(u.hostname);
+}
+
+/**
+ * Prüft ein Cloud-Update-Manifest (updates.json) und löst die Paketadressen relativ zur
+ * Manifest-Adresse auf. Ungültige Einträge werden übersprungen; nichts wird heruntergeladen.
+ */
+function parseUpdateManifest(data, sourceUrl) {
+  if (!isAllowedUpdateUrl(sourceUrl)) return { ok: false, error: 'Ungültige Update-Quelle (HTTPS erwartet).' };
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return { ok: false, error: 'Manifest ist kein JSON-Objekt.' };
+  if (Number(data.schema) !== 1) return { ok: false, error: 'Unbekanntes Manifest-Format (schema 1 erwartet).' };
+  if (!Array.isArray(data.apps)) return { ok: false, error: 'Manifest enthält keine App-Liste.' };
+  const apps = [];
+  const seen = new Set();
+  for (const raw of data.apps) {
+    if (!raw || typeof raw !== 'object') continue;
+    const appId = String(raw.appId || '').trim();
+    if (!/^[a-z0-9_-]{1,40}$/i.test(appId) || seen.has(appId)) continue;
+    const version = String(raw.version || '').trim();
+    if (!/^\d+(?:\.\d+){1,3}$/.test(version)) continue;
+    const file = String(raw.file || '').split(/[\\/]/).pop().trim();
+    if (!/^[A-Za-z0-9._ ()+-]{1,200}\.exe$/i.test(file)) continue;
+    let pkgUrl;
+    try {
+      pkgUrl = raw.url ? new URL(String(raw.url)) : new URL(file, sourceUrl);
+    } catch {
+      continue;
+    }
+    if (!isAllowedUpdateUrl(pkgUrl.toString())) continue;
+    const sha = String(raw.sha256 || '').toLowerCase();
+    const sha256 = /^[a-f0-9]{64}$/.test(sha) ? sha : null;
+    const sizeNum = Number(raw.size);
+    const size = Number.isFinite(sizeNum) && sizeNum > 0 ? sizeNum : null;
+    seen.add(appId);
+    apps.push({
+      appId,
+      name: String(raw.name || '').trim().slice(0, 80) || appId,
+      version,
+      file,
+      url: pkgUrl.toString(),
+      sha256,
+      size,
+    });
+  }
+  if (!apps.length && data.apps.length > 0) return { ok: false, error: 'Keine gültigen Einträge im Manifest.' };
+  const generatedAt = Number(data.generatedAt);
+  return { ok: true, generatedAt: Number.isFinite(generatedAt) ? generatedAt : null, apps };
+}
+
+/**
+ * Entscheidet, ob ein Cloud-Eintrag als Paket angeboten wird: nur mit SHA-256-Prüfsumme und nur,
+ * wenn er neuer ist als das lokale Angebot (oder lokal gar kein Paket vorhanden ist).
+ */
+function chooseCloudOffer(entry, localLatestVersion, localAvailable) {
+  if (!entry || typeof entry !== 'object') return null;
+  if (!/^[a-f0-9]{64}$/.test(String(entry.sha256 || '').toLowerCase())) return null;
+  const cmp = compareVersions(entry.version, localLatestVersion || '0.0.0');
+  return cmp > 0 || (!localAvailable && cmp >= 0) ? entry : null;
 }
 
 /** Verzeichnisse, die ein erweiterter Laufwerksscan nie betritt. */
@@ -212,6 +282,9 @@ module.exports = {
   checksumFor,
   rollbackCandidates,
   batchUpdateTargets,
+  isAllowedUpdateUrl,
+  parseUpdateManifest,
+  chooseCloudOffer,
   shouldSkipDir,
   SKIP_DIR_NAMES,
 };

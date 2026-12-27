@@ -24,7 +24,7 @@ Statusangaben:
 | Dokumentenschutz AES-256-GCM/PBKDF2 (`secure.ts`) | Vollständig | Unit-Tests (NeroText/NeroNotizen) |
 | Benachrichtigungen (System + in-App) | Teilweise | in Launcher/Apps implementiert; System-Notification nicht automatisiert geprüft |
 | Geräteverwaltung | Teilweise | Geräteinfo im Launcher; keine geräteübergreifende Synchronisation |
-| Update-Engine, Discovery, Backup | Teilweise | im Launcher umgesetzt; Updates nur aus lokalem Ordner, kein Online-Download |
+| Update-Engine, Discovery, Backup | Teilweise | im Launcher umgesetzt; Updates aus lokalem Ordner oder optionaler Cloud-Quelle (HTTPS, SHA-256-Pflicht) |
 | Gemeinsame Bearbeitung / Echtzeit-Kollaboration | Geplant | nicht umgesetzt (Offline-Prinzip) |
 | Cloud-Konto, Telemetrie, kostenpflichtige APIs | Nicht unterstützt | bewusst ausgeschlossen |
 
@@ -39,7 +39,7 @@ Statusangaben:
 | Programmverwaltung (Installieren, Starten, Schließen, Aktualisieren, Reparieren, Deinstallieren, Pfad wählen) | Vollständig | End-to-End-Suite: Installation, Start, Fenster, Schließen, Deinstallation je Programm; Reparatur/Aktualisieren gleicher Mechanismus, in dieser Suite nicht enthalten |
 | „Im Ordner zeigen“ / „Beenden erzwingen“ | Teilweise | implementiert, nicht automatisiert geprüft |
 | Spiele & Programme (hinzufügen, bearbeiten, Favorit, starten, schließen, entfernen) | Vollständig | End-to-End-Suite (14 Prüfungen) |
-| Spiele & Programme: **PC scannen** (installierte Programme und Spiele finden und übernehmen) | Vollständig (nicht visuell geprüft) | `app-scan.cjs`: Startmenü-, Desktop-Verknüpfungen und Registry (Anzeigename/Icon-Pfad); Filter für Deinstaller, Setup/Update, Windows-Bordwerkzeuge und System-Apps; Spiel-Erkennung über Launcher-Ordner. 11 Unit-Tests (Scan + Dialog-Logik); im verpackten Launcher per IPC getestet (21 Prüfungen: 61 Einträge in ~1,7 s, Sammelübernahme, Duplikat-Schutz, Testeinträge entfernt). Dialog nicht angesehen; Aufnahme aus dem Startmenü nur, nicht von Start-Kachel-Apps (UWP/MSIX) |
+| Spiele & Programme: **PC scannen** (installierte Programme und Spiele finden und übernehmen) | Vollständig (nicht visuell geprüft) | `app-scan.cjs`: Startmenü-, Desktop-Verknüpfungen, Registry (Anzeigename/Icon-Pfad) und Steam-Bibliotheken (`libraryfolders.vdf`, `appmanifest_*.acf`); Filter für Deinstaller, Setup/Update, Windows-Bordwerkzeuge und System-Apps; Spiel-Erkennung über Launcher-Ordner. 15 Unit-Tests (Scan + Dialog-Logik); echter Scan auf diesem PC: 109 Funde, davon 48 Steam-Spiele; IPC-Test (Electron-Stub): Steam-Felder, Sammelübernahme, Duplikat-Schutz. Steam-Start/-Schließen mit echtem laufendem Spiel nicht geprüft; Dialog nicht angesehen; Aufnahme aus dem Startmenü nur, nicht von Start-Kachel-Apps (UWP/MSIX) |
 | Projekte: Verlauf, Favoriten, entfernen, löschen, Filter | Vollständig (nicht visuell geprüft) | Shared-Verlauf; Öffnen per `--open/--recent`; nicht mit echten App-Dateien durchgeklickt |
 | Dateisuche im Nero-Ordner | Vollständig | Suite: Testdateien gefunden und zugeordnet, Backups ausgeschlossen |
 | Backup erstellen/wiederherstellen (ersetzend) | Vollständig | Suite (9 Prüfungen) |
@@ -55,7 +55,8 @@ Statusangaben:
 | **Update-Center:** Rollback auf frühere Version | Teilweise | Kandidatenfindung (nur ältere Versionen, Unit-Test) + Validierung + Prüfsumme getestet; echte Rückstufung nicht im Smoke (würde installierte Version ändern) |
 | **Update-Center:** Launcher-Selbstupdate | Teilweise | öffnet den neuesten Installer nach Prüfsummenprüfung; Smoke: „bereits aktuell“ (kein Installer geöffnet); Installation selbst nicht automatisiert |
 | **Update-Center:** automatische Prüfung täglich/wöchentlich, optional Auto-Installation | Teilweise | implementiert, inaktiv bei „manuell“, Launcher wird nie automatisch ersetzt (Unit-Test); nicht über Zeitsprung getestet |
-| **Update-Center:** Online-Download mit Wiederaufnahme | Geplant | nicht umgesetzt (Offline-Prinzip; Pakete aus lokalem Release-Ordner) |
+| **Update-Center:** Cloud-Update-Quelle (`updates.json` per HTTPS) | Vollständig (nicht mit echtem Cloud-Anbieter geprüft) | „Für Cloud vorbereiten“ erzeugt Ordner mit Installern, `updates.json` und Prüfsummen; Manifest-Prüfung, Cache, Download mit SHA-256-Pflicht und Selbst-Update per IPC-Test gegen lokalen HTTP-Server geprüft (27 Prüfungen inkl. Prüfsummen-Abbruch und HTTP-404). Nur Nero-Programme und Launcher, nicht Android-APKs oder fremde Programme; kein echter Cloud-Speicher getestet |
+| **Update-Center:** Online-Download mit Wiederaufnahme | Geplant | nicht umgesetzt; Cloud-Pakete werden nur komplett geladen |
 | Einstellungen: Profil, Theme, Akzent, Startseite, Splash, Updateverhalten, Benachrichtigungen, Speicherorte, Datenschutz, Scan-Ordner, Backup-Plan | Vollständig | Smoke: `settings-set/get` inkl. Wiederherstellung und Ungültig-Prüfung |
 | Autostart mit Windows | Teilweise | `autostart-get/set` implementiert; Status im Smoke gelesen, Setzen nicht getestet (würde Registry ändern) |
 | Geräteübersicht | Vollständig | Smoke: Hostname, CPU-Kerne, RAM, Laufwerk, Pfade |

@@ -283,8 +283,12 @@ export default function SettingsPage({ ctx }: { ctx: LauncherCtx }) {
             </span>
           </label>
           <div className="n-small n-muted">
-            Letzte Prüfung: {config?.lastCheckedAt ? formatDate(config.lastCheckedAt) : 'noch nicht'} · Geprüft wird ausschließlich
-            der lokale Release-Ordner (keine Online-Downloads).
+            Letzte Prüfung: {config?.lastCheckedAt ? formatDate(config.lastCheckedAt) : 'noch nicht'} · Geprüft wird der lokale
+            Release-Ordner und – falls eingerichtet – die Cloud-Update-Quelle (im Update-Center einstellbar).
+          </div>
+          <div className="n-small n-muted">
+            Cloud-Update-Quelle:{' '}
+            {config?.updateSource ? <span className="n-mono">{config.updateSource}</span> : 'nicht eingerichtet'}
           </div>
           <button type="button" className="n-btn sm" onClick={() => ctx.navigate('updates')}>
             Update-Center öffnen
@@ -469,7 +473,10 @@ export default function SettingsPage({ ctx }: { ctx: LauncherCtx }) {
           <SectionHead icon={<Lock size={16} />} title="Datenschutz" />
           <ul className="notes-list">
             <li>Alle Daten bleiben lokal auf diesem Computer. Es gibt keine Cloud-Pflicht, kein Konto und keine Telemetrie.</li>
-            <li>Der Launcher öffnet keine Netzwerkverbindungen. Updates stammen aus dem lokalen Release-Ordner.</li>
+            <li>
+              Der Launcher öffnet nur dann Netzwerkverbindungen, wenn du eine Cloud-Update-Quelle einträgst. Sonst stammen Updates
+              ausschließlich aus dem lokalen Release-Ordner.
+            </li>
             <li>Die PC-Erkennung liest nur Dateinamen, Größen und Windows-Versionsinformationen – keine Dokumentinhalte.</li>
             <li>Eigene Starts führt der Launcher nur nach deinem Klick aus; unbekannte Dateien werden nie automatisch gestartet.</li>
             <li>Update-Verlauf und Einstellungen liegen unter <span className="n-mono">%APPDATA%/NeroEcosystem</span> und lassen sich per Backup sichern.</li>

@@ -41,6 +41,9 @@ export interface ExtraItem {
   exists: boolean;
   runnable: boolean;
   running: boolean;
+  /** Bei Steam-Spielen: Steam-App-ID und Spielordner (Prozesserkennung). */
+  steamAppId?: string;
+  installDir?: string;
 }
 
 export interface ExtraInput {
@@ -49,6 +52,8 @@ export interface ExtraInput {
   args?: string;
   kind?: ExtraKind;
   favorite?: boolean;
+  steamAppId?: string;
+  installDir?: string;
 }
 
 export interface ExtraPatch {
@@ -86,6 +91,8 @@ export interface LauncherConfig {
   splash: boolean;
   startPage: 'home' | 'apps' | 'updates' | 'discovery' | 'projects' | 'extras' | 'backup';
   updateCheck: 'manual' | 'daily' | 'weekly';
+  /** HTTPS-Adresse einer updates.json in einer Cloud (leer = nur lokaler Release-Ordner). */
+  updateSource: string;
   autoInstall: boolean;
   lastCheckedAt: number | null;
   autoBackup: boolean;
@@ -213,6 +220,9 @@ export interface UpdateApp {
   installerVersion: string | null;
   portable: boolean;
   installerAvailable: boolean;
+  /** Das Paket kommt aus der Cloud-Quelle und wird vor der Installation geladen. */
+  packageFromCloud?: boolean;
+  cloud?: CloudUpdatePackage | null;
   state: 'update' | 'current' | 'install' | 'not-installed' | 'no-package' | 'portable';
   updateAvailable: boolean;
   installAvailable: boolean;
@@ -235,6 +245,23 @@ export interface UpdateLogEntry {
   message: string;
 }
 
+export interface CloudUpdatePackage {
+  version: string;
+  file: string;
+  url: string;
+  sha256: string | null;
+  size: number | null;
+}
+
+export interface CloudSourceState {
+  configured: boolean;
+  url: string;
+  fetchedAt: number | null;
+  generatedAt: number | null;
+  error: string | null;
+  appCount: number;
+}
+
 export interface UpdateCenter {
   ok: boolean;
   generatedAt: number;
@@ -244,6 +271,7 @@ export interface UpdateCenter {
   apps: UpdateApp[];
   history: UpdateLogEntry[];
   schedule: { check: 'manual' | 'daily' | 'weekly'; autoInstall: boolean; lastCheckedAt: number | null };
+  cloud: CloudSourceState;
   pendingUpdates: number;
   installableCount: number;
 }
@@ -452,6 +480,8 @@ export interface ScanApp {
   folder: string;
   publisher: string;
   already: boolean;
+  steamAppId?: string;
+  installDir?: string;
 }
 
 export interface ScanAppsResult {
@@ -661,9 +691,15 @@ export async function loadUpdateCenter(): Promise<UpdateCenter | null> {
   }
 }
 
-export async function checkUpdates(force = true, auto = false): Promise<{ ok: boolean; due?: boolean; pendingUpdates?: number; updated?: { appId: string; ok: boolean; message: string }[]; message?: string; error?: string }> {
+export async function checkUpdates(force = true, auto = false): Promise<{ ok: boolean; due?: boolean; pendingUpdates?: number; updated?: { appId: string; ok: boolean; message: string }[]; cloud?: { ok: boolean; error: string | null; apps: number } | null; message?: string; error?: string }> {
   if (!host.isDesktop) return { ok: false, error: 'Nur unter Windows verfügbar.' };
-  return host.admin('nero:launcher:update-check', { force, auto }) as Promise<{ ok: boolean; due?: boolean; pendingUpdates?: number; updated?: { appId: string; ok: boolean; message: string }[]; message?: string; error?: string }>;
+  return host.admin('nero:launcher:update-check', { force, auto }) as Promise<{ ok: boolean; due?: boolean; pendingUpdates?: number; updated?: { appId: string; ok: boolean; message: string }[]; cloud?: { ok: boolean; error: string | null; apps: number } | null; message?: string; error?: string }>;
+}
+
+/** Erstellt den Ordner Cloud-Updates mit neuesten Installern und updates.json. */
+export async function exportUpdateCloud(): Promise<ActionResult & { dir?: string; count?: number }> {
+  if (!host.isDesktop) return { ok: false, error: 'Nur unter Windows verfügbar.' };
+  return host.admin('nero:launcher:update-export') as Promise<ActionResult & { dir?: string; count?: number }>;
 }
 
 export async function updateAll(): Promise<{ ok: boolean; results: { appId: string; name?: string; ok: boolean; message: string }[]; message?: string; error?: string }> {

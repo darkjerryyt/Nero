@@ -6,8 +6,10 @@ import {
   ChevronDown,
   ChevronUp,
   Clock,
+  Cloud,
   Download,
   FolderOpen,
+  FolderUp,
   History,
   Info,
   RefreshCw,
@@ -33,7 +35,7 @@ function stateBadge(app: UpdateApp): { label: string; cls: string } {
     case 'portable':
       return { label: 'Portabel – nicht installiert', cls: 'warn' };
     case 'no-package':
-      return { label: 'Kein Paket im Release-Ordner', cls: '' };
+      return { label: 'Kein Paket verfügbar', cls: '' };
     default:
       return { label: 'Nicht installiert', cls: '' };
   }
@@ -90,6 +92,13 @@ export default function UpdatesPage({ ctx }: { ctx: LauncherCtx }) {
   const [rollbackTarget, setRollbackTarget] = useState<{ app: UpdateApp; file: string; version: string } | null>(null);
   const [openHistory, setOpenHistory] = useState<Record<string, boolean>>({});
   const [message, setMessage] = useState<string | null>(null);
+  const [sourceInput, setSourceInput] = useState(ctx.config?.updateSource || '');
+  const [savingSource, setSavingSource] = useState(false);
+  const [exporting, setExporting] = useState(false);
+
+  useEffect(() => {
+    setSourceInput(ctx.config?.updateSource || '');
+  }, [ctx.config?.updateSource]);
 
   const load = useCallback(async () => {
     if (!host.isDesktop) {
@@ -129,7 +138,9 @@ export default function UpdatesPage({ ctx }: { ctx: LauncherCtx }) {
         const parts: string[] = [];
         if (res.pendingUpdates) parts.push(`${res.pendingUpdates} Programm-Update(s) verfügbar.`);
         if (selfApp) parts.push(`Launcher-Update auf ${selfApp.latestVersion} verfügbar (Installer öffnen).`);
-        const text = res.message || (parts.length ? parts.join(' ') : 'Alle Programme und der Launcher sind aktuell.');
+        if (res.cloud && res.cloud.ok) parts.push(`Cloud-Quelle: ${res.cloud.apps} Eintrag/Einträge.`);
+        if (res.message) parts.unshift(res.message);
+        const text = parts.length ? parts.join(' ') : 'Alle Programme und der Launcher sind aktuell.';
         setMessage(text);
         ctx.toast(text, 'ok');
         await reloadAll();
@@ -138,6 +149,33 @@ export default function UpdatesPage({ ctx }: { ctx: LauncherCtx }) {
       ctx.toast(e instanceof Error ? e.message : String(e), 'err');
     } finally {
       setBusy(null);
+    }
+  }
+
+  async function saveSource() {
+    setSavingSource(true);
+    try {
+      const ok = await ctx.persistConfig({ updateSource: sourceInput.trim() });
+      if (!ok) return;
+      await checkNow();
+    } finally {
+      setSavingSource(false);
+    }
+  }
+
+  async function prepareCloud() {
+    setExporting(true);
+    try {
+      const res = await api.exportUpdateCloud();
+      if (!res.ok) {
+        ctx.toast(res.error || 'Export fehlgeschlagen.', 'err');
+        return;
+      }
+      const text = res.message || `Cloud-Ordner vorbereitet: ${res.dir || ''}`;
+      setMessage(text);
+      ctx.toast(text, 'ok');
+    } finally {
+      setExporting(false);
     }
   }
 
@@ -291,6 +329,21 @@ export default function UpdatesPage({ ctx }: { ctx: LauncherCtx }) {
           </div>
         </div>
         <div className="updates-meta-item">
+          <Cloud size={15} />
+          <div>
+            <span className="meta-label">Cloud-Update-Quelle</span>
+            <span className="n-small">
+              {center?.cloud.configured
+                ? center.cloud.error
+                  ? `Fehler: ${center.cloud.error}`
+                  : center.cloud.fetchedAt
+                    ? `${center.cloud.appCount} Eintrag/Einträge · zuletzt ${formatDate(center.cloud.fetchedAt)}`
+                    : 'Eingerichtet – noch nicht abgerufen'
+                : 'Nicht eingerichtet – nur lokaler Release-Ordner'}
+            </span>
+          </div>
+        </div>
+        <div className="updates-meta-item">
           <Clock size={15} />
           <div>
             <span className="meta-label">Letzte Prüfung</span>
@@ -327,9 +380,10 @@ export default function UpdatesPage({ ctx }: { ctx: LauncherCtx }) {
                 const installedLabel = app.installedVersion ? shortVersion(app.installedVersion) : null;
                 const ver = verify[app.appId];
                 const hasInstaller = app.installerAvailable;
+                const hasPackage = hasInstaller || !!app.packageFromCloud;
                 const showUpdateAction = isSelf
-                  ? versionsDiffer(app.installedVersion, app.latestVersion) && hasInstaller
-                  : app.state === 'update' || app.state === 'install' || (app.state === 'portable' && hasInstaller);
+                  ? versionsDiffer(app.installedVersion, app.latestVersion) && hasPackage
+                  : app.state === 'update' || app.state === 'install' || (app.state === 'portable' && hasPackage);
                 const historyOpen = !!openHistory[app.appId];
                 return (
                   <article key={app.appId} className={`n-panel update-card ${app.updateAvailable ? 'has-update' : ''}`}>
@@ -340,6 +394,7 @@ export default function UpdatesPage({ ctx }: { ctx: LauncherCtx }) {
                           <strong>{app.name}</strong>
                           {isSelf && <span className="n-badge ok">Launcher</span>}
                           <span className={`n-badge ${badge.cls}`}>{badge.label}</span>
+                          {app.packageFromCloud && <span className="n-badge warn">Cloud-Paket</span>}
                           {app.running && <span className="n-badge ok">Läuft</span>}
                         </div>
                         <div className="n-small n-muted">{app.description}</div>
@@ -383,6 +438,7 @@ export default function UpdatesPage({ ctx }: { ctx: LauncherCtx }) {
                         <span className="meta-label">Status</span>
                         <span className="n-small">
                           {app.source === 'none' ? 'Nicht installiert' : `Quelle: ${app.source}`}
+                          {app.packageFromCloud ? ' · Paket aus Cloud-Quelle' : ''}
                           {app.rollback.length > 0 ? ` · ${app.rollback.length} Rollback-Version(en)` : ''}
                         </span>
                       </div>
@@ -393,8 +449,14 @@ export default function UpdatesPage({ ctx }: { ctx: LauncherCtx }) {
                         <button
                           type="button"
                           className={`n-btn ${app.updateAvailable || app.state === 'install' || isSelf ? 'primary' : ''}`}
-                          disabled={busy !== null || (!!app.running && !isSelf) || (!hasInstaller && !isSelf)}
-                          title={app.running ? 'Bitte zuerst das Programm schließen' : ''}
+                          disabled={busy !== null || (!!app.running && !isSelf) || !hasPackage}
+                          title={
+                            app.running
+                              ? 'Bitte zuerst das Programm schließen'
+                              : app.packageFromCloud
+                                ? 'Paket wird aus der Cloud geladen und mit SHA-256 geprüft'
+                                : ''
+                          }
                           onClick={() => void updateOne(app)}
                         >
                           {busy === `self:${app.appId}` || ctx.busyKey?.endsWith(`:${app.appId}`) ? (
@@ -411,7 +473,7 @@ export default function UpdatesPage({ ctx }: { ctx: LauncherCtx }) {
                               : 'Update installieren'}
                         </button>
                       )}
-                      {hasInstaller && (
+                      {hasInstaller && !app.packageFromCloud && (
                         <button type="button" className="n-btn sm" disabled={busy !== null} onClick={() => void runVerify(app)}>
                           {busy === `verify:${app.appId}` ? <RefreshCw size={13} className="n-spin" /> : <ShieldCheck size={13} />} Prüfsumme prüfen
                         </button>
@@ -510,9 +572,29 @@ export default function UpdatesPage({ ctx }: { ctx: LauncherCtx }) {
                   </span>
                 </span>
               </label>
+              <div className="field">
+                <span>Cloud-Update-Quelle (Adresse der updates.json, HTTPS)</span>
+                <input
+                  className="n-input n-mono"
+                  placeholder="https://…/updates.json"
+                  value={sourceInput}
+                  onChange={(e) => setSourceInput(e.target.value)}
+                  spellCheck={false}
+                />
+              </div>
+              <div className="row-actions">
+                <button type="button" className="n-btn sm" disabled={savingSource || busy !== null} onClick={() => void saveSource()}>
+                  {savingSource ? <RefreshCw size={13} className="n-spin" /> : null} Quelle speichern & prüfen
+                </button>
+                <button type="button" className="n-btn ghost sm" disabled={exporting} onClick={() => void prepareCloud()}>
+                  {exporting ? <RefreshCw size={13} className="n-spin" /> : <FolderUp size={13} />} Für Cloud vorbereiten
+                </button>
+              </div>
               <div className="n-small n-muted">
-                Geprüft wird ausschließlich der lokale Release-Ordner – keine Online-Downloads. Die Prüfung läuft beim Start des
-                Launchers, wenn sie fällig ist.
+                „Für Cloud vorbereiten“ legt unter <span className="n-mono">Dokumente/NeroEcosystem/Cloud-Updates</span> die neuesten
+                Installer, die <span className="n-mono">updates.json</span> und die Prüfsummen ab. Lade diesen Ordner zu deiner Cloud
+                hoch und trage die Adresse der updates.json hier ein. Geprüft wird der lokale Release-Ordner und – falls
+                eingerichtet – die Cloud-Quelle.
               </div>
             </section>
 
@@ -537,7 +619,7 @@ export default function UpdatesPage({ ctx }: { ctx: LauncherCtx }) {
               <li>Updates werden als Windows-Installer im Silent-Modus ausgeführt; vorhandene Projekte, Einstellungen und der Verlauf bleiben erhalten.</li>
               <li>Rollback-Kandidaten sind frühere Installer im Release-Ordner (z. B. Version 1.0.0). Der Launcher selbst nutzt seinen Installer als eigenes Update.</li>
               <li>„Alle aktualisieren“ aktualisiert die Programme, nicht den laufenden Launcher – dafür gibt es den separaten Launcher-Installer.</li>
-              <li>Online-Downloads mit Wiederaufnahme sind nicht Bestandteil dieser Offline-Version.</li>
+              <li>Cloud-Pakete werden nur mit passender SHA-256-Prüfsumme aus der updates.json geladen und installiert. Downloads werden nicht fortgesetzt, wenn die Verbindung abbricht.</li>
             </ul>
           </section>
         </>

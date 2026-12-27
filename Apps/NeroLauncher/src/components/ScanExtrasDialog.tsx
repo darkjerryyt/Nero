@@ -53,15 +53,15 @@ export default function ScanExtrasDialog({
       <div className="scan-extras">
         {state.status === 'scanning' && (
           <div className="loading-line">
-            <RefreshCw size={15} className="n-spin" /> Startmenü, Desktop und Windows-Registry werden durchsucht …
+            <RefreshCw size={15} className="n-spin" /> Startmenü, Desktop, Windows-Registry und Steam-Bibliotheken werden durchsucht …
           </div>
         )}
         {state.status === 'error' && <div className="n-small err-text">{state.error || 'Scan fehlgeschlagen.'}</div>}
         {state.status === 'done' && (
           <>
             <div className="n-small n-muted">
-              {state.apps.length} Programme und Spiele gefunden ({state.durationMs} ms). Der Scan liest nur Verknüpfungen und
-              Registrierung; nichts wird gestartet oder verändert.
+              {state.apps.length} Programme und Spiele gefunden ({state.durationMs} ms). Der Scan liest nur Verknüpfungen,
+              Registrierung und Steam-Bibliotheksdateien; nichts wird gestartet oder verändert.
             </div>
             {state.errors.length > 0 && <div className="n-small n-muted">Hinweise: {state.errors.join(' · ')}</div>}
             {state.apps.length === 0 ? (
@@ -111,7 +111,7 @@ export default function ScanExtrasDialog({
                               {already && <span className="n-badge ok">Bereits vorhanden</span>}
                             </span>
                             <span className="n-small n-muted n-mono scan-extras-path" title={a.target}>
-                              {a.target}
+                              {a.installDir || a.target}
                             </span>
                             <span className="n-small n-muted">
                               {a.source}

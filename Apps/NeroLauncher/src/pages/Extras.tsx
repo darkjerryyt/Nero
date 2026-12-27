@@ -63,10 +63,10 @@ export default function ExtrasPage({ ctx }: { ctx: LauncherCtx }) {
                   <Star size={14} fill={ex.favorite ? 'currentColor' : 'none'} />
                 </button>
               </div>
-              <div className="extra-path n-mono n-small" title={ex.path}>
-                {ex.path}
+              <div className="extra-path n-mono n-small" title={ex.installDir || ex.path}>
+                {ex.steamAppId ? `Steam-Spiel · App ${ex.steamAppId}${ex.installDir ? ` · ${ex.installDir}` : ''}` : ex.path}
               </div>
-              {ex.args && <div className="n-small n-muted extra-args">Argumente: {ex.args}</div>}
+              {ex.args && !ex.steamAppId && <div className="n-small n-muted extra-args">Argumente: {ex.args}</div>}
               {ex.running && <span className="n-badge ok">Läuft</span>}
               <div className="extra-actions">
                 <button type="button" className="n-btn primary sm" disabled={!!ex.running} onClick={() => ctx.launchExtra(ex)}>
@@ -78,7 +78,7 @@ export default function ExtrasPage({ ctx }: { ctx: LauncherCtx }) {
                   </button>
                 )}
                 <span className="n-grow" />
-                <button type="button" className="n-btn icon ghost sm" title="Im Ordner zeigen" onClick={() => ctx.revealPath(ex.path)}>
+                <button type="button" className="n-btn icon ghost sm" title="Im Ordner zeigen" onClick={() => ctx.revealExtra(ex)}>
                   <FolderOpen size={14} />
                 </button>
                 <button type="button" className="n-btn icon ghost sm" title="Bearbeiten" onClick={() => ctx.openEditExtra(ex)}>

@@ -139,7 +139,7 @@ function Splash({ leaving, onDismiss }: { leaving: boolean; onDismiss: () => voi
         <div className="splash-bar">
           <span />
         </div>
-        <div className="splash-version">Launcher 2.0.0 · lokal &amp; offline</div>
+        <div className="splash-version">Launcher 2.0.0 · lokal · Cloud-Updates optional</div>
       </div>
     </div>
   );
@@ -582,7 +582,14 @@ export default function App() {
     }
     setScanExtras((prev) => (prev ? { ...prev, busy: true } : prev));
     const res = await api.addExtras(
-      chosen.map((a) => ({ path: a.target, name: a.name, args: a.args, kind: a.kind })),
+      chosen.map((a) => ({
+        path: a.target,
+        name: a.name,
+        args: a.args,
+        kind: a.kind,
+        ...(a.steamAppId ? { steamAppId: a.steamAppId } : {}),
+        ...(a.installDir ? { installDir: a.installDir } : {}),
+      })),
     );
     setScanExtras((prev) => (prev ? { ...prev, busy: false } : prev));
     if (!res.ok) {
@@ -767,6 +774,10 @@ export default function App() {
     askClearRecents,
     openFile: (f) => void handleOpenFile(f),
     revealPath: (p) => void openPathFolder(p),
+    revealExtra: (ex) => void (async () => {
+      const res = await api.revealExtra(ex.id);
+      if (!res.ok) toast(res.error || 'Pfad nicht gefunden.', 'warn');
+    })(),
     updateExtraItem: (id, patch) => void handleExtraPatch(id, patch),
     launchExtra: (ex) => void handleLaunchExtra(ex),
     closeExtra: (ex) => void handleCloseExtra(ex),
@@ -1017,7 +1028,7 @@ export default function App() {
               <span className="profile-avatar">{initials}</span>
               <span className="sidebar-profile-text">
                 <strong>{settings.userName || 'Lokales Profil'}</strong>
-                <span>Alle Einstellungen · offline</span>
+                <span>Alle Einstellungen</span>
               </span>
               <ChevronRight size={15} />
             </button>
@@ -1083,7 +1094,7 @@ export default function App() {
               <span className="status-dot ok" /> Nero Launcher {shortVersion(launcherVersion)}
             </span>
             <span className="statusbar-item n-muted">
-              {platformLabel} · lokal &amp; offline
+              {platformLabel} · lokal{config?.updateSource ? ' · Cloud-Quelle aktiv' : ''}
               {config ? ` · Updates: ${config.updateCheck === 'manual' ? 'manuell' : config.updateCheck === 'daily' ? 'täglich' : 'wöchentlich'}` : ''}
             </span>
             <span className="grow" />

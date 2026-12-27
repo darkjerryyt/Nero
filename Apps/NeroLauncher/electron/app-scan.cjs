@@ -62,6 +62,10 @@ const SKIP_DISPLAY_NAME = /^(microsoft edge(\s|$)|windows software development k
 /** Hinweise auf Spiele in Name, Pfad, Ordner oder Hersteller. */
 const GAME_HINT = /steam|epic games|gog|ubisoft|battle\.net|riot|overwolf|rockstar|xboxgames|game|spiel|xbox|ea app|origin|games/i;
 
+/** Steam-Werkzeuge, die keine Spiele sind (Redistributables, Runtimes, VR). */
+const STEAM_SKIP_IDS = new Set(['228980', '1070560', '1391110', '1628350', '2180100', '1887720', '250820']);
+const STEAM_SKIP_NAME = /^(steamworks common redistributables|steam linux runtime|proton\b|steamvr\b|steam vr\b|steam link\b|steam controller\b)/i;
+
 /* ------------------------- Hilfsfunktionen ------------------------- */
 
 function normPath(p) {
@@ -107,7 +111,7 @@ function classify(c) {
   if (NOISE_NAME.test(c.name) || NOISE_NAME.test(base)) return null;
   if (NOISE_SUFFIX.test(c.name) || NOISE_SUFFIX.test(base)) return null;
   if (SKIP_DISPLAY_NAME.test(c.name)) return null;
-  const isGame = GAME_HINT.test(`${c.name} ${target} ${folder} ${c.publisher}`);
+  const isGame = !!c.steamAppId || GAME_HINT.test(`${c.name} ${target} ${folder} ${c.publisher}`);
   return { ...c, kind: isGame ? 'game' : 'program' };
 }
 
@@ -120,6 +124,8 @@ function filterCandidates(rawEntries, limit = LIMIT) {
     const target = String(raw.target || '').trim();
     if (!/^[a-z]:\\/i.test(target) && !/^\\\\/.test(target)) continue;
     if (!/\.exe$/i.test(target)) continue;
+    const steamAppId = /^\d{1,10}$/.test(String(raw.steamAppId || '')) ? String(raw.steamAppId) : '';
+    const installDir = cleanText(raw.installDir, 400);
     const candidate = classify({
       name: cleanText(raw.name, 120) || path.basename(target).replace(/\.exe$/i, ''),
       target,
@@ -127,6 +133,8 @@ function filterCandidates(rawEntries, limit = LIMIT) {
       source: cleanText(raw.source, 40) || 'scan',
       folder: cleanText(raw.folder, 120).replace(/^\\+|\\+$/g, ''),
       publisher: cleanText(raw.publisher, 120),
+      ...(steamAppId ? { steamAppId } : {}),
+      ...(steamAppId && installDir ? { installDir } : {}),
     });
     if (!candidate) continue;
     const key = keyOf(candidate.target, candidate.args);
@@ -198,6 +206,112 @@ function readShortcuts(dirs) {
   return parseJsonArray(powershell(script, 45000)).filter((x) => x && typeof x.lnk === 'string');
 }
 
+/** Steam-Bibliotheksordner aus libraryfolders.vdf („path“ oder alte Form „1“) plus Steam-Ordner selbst. */
+function steamLibraryDirs(vdfText, steamRoot) {
+  const out = [];
+  const add = (value) => {
+    if (!value) return;
+    const dir = String(value).replace(/\\\\/g, '\\').replace(/\//g, '\\').trim().replace(/\\+$/, '');
+    if (!/^[a-z]:\\/i.test(dir) && !/^\\\\/.test(dir)) return;
+    if (out.some((x) => x.toLowerCase() === dir.toLowerCase())) return;
+    out.push(dir);
+  };
+  add(steamRoot);
+  for (const m of String(vdfText || '').matchAll(/"(path|\d+)"\s+"([^"]+)"/gi)) add(m[2]);
+  return out;
+}
+
+/** Liest ein Steam-App-Manifest (appmanifest_*.acf): App-ID, Name und Installationsordner. */
+function parseSteamManifest(text) {
+  const fields = {};
+  for (const m of String(text || '').matchAll(/^\s*"([A-Za-z0-9_]+)"\s+"([^"]*)"/gm)) {
+    const k = m[1].toLowerCase();
+    if (!(k in fields)) fields[k] = m[2];
+  }
+  const appId = /^\d{1,10}$/.test(fields.appid || '') ? fields.appid : '';
+  const name = cleanText((fields.name || '').replace(/\\\\/g, '\\'), 120);
+  const installDir = (fields.installdir || '').replace(/\\\\/g, '\\').trim();
+  if (!appId || !name || !installDir) return null;
+  return { appId, name, installDir };
+}
+
+/** Steam-Installationsordner aus der Registry (Benutzer- oder Systeminstallation). */
+function readSteamRoot() {
+  if (!isWin) return '';
+  const out = powershell(
+    "$ErrorActionPreference='SilentlyContinue'; " +
+    "$a=(Get-ItemProperty 'HKCU:\\Software\\Valve\\Steam' -ErrorAction SilentlyContinue).SteamPath; " +
+    "$b=(Get-ItemProperty 'HKLM:\\SOFTWARE\\WOW6432Node\\Valve\\Steam' -ErrorAction SilentlyContinue).InstallPath; " +
+    'if($a){$a}; if($b -and $b -ne $a){$b}',
+    10000,
+  );
+  for (const line of out.split(/\r?\n/)) {
+    const p = line.trim().replace(/\//g, '\\').replace(/\\+$/, '');
+    if (/^[a-z]:\\/i.test(p)) return p;
+  }
+  return '';
+}
+
+/** Steam-Spiele aus allen Bibliotheken (Ziel: steam.exe mit „-applaunch <App-ID>“). */
+function readSteamGames(root) {
+  if (!root) return [];
+  const steamExe = path.join(root, 'steam.exe');
+  let steamExists = false;
+  try {
+    steamExists = fs.statSync(steamExe).isFile();
+  } catch {
+    steamExists = false;
+  }
+  if (!steamExists) return [];
+  let vdf = '';
+  for (const rel of ['steamapps/libraryfolders.vdf', 'config/libraryfolders.vdf']) {
+    try {
+      vdf = fs.readFileSync(path.join(root, rel), 'utf8');
+      if (vdf) break;
+    } catch {
+      /* nächste Datei versuchen */
+    }
+  }
+  const out = [];
+  for (const lib of steamLibraryDirs(vdf, root)) {
+    const appsDir = path.join(lib, 'steamapps');
+    let files = [];
+    try {
+      files = fs.readdirSync(appsDir).filter((f) => /^appmanifest_\d+\.acf$/i.test(f));
+    } catch {
+      continue;
+    }
+    for (const file of files) {
+      let text = '';
+      try {
+        text = fs.readFileSync(path.join(appsDir, file), 'utf8');
+      } catch {
+        continue;
+      }
+      const m = parseSteamManifest(text);
+      if (!m || STEAM_SKIP_IDS.has(m.appId) || STEAM_SKIP_NAME.test(m.name)) continue;
+      const installDir = path.join(appsDir, 'common', m.installDir);
+      try {
+        if (!fs.statSync(installDir).isDirectory()) continue;
+      } catch {
+        continue;
+      }
+      out.push({
+        name: m.name,
+        target: steamExe,
+        args: `-applaunch ${m.appId}`,
+        source: 'Steam',
+        folder: 'Steam',
+        publisher: 'Steam',
+        steamAppId: m.appId,
+        installDir,
+      });
+      if (out.length >= LIMIT) return out;
+    }
+  }
+  return out;
+}
+
 /** Programme aus Windows-Installationsinformationen (Registry). */
 function readRegistry() {
   if (!isWin) return [];
@@ -255,6 +369,12 @@ function scanApps() {
   } catch (e) {
     errors.push('Registry: ' + String((e && e.message) || e));
   }
+  try {
+    const steamRoot = readSteamRoot();
+    if (steamRoot) raw.push(...readSteamGames(steamRoot));
+  } catch (e) {
+    errors.push('Steam: ' + String((e && e.message) || e));
+  }
   const apps = filterCandidates(raw);
   return { ok: true, durationMs: Date.now() - started, count: apps.length, apps, errors };
 }
@@ -271,5 +391,8 @@ module.exports = {
   classify,
   filterCandidates,
   findExisting,
+  steamLibraryDirs,
+  parseSteamManifest,
+  readSteamGames,
   scanApps,
 };
