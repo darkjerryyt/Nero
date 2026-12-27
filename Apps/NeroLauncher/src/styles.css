@@ -3454,3 +3454,101 @@
     padding: 0 12px;
   }
 }
+
+/* NeroSwitch – Datei-Konverter                                         */
+.switch-drop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 26px 18px;
+  border: 1px dashed color-mix(in srgb, currentColor 30%, transparent);
+  border-radius: 14px;
+  cursor: pointer;
+  text-align: center;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+.switch-drop:hover,
+.switch-drop.drag {
+  border-color: var(--accent, #00ff00);
+  background: color-mix(in srgb, currentColor 4%, transparent);
+}
+.switch-list {
+  display: flex;
+  flex-direction: column;
+  padding: 4px 12px;
+}
+.switch-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 2px;
+  border-bottom: 1px solid color-mix(in srgb, currentColor 12%, transparent);
+  flex-wrap: wrap;
+}
+.switch-row:last-child {
+  border-bottom: 0;
+}
+.switch-icon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  background: color-mix(in srgb, currentColor 8%, transparent);
+  flex: none;
+}
+.switch-main {
+  flex: 1;
+  min-width: 220px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.switch-main strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+.switch-ok {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--ok, #22c55e);
+  flex-wrap: wrap;
+}
+.switch-err {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--danger, #ef4444);
+}
+.switch-path {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+.switch-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.switch-select {
+  background: color-mix(in srgb, currentColor 6%, transparent);
+  color: inherit;
+  border: 1px solid color-mix(in srgb, currentColor 22%, transparent);
+  border-radius: 8px;
+  padding: 5px 8px;
+  font-size: 12px;
+  max-width: 210px;
+}
+.switch-warn {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 4px;
+  color: var(--warn, #d97706);
+}

@@ -39,7 +39,8 @@ const discovery = require('../electron/discovery.cjs') as {
   ) => Record<string, unknown> | null;
   shouldSkipDir: (n: string) => boolean;
 };
-const launcherSelf = { id: 'nerolauncher', name: 'Nero Launcher', productName: 'NeroLauncher', version: '2.0.1', installer: 'NeroLauncher-Setup-2.0.1.exe' };
+const launcherPkg = require('../package.json') as { version: string };
+const launcherSelf = { id: 'nerolauncher', name: 'Nero Launcher', productName: 'NeroLauncher', version: launcherPkg.version, installer: `NeroLauncher-Setup-${launcherPkg.version}.exe` };
 const scannableManifest = [launcherSelf, ...manifest];
 const releaseNotes = require('../electron/release-notes.cjs') as Record<string, { version: string; date: string; title: string; notes: string[] }[]>;
 const toolsApps = require('../../../Tools/apps.json') as {
@@ -374,7 +375,7 @@ describe('Versionsstände 2.0', () => {
       expect(notes[0].version, app.id).toBe(app.version);
       expect(notes[0].notes.length, app.id).toBeGreaterThan(0);
     }
-    expect(releaseNotes.nerolauncher[0].version).toBe('2.0.1');
+    expect(releaseNotes.nerolauncher[0].version).toBe(launcherPkg.version);
   });
 
   it('enthält auch für den Launcher selbst ein Änderungsprotokoll', () => {

@@ -2356,5 +2356,98 @@ createNeroApp({
       results.sort((a, b) => b.updatedAt - a.updatedAt);
       return { results };
     });
+
+    /* ---------------- NeroSwitch: konvertierte Dateien speichern/öffnen ---------------- */
+
+    const switchDir = () => path.join(docsDir, 'NeroSwitch');
+    const switchSafeName = (name) => {
+      const base = path.basename(String(name || '')).replace(/[<>:"/\\|?*\x00-\x1f]/g, '_').trim();
+      if (!base) return '';
+      return base.length > 180 ? base.slice(base.length - 180) : base;
+    };
+    const switchDecode = (b64) => {
+      const s = String(b64 || '');
+      if (!s || s.length > 600 * 1024 * 1024) return null;
+      if (!/^[A-Za-z0-9+/]*={0,2}$/.test(s)) return null;
+      try {
+        return Buffer.from(s, 'base64');
+      } catch {
+        return null;
+      }
+    };
+    const switchUniquePath = (dir, name) => {
+      let candidate = path.join(dir, name);
+      if (!fs.existsSync(candidate)) return candidate;
+      const ext = path.extname(name);
+      const stem = name.slice(0, name.length - ext.length);
+      for (let i = 1; i < 10000; i += 1) {
+        candidate = path.join(dir, `${stem} (${i})${ext}`);
+        if (!fs.existsSync(candidate)) return candidate;
+      }
+      return path.join(dir, `${stem}-${Date.now()}${ext}`);
+    };
+
+    ipcMain.handle('nero:launcher:switch-save', async (_ev, payload) => {
+      try {
+        const p = payload || {};
+        const name = switchSafeName(p.name);
+        if (!name) return { ok: false, error: 'Ungültiger Dateiname.' };
+        const buf = switchDecode(p.dataBase64);
+        if (!buf || !buf.length) return { ok: false, error: 'Die konvertierte Datei ist leer oder beschädigt.' };
+        ensureDir(switchDir());
+        const ext = path.extname(name).slice(1).toLowerCase();
+        const res = await dialog.showSaveDialog({
+          title: 'Konvertierte Datei speichern',
+          defaultPath: path.join(switchDir(), name),
+          filters: ext ? [{ name: ext.toUpperCase(), extensions: [ext] }, { name: 'Alle Dateien', extensions: ['*'] }] : undefined,
+        });
+        if (res.canceled || !res.filePath) return { cancelled: true };
+        await fsp.writeFile(res.filePath, buf);
+        return { ok: true, path: res.filePath, name: path.basename(res.filePath), size: buf.length };
+      } catch (e) {
+        return { ok: false, error: e && e.message ? e.message : String(e) };
+      }
+    });
+
+    ipcMain.handle('nero:launcher:switch-save-many', async (_ev, payload) => {
+      try {
+        const list = Array.isArray(payload && payload.files) ? payload.files : [];
+        if (!list.length) return { ok: false, error: 'Keine konvertierten Dateien vorhanden.' };
+        ensureDir(switchDir());
+        const res = await dialog.showOpenDialog({
+          title: 'Zielordner für konvertierte Dateien wählen',
+          defaultPath: switchDir(),
+          properties: ['openDirectory', 'createDirectory'],
+        });
+        if (res.canceled || !res.filePaths.length) return { cancelled: true };
+        const dir = res.filePaths[0];
+        const saved = [];
+        for (const f of list) {
+          const name = switchSafeName(f && f.name);
+          const buf = switchDecode(f && f.dataBase64);
+          if (!name || !buf || !buf.length) return { ok: false, error: `Datei konnte nicht gespeichert werden: ${String(f && f.name)}` };
+          const target = switchUniquePath(dir, name);
+          await fsp.writeFile(target, buf);
+          saved.push({ name: path.basename(target), path: target, size: buf.length });
+        }
+        return { ok: true, dir, saved };
+      } catch (e) {
+        return { ok: false, error: e && e.message ? e.message : String(e) };
+      }
+    });
+
+    ipcMain.handle('nero:launcher:switch-open', async (_ev, payload) => {
+      const p = String((payload && payload.path) || '');
+      if (!p || !fs.existsSync(p) || !fs.statSync(p).isFile()) return { ok: false, error: 'Datei nicht gefunden.' };
+      const err = await shell.openPath(p);
+      return err ? { ok: false, error: err } : { ok: true };
+    });
+
+    ipcMain.handle('nero:launcher:switch-reveal', async (_ev, payload) => {
+      const p = String((payload && payload.path) || '');
+      if (!p || !fs.existsSync(p)) return { ok: false, error: 'Datei nicht gefunden.' };
+      shell.showItemInFolder(p);
+      return { ok: true };
+    });
   },
 });

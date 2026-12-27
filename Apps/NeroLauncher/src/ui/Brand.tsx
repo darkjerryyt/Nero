@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import {
   AppWindow,
   Archive,
+  ArrowRightLeft,
   Boxes,
   Clapperboard,
   FileSearch,
@@ -398,6 +399,7 @@ export const NAV_META: Record<string, { label: string; icon: ReactNode }> = {
   apps: { label: 'Programme', icon: <Boxes size={17} /> },
   discovery: { label: 'PC-Erkennung', icon: <FileSearch size={17} /> },
   updates: { label: 'Updates', icon: <RefreshCw size={17} /> },
+  switch: { label: 'NeroSwitch', icon: <ArrowRightLeft size={17} /> },
   projects: { label: 'Projekte', icon: <FolderKanban size={17} /> },
   extras: { label: 'Spiele & Programme', icon: <Gamepad2 size={17} /> },
   backup: { label: 'Backup', icon: <Archive size={17} /> },

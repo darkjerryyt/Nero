@@ -17,6 +17,7 @@ export type PageId =
   | 'app'
   | 'discovery'
   | 'updates'
+  | 'switch'
   | 'projects'
   | 'extras'
   | 'backup'

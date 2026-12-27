@@ -25,3 +25,4 @@ ceba24e37f51ae4b7c8e8f373a55b48a362303ca90ba600b53bfabdb3314efd1 *Windows/NeroTa
 83115c8a0957655383fc70537c32ebc6170872b06d3226cf92a7ceb0cef5a711 *Windows/NeroTabelle-Setup-2.0.0.exe
 27c50b90a726e3e087c7d24749ecaf72cab9ec1322a49f9b5df5bdb73e5cd6ce *Windows/NeroText-Setup-1.0.0.exe
 1a88872011bc5776f3ad55411d949ff0c0d6a68478ceee2c06bf1b80da1840a8 *Windows/NeroText-Setup-2.0.0.exe
+45f5c7b1a65fd148cf45d0c8f47312a75cdc8357d35358ef71a1bd10eb4b9327 *Windows/NeroLauncher-Setup-2.0.2.exe

@@ -1,4 +1,4 @@
-import { host } from '@nero/platform';
+import { bytesToBase64, host } from '@nero/platform';
 import { APPS, type AppDefinition } from './apps';
 
 export interface AppStatus extends AppDefinition {
@@ -731,6 +731,58 @@ export async function runSelfUpdate(): Promise<ActionResult & { upToDate?: boole
 }
 
 /** Meldet Download-/Installationsfortschritt aus dem Hauptprozess (nur Desktop). */
+/* ---------------- NeroSwitch (Datei-Konverter) ---------------- */
+
+export interface SwitchSaveResult extends ActionResult {
+  path?: string;
+  name?: string;
+  size?: number;
+}
+
+export interface SwitchSaveManyResult extends ActionResult {
+  dir?: string;
+  saved?: { name: string; path: string; size: number }[];
+}
+
+/** Speichert eine konvertierte Datei über den nativen Speichern-Dialog (Browser: Download). */
+export async function saveConvertedFile(name: string, data: Uint8Array): Promise<SwitchSaveResult> {
+  if (host.isDesktop) {
+    return host.admin('nero:launcher:switch-save', { name, dataBase64: bytesToBase64(data) }) as Promise<SwitchSaveResult>;
+  }
+  try {
+    const url = URL.createObjectURL(new Blob([data as unknown as BlobPart]));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+    return { ok: true, name, size: data.length };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : String(e) };
+  }
+}
+
+/** Speichert mehrere konvertierte Dateien in einen gewählten Ordner (nur Desktop). */
+export async function saveConvertedFiles(files: { name: string; data: Uint8Array }[]): Promise<SwitchSaveManyResult> {
+  if (!host.isDesktop) {
+    for (const f of files) await saveConvertedFile(f.name, f.data);
+    return { ok: true, saved: files.map((f) => ({ name: f.name, path: f.name, size: f.data.length })) };
+  }
+  return host.admin('nero:launcher:switch-save-many', {
+    files: files.map((f) => ({ name: f.name, dataBase64: bytesToBase64(f.data) })),
+  }) as Promise<SwitchSaveManyResult>;
+}
+
+export async function openConvertedFile(path: string): Promise<ActionResult> {
+  if (!host.isDesktop) return { ok: false, error: 'Öffnen ist nur unter Windows verfügbar.' };
+  return host.admin('nero:launcher:switch-open', { path }) as Promise<ActionResult>;
+}
+
+export async function revealConvertedFile(path: string): Promise<ActionResult> {
+  if (!host.isDesktop) return { ok: false, error: 'Nur unter Windows verfügbar.' };
+  return host.admin('nero:launcher:switch-reveal', { path }) as Promise<ActionResult>;
+}
+
 export function onUpdateProgress(callback: (progress: UpdateProgress) => void): () => void {
   if (!host.isDesktop) return () => undefined;
   const bridge = window.neroDesktop as unknown as { on?: (channel: string, cb: (data: unknown) => void) => () => void } | undefined;

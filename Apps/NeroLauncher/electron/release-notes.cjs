@@ -4,6 +4,17 @@
 module.exports = {
   nerolauncher: [
     {
+      version: '2.0.2',
+      date: 'Dezember 2026',
+      title: 'Nero Launcher 2.0.2 – NeroSwitch: Datei-Konverter im Launcher',
+      notes: [
+        'NeroSwitch wandelt Dateien direkt im Launcher um: .nerotext → .docx (Word), .nerotabelle → .xlsx (Excel), .neroslides → .pptx (PowerPoint), .neronotizen → .docx oder .html.',
+        'Dokumente (NeroText, DOCX, ODT, RTF, HTML, TXT, Markdown), Tabellen (NeroTabelle, XLSX, ODS, CSV, TSV, JSON, XML), Präsentationen (NeroSlides, PPTX) und Bilder (PNG, JPG, WebP, BMP, GIF → PNG, JPG, WebP) ineinander umwandeln.',
+        'Mehrere Dateien gleichzeitig, Ziehen und Ablegen, Speichern einzeln oder gesammelt in einen Ordner; Originale bleiben unverändert, gleiche Endung wird bytegenau kopiert.',
+        'Grenzen: Audio/Video, NeroCut, NeroPrint, NeroEdit und unbekannte Endungen werden abgelehnt; Textziele (TXT, MD, CSV) verlieren Layout.',
+      ],
+    },
+    {
       version: '2.0.1',
       date: 'Dezember 2026',
       title: 'Nero Launcher 2.0.1 – Suche & Sortierung, Cloud-Updates für alle Programme, Rollback aus der Cloud',

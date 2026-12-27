@@ -4,6 +4,7 @@ import {
   AppWindow,
   Archive,
   ArrowRight,
+  ArrowRightLeft,
   Boxes,
   CheckCircle2,
   ChevronRight,
@@ -61,6 +62,7 @@ import Dashboard from './pages/Dashboard';
 import { AppDetailPage, AppsPage } from './pages/Apps';
 import DiscoveryPage from './pages/Discovery';
 import UpdatesPage from './pages/Updates';
+import SwitchPage from './pages/Switch';
 import ProjectsPage from './pages/Projects';
 import ExtrasPage from './pages/Extras';
 import BackupPage from './pages/Backup';
@@ -107,6 +109,7 @@ const PALETTE_PAGES: { id: PageId; label: string; hint: string }[] = [
   { id: 'apps', label: 'Programme', hint: 'Installieren, starten, reparieren, deinstallieren' },
   { id: 'discovery', label: 'PC-Erkennung', hint: 'Vorhandene Nero-Programme und Projekte finden' },
   { id: 'updates', label: 'Update-Center', hint: 'Updates, Prüfsummen, Rollback, Verlauf' },
+  { id: 'switch', label: 'NeroSwitch', hint: 'Dateien umwandeln: Nero-Dateien als DOCX/XLSX/PPTX, Dokumente, Tabellen, Bilder' },
   { id: 'projects', label: 'Projekte', hint: 'Zuletzt verwendete Projekte und Dateisuche' },
   { id: 'extras', label: 'Spiele & Programme', hint: 'Eigene Starts verwalten' },
   { id: 'backup', label: 'Backup', hint: 'Sicherungen erstellen und wiederherstellen' },
@@ -139,7 +142,7 @@ function Splash({ leaving, onDismiss }: { leaving: boolean; onDismiss: () => voi
         <div className="splash-bar">
           <span />
         </div>
-        <div className="splash-version">Launcher 2.0.1 · lokal · Cloud-Updates optional</div>
+        <div className="splash-version">Launcher 2.0.2 · lokal · Cloud-Updates optional</div>
       </div>
     </div>
   );
@@ -939,7 +942,7 @@ export default function App() {
   const pendingUpdates = updates?.pendingUpdates ?? 0;
   const platformLabel = host.isDesktop ? 'Windows' : host.isAndroid ? 'Android' : 'Web-Vorschau';
   const initials = (settings.userName.trim().charAt(0) || 'N').toUpperCase();
-  const launcherVersion = apps.find((a) => a.id === 'nerolauncher')?.version || '2.0.1';
+  const launcherVersion = apps.find((a) => a.id === 'nerolauncher')?.version || '2.0.2';
 
   const navGroups: { title: string; items: { id: PageId; label: string; icon: React.ReactNode; badge?: string | number; accent?: boolean }[] }[] = [
     {
@@ -952,6 +955,7 @@ export default function App() {
         { id: 'apps', label: 'Programme', icon: NAV_META.apps.icon, badge: installedCount || undefined },
         { id: 'discovery', label: 'PC-Erkennung', icon: NAV_META.discovery.icon },
         { id: 'updates', label: 'Update-Center', icon: NAV_META.updates.icon, badge: pendingUpdates || undefined, accent: pendingUpdates > 0 },
+        { id: 'switch', label: 'NeroSwitch', icon: NAV_META.switch.icon },
         { id: 'projects', label: 'Projekte', icon: NAV_META.projects.icon, badge: recents.length || undefined },
         { id: 'extras', label: 'Spiele & Programme', icon: NAV_META.extras.icon, badge: extras.length || undefined },
         { id: 'backup', label: 'Backup', icon: NAV_META.backup.icon },
@@ -975,6 +979,8 @@ export default function App() {
         return <DiscoveryPage ctx={ctx} />;
       case 'updates':
         return <UpdatesPage ctx={ctx} />;
+      case 'switch':
+        return <SwitchPage ctx={ctx} />;
       case 'projects':
         return <ProjectsPage ctx={ctx} />;
       case 'extras':
