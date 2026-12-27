@@ -1,7 +1,7 @@
 04587c40c241c38c0888820b2b144ddf37a22683fd762177858e2f2e9211b254 *Windows/NeroCut-0.3.1-win-x64.exe
 9461d0c1815bd172fa9d912a92a371eef60b850151e62417b6c403251dc9ad6b *Windows/NeroEdit-Setup-1.0.0.exe
 34a3c98cc001c38b5b7ec7f17707168c981afface55b69dc320abd13830b4054 *Windows/NeroLauncher-Setup-1.0.0.exe
-1679ad992c3885bcd28632b831e75b14512b09aa15ef3a8a2795291ca1929b3a *Windows/NeroLauncher-Setup-2.0.0.exe
+aa5f1e64134cdfe9bc322cf4106ed739f9fc311108074e0f0e17f02848c8bee0 *Windows/NeroLauncher-Setup-2.0.0.exe
 6b153232b69e9ddcacc4c26127cc6bcb5c4ca5b9f0fd1c653741ae6fd0bbf6af *Windows/NeroNotizen-Setup-1.0.0.exe
 5a457f49ad10eea4356a2927078e1f0ce51df35bad97e74c2895b257fbf8895b *Windows/NeroNotizen-Setup-2.0.0.exe
 e41f16751129aa5a0f8857dd91b8314dd89ccdfa2eaeee3e8e78454c7706b981 *Windows/NeroPrint-Setup-1.1.0.exe
@@ -14,7 +14,7 @@ ceba24e37f51ae4b7c8e8f373a55b48a362303ca90ba600b53bfabdb3314efd1 *Windows/NeroTa
 2b1ffbb5ad4e88186ea154735a3d88c6ccd3c8d953408002530fc39f287f14ab *Android/NeroCut-0.1.1-android.apk
 ceb2b1000a6367e84ec0dca278809aa6cc319af88983afe7698779e1bea9a8ef *Android/NeroEdit-1.0.0-android.apk
 db7b3eec6a9bac542a1b4e952b54c7e64f407e1a80ce05dc4f1624ca623cdee0 *Android/NeroLauncher-1.0.0-android.apk
-9bff1d7e5581890264cb8d0b3a915490bdd3ad4873aa7cd6a6edb29d8d1cc79b *Android/NeroLauncher-2.0.0-android.apk
+dafefa5a9a4ec3b1faa213194ce39bb7cf006e5987ab96723774630fe15e3bd2 *Android/NeroLauncher-2.0.0-android.apk
 a9b6426fdf528e9edecbba027b058e22c77c507dbdd6494e94ee7e521f9d6b6b *Android/NeroNotizen-1.0.0-android.apk
 85f882ec64f429c8d6dd81b70bebe8b5896e39542b07d980b5f31df9f253fcec *Android/NeroNotizen-2.0.0-android.apk
 0e238d15deecf844ff19f73014c3cec192fed24b00aa9b1d83fdd0e034cdaab5 *Android/NeroPrint-1.1.0-android-debug.apk
