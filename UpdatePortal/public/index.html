@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Nero Update Portal</title>
+    <meta name="description" content="Update-Quelle für den Nero Launcher: veröffentlichte Updates mit SHA-256-Prüfsumme." />
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <header class="top">
+      <a class="brand" href="/">
+        <svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true">
+          <path d="M16 1.5 29 9v14L16 30.5 3 23V9L16 1.5Z" fill="#0a1410" stroke="#00ff00" stroke-width="1.6" />
+          <path d="M10.5 22V10l11 12V10" fill="none" stroke="#00ff00" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+        <span>NERO<small>Update Portal</small></span>
+      </a>
+      <nav class="nav" aria-label="Hauptnavigation">
+        <a href="#updates">Updates</a>
+        <a href="#anbindung">Launcher</a>
+        <a class="nav-cta" href="/admin">Update veröffentlichen</a>
+      </nav>
+    </header>
+
+    <main>
+      <section class="hero">
+        <p class="kicker">NERO ECOSYSTEM · UPDATE-QUELLE</p>
+        <h1>Updates veröffentlichen.<br /><span>Der Launcher holt sie sich.</span></h1>
+        <p class="lead">
+          Diese Seite ist die Update-Quelle für den Nero Launcher. Neue Versionen werden hier hochgeladen und mit einer
+          SHA-256-Prüfsumme versehen. Der Launcher liest die <code>updates.json</code>, lädt neue Pakete und installiert sie
+          nur mit passender Prüfsumme.
+        </p>
+        <div class="source-box">
+          <div>
+            <span class="label">Launcher-Update-Quelle</span>
+            <code id="source-url">…</code>
+          </div>
+          <button id="copy-url" class="btn" type="button">Adresse kopieren</button>
+        </div>
+        <div class="chips">
+          <span>HTTPS</span>
+          <span>SHA-256-Pflicht</span>
+          <span id="count-chip">0 Programme</span>
+          <span>Windows-Installer (.exe)</span>
+        </div>
+      </section>
+
+      <section id="updates">
+        <div class="section-head">
+          <h2>Veröffentlichte Updates</h2>
+          <span id="updated-at" class="muted small"></span>
+        </div>
+        <div id="app-grid" class="grid"></div>
+      </section>
+
+      <section id="anbindung" class="steps">
+        <h2>So kommt ein Update zum Launcher</h2>
+        <ol>
+          <li>
+            <strong>Veröffentlichen:</strong> Auf <a href="/admin">/admin</a> Token eingeben, Programm und Version wählen und
+            den Installer hochladen. Die SHA-256-Prüfsumme wird im Browser berechnet und vom Launcher geprüft.
+          </li>
+          <li>
+            <strong>Quelle eintragen:</strong> Im Launcher <em>Update-Center → Cloud-Update-Quelle</em> die Adresse oben
+            einfügen und „Quelle speichern &amp; prüfen“ drücken.
+          </li>
+          <li>
+            <strong>Aktualisieren:</strong> Der Launcher lädt neue Pakete, prüft die Prüfsumme und installiert sie. Den
+            Launcher selbst aktualisiert sein eigener Installer.
+          </li>
+        </ol>
+        <p class="muted small">
+          Ohne eingetragene Quelle bleibt der Launcher rein lokal. Diese Seite speichert nur Installer, Version,
+          Prüfsumme und Notizen. Rohdaten: <a href="/updates.json">/updates.json</a>
+        </p>
+      </section>
+    </main>
+
+    <footer>
+      <span>Nero Update Portal · NERO Ecosystem</span>
+      <span>Updates werden nur mit SHA-256-Prüfsumme an den Launcher ausgeliefert.</span>
+    </footer>
+
+    <script type="module" src="/index.js"></script>
+  </body>
+</html>

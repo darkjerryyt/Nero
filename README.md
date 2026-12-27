@@ -18,6 +18,12 @@ keine Abos, keine API-Schlüssel, keine Telemetrie.
 Alle fertigen Pakete liegen in `Releases/Windows` und `Releases/Android`, Prüfsummen in
 `Releases/SHA256SUMS.txt`. Die früheren 1.0.0-Pakete bleiben als Rollback-Kandidaten daneben liegen.
 
+**Update-Website:** `UpdatePortal/` ist eine gehostete Update-Quelle (Freebuff Site, Worker + R2). Auf der
+Seite werden neue Installer hochgeladen und `updates.json` bereitgestellt; der Launcher bezieht Updates
+über die Adresse `<Website>/updates.json` (Update-Center → Cloud-Update-Quelle). Preview-Seite:
+`https://nero-update-portal-64gh6w-preview.freebuff.site` (Production noch nicht freigegeben). Details in
+`UpdatePortal/README.md`.
+
 ## Was ist neu in 2.0
 
 - **NERO Launcher 2.0:** neues Markendesign (Graphit/Schwarz, Neon-Grün als sparsamer Akzent),

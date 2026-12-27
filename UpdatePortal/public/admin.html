@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Update veröffentlichen · Nero Update Portal</title>
+    <meta name="robots" content="noindex" />
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <header class="top">
+      <a class="brand" href="/">
+        <svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true">
+          <path d="M16 1.5 29 9v14L16 30.5 3 23V9L16 1.5Z" fill="#0a1410" stroke="#00ff00" stroke-width="1.6" />
+          <path d="M10.5 22V10l11 12V10" fill="none" stroke="#00ff00" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+        <span>NERO<small>Update Portal · Admin</small></span>
+      </a>
+      <nav class="nav" aria-label="Hauptnavigation">
+        <a href="/">Zur Update-Seite</a>
+      </nav>
+    </header>
+
+    <main class="admin-layout">
+      <section class="panel">
+        <h2>Zugang</h2>
+        <p class="sub">Zum Veröffentlichen brauchst du das Portal-Token. Es liegt lokal in <code>UpdatePortal/.portal-token</code>.</p>
+        <div class="row">
+          <label class="field grow">
+            <span>Portal-Token</span>
+            <input id="token" class="input mono" type="password" autocomplete="current-password" placeholder="Token eingeben" />
+          </label>
+          <button id="save-token" class="btn" type="button">Token prüfen &amp; speichern</button>
+        </div>
+        <div id="token-alert" class="alert" hidden></div>
+      </section>
+
+      <section class="panel">
+        <h2>Neues Update veröffentlichen</h2>
+        <p class="sub">
+          Der Installer wird in Teilen hochgeladen, im Browser mit einer SHA-256-Prüfsumme versehen und ersetzt die bisherige
+          Version des Programms. Nur Windows-Installer (<code>.exe</code>).
+        </p>
+        <form id="publish-form" novalidate>
+          <div class="row">
+            <label class="field grow">
+              <span>Programm</span>
+              <select id="app" class="input"></select>
+            </label>
+            <label class="field grow">
+              <span>Version</span>
+              <input id="version" class="input mono" type="text" placeholder="z. B. 2.1.0" autocomplete="off" />
+            </label>
+          </div>
+          <label class="field">
+            <span>Installer-Datei (.exe)</span>
+            <input id="file" class="input input-file" type="file" accept=".exe" />
+          </label>
+          <label class="field">
+            <span>Notizen / Änderungen (optional)</span>
+            <textarea id="notes" class="input" maxlength="2000" placeholder="Was ist neu in dieser Version?"></textarea>
+          </label>
+          <div class="row">
+            <button id="publish-btn" class="btn primary" type="submit">Update veröffentlichen</button>
+            <span id="file-summary" class="token-state"></span>
+          </div>
+        </form>
+        <div id="progress" class="progress">
+          <div class="progress-info">
+            <span id="progress-label">Bereit</span>
+            <span id="progress-pct">0 %</span>
+          </div>
+          <div class="bar"><i id="progress-bar"></i></div>
+        </div>
+        <div id="publish-alert" class="alert" hidden></div>
+      </section>
+
+      <section class="panel">
+        <h2>Veröffentlichte Updates</h2>
+        <p class="sub">
+          Quelle für den Launcher: <code id="admin-source-url">…</code>
+          <button id="copy-admin-url" class="btn" type="button">Kopieren</button>
+        </p>
+        <div id="release-list" class="release-list"></div>
+      </section>
+    </main>
+
+    <footer>
+      <span>Nero Update Portal · Admin</span>
+      <span>Token und Installer werden nicht protokolliert.</span>
+    </footer>
+
+    <script type="module" src="/admin.js"></script>
+  </body>
+</html>

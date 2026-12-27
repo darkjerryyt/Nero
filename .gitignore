@@ -15,6 +15,9 @@ Tools/keys/
 # Lokale, maschinenspezifische Build-Vorgabe des Launchers
 Apps/NeroLauncher/launcher-defaults.json
 
+# Admin-Token des Update-Portals
+UpdatePortal/.portal-token
+
 # Große Binärartefakte (liegen lokal in Releases/, Prüfsummen in Releases/SHA256SUMS.txt)
 Releases/Windows/*.exe
 Releases/Android/*.apk
