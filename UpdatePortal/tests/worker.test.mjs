@@ -228,7 +228,7 @@ test('Upload in Teilen, Veröffentlichung, Manifest, Download und Entfernen', as
   assert.equal(head.status, 200);
   assert.equal((await call(env, '/files/Unbekannt.exe')).status, 404);
 
-  // Ersetzen löscht die alten Teile, Dateiname-Kollision scheitert.
+  // Ersetzen behält die Vorgängerversion (Teile bleiben für Rollback), Dateiname-Kollision scheitert.
   const upload2 = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee';
   const bytes2 = new TextEncoder().encode('MZneue Version 2.0.2');
   const put2 = await call(env, `/api/admin/chunk?upload=${upload2}&index=0&total=1`, {
@@ -251,6 +251,14 @@ test('Upload in Teilen, Veröffentlichung, Manifest, Download und Entfernen', as
     }),
   });
   assert.equal(collision.status, 409);
+  // Abgelehnter Commit räumt die Teile dieses Uploads auf.
+  assert.equal(env.FILES.store.has(`u/${upload2}/0`), false);
+  const put2b = await call(env, `/api/admin/chunk?upload=${upload2}&index=0&total=1`, {
+    method: 'PUT',
+    headers: { ...authHeaders, 'content-type': 'application/octet-stream' },
+    body: bytes2,
+  });
+  assert.equal(put2b.status, 200);
   const commit2 = await call(env, '/api/admin/commit', {
     method: 'POST',
     headers: { ...authHeaders, 'content-type': 'application/json' },
@@ -265,9 +273,20 @@ test('Upload in Teilen, Veröffentlichung, Manifest, Download und Entfernen', as
     }),
   });
   assert.equal(commit2.status, 200);
-  assert.equal(env.FILES.store.has(`u/${uploadId}/0`), false);
-  assert.equal(env.FILES.store.has(`u/${uploadId}/1`), false);
+  const commit2Body = await commit2.json();
+  assert.equal(commit2Body.entry.previous.version, '2.0.1');
+  assert.equal(commit2Body.entry.previous.file, 'NeroText-Setup-2.0.1.exe');
+  assert.equal(env.FILES.store.has(`u/${uploadId}/0`), true);
+  assert.equal(env.FILES.store.has(`u/${uploadId}/1`), true);
   assert.equal(env.FILES.store.has(`u/${upload2}/0`), true);
+
+  // Das Manifest führt die Vorgängerversion mit; beide Dateien sind ladbar.
+  const manifest2 = await (await call(env, '/updates.json')).json();
+  assert.equal(manifest2.apps[0].version, '2.0.2');
+  assert.equal(manifest2.apps[0].previous.version, '2.0.1');
+  assert.equal(manifest2.apps[0].previous.url, `${ORIGIN}/files/NeroText-Setup-2.0.1.exe`);
+  assert.equal(manifest2.apps[0].previous.sha256, sha(bytes));
+  assert.equal((await call(env, '/files/NeroText-Setup-2.0.1.exe')).status, 200);
 
   const removed = await call(env, '/api/admin/remove', {
     method: 'POST',
@@ -276,8 +295,122 @@ test('Upload in Teilen, Veröffentlichung, Manifest, Download und Entfernen', as
   });
   assert.equal(removed.status, 200);
   assert.equal(env.FILES.store.has(`u/${upload2}/0`), false);
+  assert.equal(env.FILES.store.has(`u/${uploadId}/0`), false);
+  assert.equal(env.FILES.store.has(`u/${uploadId}/1`), false);
   assert.deepEqual((await (await call(env, '/updates.json')).json()).apps, []);
   assert.equal((await call(env, '/files/NeroText-Setup-2.0.2.exe')).status, 404);
+  assert.equal((await call(env, '/files/NeroText-Setup-2.0.1.exe')).status, 404);
+});
+
+test('Vorgängerversion bleibt für Rollback, Rollback tauscht Versionen, nur eine Vorgängerversion', async () => {
+  const env = makeEnv();
+  const mk = (name) => new TextEncoder().encode('MZ' + name);
+  const put = async (uploadId, file, version, text) => {
+    const bytes = mk(text);
+    const r = await call(env, `/api/admin/chunk?upload=${uploadId}&index=0&total=1`, {
+      method: 'PUT',
+      headers: { ...authHeaders, 'content-type': 'application/octet-stream' },
+      body: bytes,
+    });
+    assert.equal(r.status, 200);
+    const c = await call(env, '/api/admin/commit', {
+      method: 'POST',
+      headers: { ...authHeaders, 'content-type': 'application/json' },
+      body: JSON.stringify({ uploadId, appId: 'nerocut', version, file, size: bytes.byteLength, sha256: sha(bytes), total: 1, notes: 'v' + version }),
+    });
+    assert.equal(c.status, 200);
+    return c.json();
+  };
+
+  const u1 = '00000000-1111-4222-8333-444444444441';
+  const u2 = '00000000-1111-4222-8333-444444444442';
+  const u3 = '00000000-1111-4222-8333-444444444443';
+  const first = await put(u1, 'NeroCut-1.0.0-win-x64.exe', '1.0.0', 'eins');
+  assert.equal(first.entry.previous, null);
+  const noPrev = await call(env, '/api/admin/rollback', {
+    method: 'POST',
+    headers: { ...authHeaders, 'content-type': 'application/json' },
+    body: JSON.stringify({ appId: 'nerocut' }),
+  });
+  assert.equal(noPrev.status, 404);
+
+  await put(u2, 'NeroCut-1.1.0-win-x64.exe', '1.1.0', 'zwei');
+  await put(u3, 'NeroCut-1.2.0-win-x64.exe', '1.2.0', 'drei');
+  // Nur die letzte Vorgängerversion bleibt; die älteste wird beim dritten Upload aufgeräumt.
+  let manifest = await (await call(env, '/updates.json')).json();
+  assert.equal(manifest.apps[0].version, '1.2.0');
+  assert.equal(manifest.apps[0].previous.version, '1.1.0');
+  assert.equal(env.FILES.store.has(`u/${u1}/0`), false);
+  assert.equal(env.FILES.store.has(`u/${u2}/0`), true);
+  assert.equal(env.FILES.store.has(`u/${u3}/0`), true);
+  assert.equal((await call(env, '/files/NeroCut-1.0.0-win-x64.exe')).status, 404);
+  assert.equal((await call(env, '/files/NeroCut-1.1.0-win-x64.exe')).status, 200);
+
+  // Rollback in der Verwaltung: 1.1.0 wird wieder aktuell, 1.2.0 wird Vorgänger.
+  const rb = await call(env, '/api/admin/rollback', {
+    method: 'POST',
+    headers: { ...authHeaders, 'content-type': 'application/json' },
+    body: JSON.stringify({ appId: 'nerocut' }),
+  });
+  assert.equal(rb.status, 200);
+  const rbBody = await rb.json();
+  assert.equal(rbBody.entry.version, '1.1.0');
+  assert.equal(rbBody.entry.previous.version, '1.2.0');
+  manifest = await (await call(env, '/updates.json')).json();
+  assert.equal(manifest.apps[0].version, '1.1.0');
+  assert.equal(manifest.apps[0].previous.version, '1.2.0');
+  const v11 = new Uint8Array(await (await call(env, '/files/NeroCut-1.1.0-win-x64.exe')).arrayBuffer());
+  assert.equal(new TextDecoder().decode(v11), 'MZzwei');
+  // Der Launcher akzeptiert das Manifest mit previous weiterhin.
+  const checked = discovery.parseUpdateManifest(manifest, ORIGIN + '/updates.json');
+  assert.equal(checked.ok, true);
+  assert.equal(checked.apps[0].version, '1.1.0');
+  assert.equal(checked.apps[0].previous[0].version, '1.2.0');
+
+  // Gleiche Version neu hochladen (z. B. korrigierter Build) ersetzt nur die aktuelle Version.
+  const u4 = '00000000-1111-4222-8333-444444444444';
+  await put(u4, 'NeroCut-1.1.0-win-x64-fix.exe', '1.1.0', 'zwei-fix');
+  manifest = await (await call(env, '/updates.json')).json();
+  assert.equal(manifest.apps[0].file, 'NeroCut-1.1.0-win-x64-fix.exe');
+  assert.equal(manifest.apps[0].previous.version, '1.2.0');
+  // Die alte 1.1.0-Datei ist nicht mehr referenziert und wurde gelöscht.
+  assert.equal((await call(env, '/files/NeroCut-1.1.0-win-x64.exe')).status, 404);
+
+  // Abgelehnter Commit (Dateiname belegt) lässt keine Teile liegen.
+  const ux = '00000000-1111-4222-8333-444444444445';
+  const conflictBytes = mk('konflikt');
+  await call(env, `/api/admin/chunk?upload=${ux}&index=0&total=1`, {
+    method: 'PUT',
+    headers: { ...authHeaders, 'content-type': 'application/octet-stream' },
+    body: conflictBytes,
+  });
+  const conflict = await call(env, '/api/admin/commit', {
+    method: 'POST',
+    headers: { ...authHeaders, 'content-type': 'application/json' },
+    body: JSON.stringify({
+      uploadId: ux,
+      appId: 'nerotext',
+      version: '1.0.0',
+      file: 'NeroCut-1.1.0-win-x64-fix.exe',
+      size: conflictBytes.byteLength,
+      sha256: sha(conflictBytes),
+      total: 1,
+    }),
+  });
+  assert.equal(conflict.status, 409);
+  assert.equal(env.FILES.store.has(`u/${ux}/0`), false);
+
+  // Entfernen räumt aktuelle und Vorgängerversion auf.
+  const removed = await call(env, '/api/admin/remove', {
+    method: 'POST',
+    headers: { ...authHeaders, 'content-type': 'application/json' },
+    body: JSON.stringify({ appId: 'nerocut' }),
+  });
+  assert.equal(removed.status, 200);
+  assert.equal(env.FILES.store.has(`u/${u3}/0`), false);
+  assert.equal(env.FILES.store.has(`u/${u4}/0`), false);
+  assert.equal(env.FILES.store.has(`u/${u2}/0`), false);
+  assert.deepEqual((await (await call(env, '/updates.json')).json()).apps, []);
 });
 
 test('Abgebrochene Uploads werden gelöscht und ungültige Angaben abgelehnt', async () => {

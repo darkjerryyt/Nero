@@ -228,7 +228,7 @@ export interface UpdateApp {
   installAvailable: boolean;
   checksumExpected: string | null;
   checksumAvailable: boolean;
-  rollback: { file: string; version: string }[];
+  rollback: { file: string; version: string; source?: 'local' | 'cloud' }[];
   history: ReleaseNote[];
   exePath: string | null;
   selfUpdate?: boolean;
@@ -251,6 +251,14 @@ export interface CloudUpdatePackage {
   url: string;
   sha256: string | null;
   size: number | null;
+  notes?: string;
+}
+
+export interface UpdateProgress {
+  appId: string;
+  phase: 'download' | 'install';
+  received: number;
+  total: number | null;
 }
 
 export interface CloudSourceState {
@@ -720,4 +728,21 @@ export async function verifyPackage(appId: string, kind: 'installer' | 'apk' = '
 export async function runSelfUpdate(): Promise<ActionResult & { upToDate?: boolean; installer?: string }> {
   if (!host.isDesktop) return { ok: false, error: 'Nur unter Windows verfügbar.' };
   return host.admin('nero:launcher:run-self-update') as Promise<ActionResult & { upToDate?: boolean; installer?: string }>;
+}
+
+/** Meldet Download-/Installationsfortschritt aus dem Hauptprozess (nur Desktop). */
+export function onUpdateProgress(callback: (progress: UpdateProgress) => void): () => void {
+  if (!host.isDesktop) return () => undefined;
+  const bridge = window.neroDesktop as unknown as { on?: (channel: string, cb: (data: unknown) => void) => () => void } | undefined;
+  if (!bridge || typeof bridge.on !== 'function') return () => undefined;
+  return bridge.on('nero:launcher:update-progress', (data) => {
+    const d = (data || {}) as Partial<UpdateProgress>;
+    if (!d || typeof d.appId !== 'string') return;
+    callback({
+      appId: d.appId,
+      phase: d.phase === 'install' ? 'install' : 'download',
+      received: Number(d.received) || 0,
+      total: d.total == null ? null : Number(d.total) || null,
+    });
+  });
 }

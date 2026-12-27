@@ -20,7 +20,17 @@ const discovery = require('../electron/discovery.cjs') as {
     ok: boolean;
     error?: string;
     generatedAt?: number | null;
-    apps?: { appId: string; name: string; version: string; file: string; url: string; sha256: string | null; size: number | null }[];
+    apps?: {
+      appId: string;
+      name: string;
+      version: string;
+      file: string;
+      url: string;
+      sha256: string | null;
+      size: number | null;
+      notes?: string;
+      previous?: { version: string; file: string; url: string; sha256: string | null; size: number | null }[];
+    }[];
   };
   chooseCloudOffer: (
     entry: Record<string, unknown> | undefined,
@@ -29,7 +39,7 @@ const discovery = require('../electron/discovery.cjs') as {
   ) => Record<string, unknown> | null;
   shouldSkipDir: (n: string) => boolean;
 };
-const launcherSelf = { id: 'nerolauncher', name: 'Nero Launcher', productName: 'NeroLauncher', version: '2.0.0', installer: 'NeroLauncher-Setup-2.0.0.exe' };
+const launcherSelf = { id: 'nerolauncher', name: 'Nero Launcher', productName: 'NeroLauncher', version: '2.0.1', installer: 'NeroLauncher-Setup-2.0.1.exe' };
 const scannableManifest = [launcherSelf, ...manifest];
 const releaseNotes = require('../electron/release-notes.cjs') as Record<string, { version: string; date: string; title: string; notes: string[] }[]>;
 const toolsApps = require('../../../Tools/apps.json') as {
@@ -237,6 +247,48 @@ describe('Update-Center-Hilfsfunktionen', () => {
     expect(discovery.parseUpdateManifest({ schema: 1, apps: [] }, 'http://cloud.example.com/updates.json').ok).toBe(false);
   });
 
+  it('liest Notizen und Vorgängerversion (Rollback) aus dem Cloud-Manifest', () => {
+    const sha = 'c'.repeat(64);
+    const res = discovery.parseUpdateManifest(
+      {
+        schema: 1,
+        apps: [
+          {
+            appId: 'nerotext',
+            version: '2.1.0',
+            file: 'NeroText-Setup-2.1.0.exe',
+            sha256: sha,
+            size: 2000,
+            notes: 'Neue Funktionen',
+            previous: { version: '2.0.0', file: 'NeroText-Setup-2.0.0.exe', sha256: 'd'.repeat(64), size: 1000, url: 'https://cloud.example.com/nero/NeroText-Setup-2.0.0.exe' },
+          },
+          {
+            appId: 'nerotabelle',
+            version: '2.0.0',
+            file: 'NeroTabelle-Setup-2.0.0.exe',
+            sha256: sha,
+            previous: [
+              { version: '2.0.0', file: 'Gleich.exe', sha256: sha },
+              { version: '1.0.0', file: '../NeroTabelle-Setup-1.0.0.exe', sha256: 'e'.repeat(64) },
+              { version: '0.9.0', file: 'NeroTabelle-Setup-0.9.0.exe', sha256: 'f'.repeat(64) },
+            ],
+          },
+        ],
+      },
+      'https://cloud.example.com/nero/updates.json',
+    );
+    expect(res.ok).toBe(true);
+    expect(res.apps![0].notes).toBe('Neue Funktionen');
+    expect(res.apps![0].previous).toHaveLength(1);
+    expect(res.apps![0].previous![0]).toMatchObject({ version: '2.0.0', file: 'NeroText-Setup-2.0.0.exe', sha256: 'd'.repeat(64), size: 1000 });
+    expect(res.apps![0].previous![0].url).toBe('https://cloud.example.com/nero/NeroText-Setup-2.0.0.exe');
+    // Gleiche Version wird übersprungen; Pfadanteile werden auf den Dateinamen reduziert.
+    expect(res.apps![1].previous!.map((p: { version: string }) => p.version)).toEqual(['1.0.0', '0.9.0']);
+    expect(res.apps![1].previous![0].file).toBe('NeroTabelle-Setup-1.0.0.exe');
+    expect(res.apps![1].previous![0].url).toBe('https://cloud.example.com/nero/NeroTabelle-Setup-1.0.0.exe');
+    expect(res.apps![1].previous![1].url).toBe('https://cloud.example.com/nero/NeroTabelle-Setup-0.9.0.exe');
+  });
+
   it('bietet Cloud-Pakete nur mit Prüfsumme und nur als Neuheit an', () => {
     const sha = 'b'.repeat(64);
     const entry = { appId: 'nerotext', version: '2.0.1', sha256: sha };
@@ -256,6 +308,25 @@ describe('Update-Center-Hilfsfunktionen', () => {
       { appId: 'neroslides', updateAvailable: false, installerAvailable: false, packageFromCloud: true },
     ]);
     expect(targets.map((t) => t.appId)).toEqual(['nerotext']);
+  });
+
+  it('wählt Rollback-Kandidaten: lokale Datei vor Cloud, Cloud nur wenn passend', () => {
+    const pick = (discovery as unknown as {
+      pickRollbackCandidate: (
+        l: { file: string; version: string }[],
+        c: { file: string; version: string }[],
+        f?: string,
+      ) => { file: string; version: string; source: string; package?: unknown } | null;
+    }).pickRollbackCandidate;
+    const local = [{ file: 'NeroText-Setup-2.0.0.exe', version: '2.0.0' }];
+    const cloud = [{ file: 'NeroText-Setup-1.9.9.exe', version: '1.9.9' }];
+    expect(pick([], [], undefined)).toBeNull();
+    expect(pick([], cloud, undefined)).toMatchObject({ file: 'NeroText-Setup-1.9.9.exe', source: 'cloud' });
+    expect(pick([], cloud, undefined)!.package).toBe(cloud[0]);
+    expect(pick(local, cloud, undefined)).toMatchObject({ file: 'NeroText-Setup-2.0.0.exe', source: 'local' });
+    expect(pick(local, cloud, 'nerotext-setup-1.9.9.EXE')).toMatchObject({ version: '1.9.9', source: 'cloud' });
+    expect(pick(local, cloud, 'NeroText-Setup-2.0.0.exe')).toMatchObject({ version: '2.0.0', source: 'local' });
+    expect(pick(local, cloud, 'GibtEsNicht.exe')).toBeNull();
   });
 
   it('findet Rollback-Kandidaten für portable NeroCut-Installer', () => {
@@ -303,7 +374,7 @@ describe('Versionsstände 2.0', () => {
       expect(notes[0].version, app.id).toBe(app.version);
       expect(notes[0].notes.length, app.id).toBeGreaterThan(0);
     }
-    expect(releaseNotes.nerolauncher[0].version).toBe('2.0.0');
+    expect(releaseNotes.nerolauncher[0].version).toBe('2.0.1');
   });
 
   it('enthält auch für den Launcher selbst ein Änderungsprotokoll', () => {

@@ -86,6 +86,7 @@ function render(apps) {
       card.appendChild(meta);
 
       if (entry.notes) card.appendChild(el('div', 'notes', entry.notes));
+      if (entry.previous) card.appendChild(el('div', 'notes', `Vorherige Version v${entry.previous.version} bleibt für Rollback verfügbar.`));
 
       const actions = el('div', 'card-actions');
       const dl = el('a', 'btn primary', 'Herunterladen');

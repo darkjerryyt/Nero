@@ -748,7 +748,7 @@ createNeroApp({
       return { ok: false, error: 'Unbekannte Aktion' };
     }
 
-    ipcMain.handle('nero:launcher:operate', async (_ev, payload) => {
+    ipcMain.handle('nero:launcher:operate', async (ev, payload) => {
       const appId = payload && payload.appId;
       const action = payload && payload.action;
       const def = MANIFEST.find((a) => a.id === appId);
@@ -758,9 +758,10 @@ createNeroApp({
       if (def && (action === 'install' || action === 'update')) {
         const offer = cloudOfferForOperate(appId);
         if (offer) {
-          const pkg = await ensureCloudPackage(appId);
+          const pkg = await ensureCloudPackage(appId, progressSender(ev, appId));
           if (!pkg.ok) return { ok: false, error: pkg.error || 'Cloud-Paket konnte nicht geladen werden.' };
           override = pkg.path;
+          progressSender(ev, appId)({ phase: 'install', received: 0, total: null });
         }
       }
       const res = await performOperate(appId, action, override);
@@ -1137,7 +1138,41 @@ createNeroApp({
       return cloudOfferFor(appId, def.version, localAvailable);
     }
 
-    async function downloadCloudFile(url, dest, expectedSha, maxBytes = 800 * 1024 * 1024) {
+    /** Cloud-Pakete (aktuelle und Vorgängerversion), die älter als die installierte Version sind (für Rollback). */
+    function cloudRollbackFor(appId, installedVersion) {
+      const cloud = cloudState();
+      if (!cloud.configured || !cloud.apps.length || !installedVersion) return [];
+      const entry = cloud.apps.find((a) => a && a.appId === appId);
+      if (!entry) return [];
+      const seen = new Set();
+      return [entry, ...(Array.isArray(entry.previous) ? entry.previous : [])].filter((p) => {
+        if (!p || !p.sha256 || !p.url || typeof p.version !== 'string') return false;
+        if (D.compareVersions(p.version, installedVersion) >= 0) return false;
+        if (seen.has(p.version)) return false;
+        seen.add(p.version);
+        return true;
+      });
+    }
+
+    /** Meldet Download-Fortschritt an das Fenster, das die Aktion gestartet hat. */
+    function progressSender(ev, appId) {
+      return (p) => {
+        try {
+          if (ev && ev.sender && !ev.sender.isDestroyed()) {
+            ev.sender.send('nero:launcher:update-progress', {
+              appId,
+              phase: p && p.phase === 'install' ? 'install' : 'download',
+              received: Number(p && p.received) || 0,
+              total: p && p.total != null ? Number(p.total) || null : null,
+            });
+          }
+        } catch {
+          /* Fortschritt ist optional */
+        }
+      };
+    }
+
+    async function downloadCloudFile(url, dest, expectedSha, maxBytes = 800 * 1024 * 1024, onProgress = null) {
       const ctrl = new AbortController();
       const timer = setTimeout(() => ctrl.abort(), 10 * 60 * 1000);
       const part = dest + '.part';
@@ -1158,11 +1193,13 @@ createNeroApp({
         });
         const hash = crypto.createHash('sha256');
         let total = 0;
+        if (typeof onProgress === 'function') onProgress({ phase: 'download', received: 0, total: len || null });
         for await (const chunk of res.body) {
           if (streamError) throw streamError;
           total += chunk.length;
           if (total > maxBytes) throw new Error('Datei ist zu groß.');
           hash.update(chunk);
+          if (typeof onProgress === 'function') onProgress({ phase: 'download', received: total, total: len || null });
           if (!stream.write(chunk)) {
             await new Promise((resolve, reject) => {
               stream.once('drain', resolve);
@@ -1210,7 +1247,7 @@ createNeroApp({
     }
 
     /** Lädt das Cloud-Paket einer App herunter (oder nutzt eine bereits geprüfte Kopie). */
-    async function ensureCloudPackage(appId) {
+    async function ensureCloudPackage(appId, onProgress = null) {
       let offer = null;
       if (appId === 'nerolauncher') {
         const rel = effectiveReleaseDir();
@@ -1240,7 +1277,7 @@ createNeroApp({
       } catch {
         /* neu laden */
       }
-      const dl = await downloadCloudFile(offer.url, dest, offer.sha256);
+      const dl = await downloadCloudFile(offer.url, dest, offer.sha256, undefined, onProgress);
       if (!dl.ok) return dl;
       return { ok: true, path: dl.path };
     }
@@ -1288,7 +1325,14 @@ createNeroApp({
         else if (app.installed) stateKey = 'current';
         else if (installAvailable) stateKey = 'install';
         else if (app.runnable) stateKey = 'portable';
-        const rollback = app.installed ? rollbackCandidatesFor(def || app, installedVersion) : [];
+        const localRollback = app.installed ? rollbackCandidatesFor(def || app, installedVersion) : [];
+        const cloudRollback = app.installed ? cloudRollbackFor(app.id, installedVersion) : [];
+        const rollback = [
+          ...localRollback.map((r) => ({ file: r.file, version: r.version, source: 'local' })),
+          ...cloudRollback
+            .filter((c) => !localRollback.some((r) => D.compareVersions(r.version, c.version) === 0))
+            .map((c) => ({ file: c.file, version: c.version, source: 'cloud' })),
+        ];
         const expected = installerFile ? (offer ? offer.sha256 : D.checksumFor(checksums, installerFile)) : null;
         return {
           appId: app.id,
@@ -1308,14 +1352,14 @@ createNeroApp({
           installerAvailable: fileAvailable,
           packageFromCloud,
           cloud: offer
-            ? { version: offer.version, file: offer.file, url: offer.url, sha256: offer.sha256 || null, size: offer.size || null }
+            ? { version: offer.version, file: offer.file, url: offer.url, sha256: offer.sha256 || null, size: offer.size || null, notes: offer.notes || '' }
             : null,
           state: stateKey,
           updateAvailable,
           installAvailable,
           checksumExpected: expected,
           checksumAvailable: !!expected,
-          rollback: rollback.map((r) => ({ file: r.file, version: r.version })),
+          rollback: rollback.map((r) => ({ file: r.file, version: r.version, source: r.source })),
           history: RELEASE_NOTES[app.id] || [],
           exePath: app.exePath,
         };
@@ -1357,7 +1401,7 @@ createNeroApp({
         installerAvailable: !!selfFile,
         packageFromCloud: !!selfOffer,
         cloud: selfOffer
-          ? { version: selfOffer.version, file: selfOffer.file, url: selfOffer.url, sha256: selfOffer.sha256 || null, size: selfOffer.size || null }
+          ? { version: selfOffer.version, file: selfOffer.file, url: selfOffer.url, sha256: selfOffer.sha256 || null, size: selfOffer.size || null, notes: selfOffer.notes || '' }
           : null,
         state: D.compareVersions(selfCurrent, selfLatest) < 0 ? 'update' : 'current',
         updateAvailable: D.compareVersions(selfCurrent, selfLatest) < 0,
@@ -1513,7 +1557,7 @@ createNeroApp({
 
     ipcMain.handle('nero:launcher:update-center', async () => updateCenterState());
 
-    ipcMain.handle('nero:launcher:update-check', async (_ev, payload) => {
+    ipcMain.handle('nero:launcher:update-check', async (ev, payload) => {
       const p = payload || {};
       const cfg = loadConfig();
       cfg.update = cfg.update || {};
@@ -1538,12 +1582,13 @@ createNeroApp({
         for (const a of D.batchUpdateTargets(before.apps)) {
           let override = null;
           if (a.packageFromCloud) {
-            const pkg = await ensureCloudPackage(a.appId);
+            const pkg = await ensureCloudPackage(a.appId, progressSender(ev, a.appId));
             if (!pkg.ok) {
               updated.push({ appId: a.appId, ok: false, message: pkg.error || 'Cloud-Paket konnte nicht geladen werden.' });
               continue;
             }
             override = pkg.path;
+            progressSender(ev, a.appId)({ phase: 'install', received: 0, total: null });
           } else {
             const ver = await verifyPackage({ appId: a.appId, kind: 'installer' });
             if (ver.hasExpected && !ver.ok) {
@@ -1589,7 +1634,7 @@ createNeroApp({
 
     // Startet den Installer eines neueren Launchers (Selbst-Update). Der Installer wird nur auf
     // ausdrückliche Nutzeraktion über die Windows-Shell geöffnet; die laufende App bleibt unberührt.
-    ipcMain.handle('nero:launcher:run-self-update', async () => {
+    ipcMain.handle('nero:launcher:run-self-update', async (ev) => {
       const rel = effectiveReleaseDir();
       let files = [];
       try {
@@ -1605,7 +1650,7 @@ createNeroApp({
       let installerName = newest;
       let installerVersion = newest ? D.installerVersionFromName(newest) : null;
       if (offer) {
-        const pkg = await ensureCloudPackage('nerolauncher');
+        const pkg = await ensureCloudPackage('nerolauncher', progressSender(ev, 'nerolauncher'));
         if (!pkg.ok) return { ok: false, error: pkg.error || 'Cloud-Paket konnte nicht geladen werden.' };
         installerPath = pkg.path;
         installerName = path.basename(pkg.path);
@@ -1631,7 +1676,7 @@ createNeroApp({
       return { ok: true, installer: installerName, message: `Installer ${installerName} wurde geöffnet. Bitte folge den Schritten und starte den Launcher danach neu.` };
     });
 
-    ipcMain.handle('nero:launcher:update-all', async () => {
+    ipcMain.handle('nero:launcher:update-all', async (ev) => {
       const state0 = await updateCenterState();
       const targets = D.batchUpdateTargets(state0.apps);
       if (!targets.length) return { ok: true, results: [], message: 'Alle Programme sind aktuell.' };
@@ -1639,12 +1684,13 @@ createNeroApp({
       for (const a of targets) {
         let override = null;
         if (a.packageFromCloud) {
-          const pkg = await ensureCloudPackage(a.appId);
+          const pkg = await ensureCloudPackage(a.appId, progressSender(ev, a.appId));
           if (!pkg.ok) {
             results.push({ appId: a.appId, name: a.name, ok: false, message: pkg.error || 'Cloud-Paket konnte nicht geladen werden.' });
             continue;
           }
           override = pkg.path;
+          progressSender(ev, a.appId)({ phase: 'install', received: 0, total: null });
         } else {
           const ver = await verifyPackage({ appId: a.appId, kind: 'installer' });
           if (ver.hasExpected && !ver.ok) {
@@ -1681,23 +1727,59 @@ createNeroApp({
       const st = findApp(appDef.id);
       if (!st || !st.installed) return { ok: false, error: `${appDef.name} ist nicht installiert.` };
       if (st.running) return { ok: false, error: `${appDef.name} läuft noch. Bitte zuerst schließen.` };
-      const candidates = rollbackCandidatesFor(appDef, st.installedVersion || null);
-      if (!candidates.length) return { ok: false, error: 'Keine frühere Installationsdatei im Release-Ordner gefunden.' };
-      const chosen = p.file ? candidates.find((c) => c.file.toLowerCase() === String(p.file).toLowerCase()) : candidates[0];
-      if (!chosen) return { ok: false, error: 'Die gewählte Rollback-Datei ist nicht verfügbar.' };
-      if (p.version && D.compareVersions(String(p.version), chosen.version) !== 0) {
+      const local = rollbackCandidatesFor(appDef, st.installedVersion || null);
+      const cloudCandidates = cloudRollbackFor(appDef.id, st.installedVersion || null);
+      const picked = D.pickRollbackCandidate(local, cloudCandidates, p.file);
+      if (!picked) {
+        return { ok: false, error: 'Keine frühere Version im Release-Ordner oder in der Cloud-Quelle gefunden.' };
+      }
+      if (p.version && D.compareVersions(String(p.version), picked.version) !== 0) {
         return { ok: false, error: 'Version und Datei passen nicht zusammen.' };
       }
-      const checksums = readChecksums();
-      const expected = D.checksumFor(checksums, chosen.file);
-      if (expected) {
-        const actual = await cachedSha256(chosen.path);
-        if (!actual || actual !== expected) {
-          return { ok: false, error: `Prüfsumme von ${chosen.file} stimmt nicht – Rollback abgebrochen.` };
+      const chosen = { file: picked.file, version: picked.version, path: null };
+      let cloudPkg = null;
+      if (picked.source === 'cloud') {
+        cloudPkg = picked.package;
+      } else {
+        const localHit = local.find((c) => c.file.toLowerCase() === chosen.file.toLowerCase());
+        if (!localHit || !localHit.path) return { ok: false, error: 'Die gewählte Rollback-Datei ist nicht verfügbar.' };
+        chosen.path = localHit.path;
+      }
+      let installerPath = chosen.path;
+      if (cloudPkg) {
+        if (!cloudPkg.sha256 || !cloudPkg.url) {
+          return { ok: false, error: 'Für die Rollback-Version fehlt die SHA-256-Prüfsumme in der Cloud-Quelle.' };
+        }
+        const dest = path.join(dataDir(), 'downloads', path.basename(cloudPkg.file));
+        let cachedOk = false;
+        try {
+          if (fs.existsSync(dest)) {
+            const actual = await sha256File(dest);
+            cachedOk = actual === cloudPkg.sha256;
+            if (!cachedOk) fs.rmSync(dest, { force: true });
+          }
+        } catch {
+          cachedOk = false;
+        }
+        if (!cachedOk) {
+          progressSender(_ev, appDef.id)({ phase: 'download', received: 0, total: cloudPkg.size || null });
+          const dl = await downloadCloudFile(cloudPkg.url, dest, cloudPkg.sha256, undefined, progressSender(_ev, appDef.id));
+          if (!dl.ok) return { ok: false, error: dl.error || 'Rollback-Paket konnte nicht geladen werden.' };
+        }
+        installerPath = dest;
+        progressSender(_ev, appDef.id)({ phase: 'install', received: 0, total: null });
+      } else {
+        const checksums = readChecksums();
+        const expected = D.checksumFor(checksums, chosen.file);
+        if (expected) {
+          const actual = await cachedSha256(chosen.path);
+          if (!actual || actual !== expected) {
+            return { ok: false, error: `Prüfsumme von ${chosen.file} stimmt nicht – Rollback abgebrochen.` };
+          }
         }
       }
       const fromVersion = st.installedVersion || null;
-      const res = await performOperate(appDef.id, 'install', chosen.path);
+      const res = await performOperate(appDef.id, 'install', installerPath);
       const after = res.ok ? findApp(appDef.id) : null;
       appendUpdateLog({
         appId: appDef.id,
@@ -1706,7 +1788,7 @@ createNeroApp({
         fromVersion,
         toVersion: res.ok ? after?.installedVersion || chosen.version : null,
         ok: res.ok,
-        message: res.ok ? `Rollback auf ${chosen.version} (${chosen.file})` : res.error || '',
+        message: res.ok ? `Rollback auf ${chosen.version} (${chosen.file}${cloudPkg ? ', Cloud-Quelle' : ''})` : res.error || '',
       });
       return res.ok
         ? { ok: true, version: chosen.version, file: chosen.file, message: `Rollback erfolgreich: ${appDef.name} ${chosen.version} ist installiert.` }

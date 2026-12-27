@@ -11,8 +11,12 @@
  *  - PUT  /api/admin/chunk   Teil eines Uploads ablegen
  *  - POST /api/admin/commit  Upload prüfen und veröffentlichen
  *  - POST /api/admin/abort   Upload-Teile löschen
- *  - POST /api/admin/remove  Veröffentlichtes Update entfernen
+ *  - POST /api/admin/rollback Auf die vorherige Version zurücksetzen
+ *  - POST /api/admin/remove  Veröffentlichtes Update entfernen (samt Vorgängerversion)
  *  - POST /api/admin/check   Token prüfen
+ *
+ * Pro Programm bleibt eine Vorgängerversion erhalten (Rollback). Erst ein weiterer
+ * Upload ersetzt sie; das Manifest liefert sie als `previous` mit.
  *
  * Die Installer liegen in Teilen in R2 (env.FILES), damit auch große Dateien
  * hochgeladen werden können. Die SHA-256-Prüfsumme berechnet der Browser und
@@ -95,6 +99,18 @@ function validUploadId(value) {
   return /^[a-f0-9-]{8,64}$/i.test(id) ? id : null;
 }
 
+function summaryOf(entry) {
+  if (!entry) return null;
+  return {
+    version: entry.version,
+    file: entry.file,
+    sha256: entry.sha256,
+    size: entry.size,
+    uploadedAt: entry.uploadedAt || null,
+    notes: entry.notes || '',
+  };
+}
+
 function publicEntry(entry) {
   return {
     appId: entry.appId,
@@ -105,7 +121,22 @@ function publicEntry(entry) {
     size: entry.size,
     uploadedAt: entry.uploadedAt,
     notes: entry.notes || '',
+    previous: summaryOf(entry.previous),
   };
+}
+
+function isStoredEntry(entry) {
+  return !!(entry && typeof entry === 'object' && Array.isArray(entry.keys) && typeof entry.file === 'string' && typeof entry.version === 'string');
+}
+
+/** Alle gespeicherten Dateien: aktuelle Versionen und Vorgängerversionen. */
+function fileEntries(state) {
+  const list = [];
+  for (const e of Object.values(state.entries || {})) {
+    list.push(e);
+    if (e.previous) list.push(e.previous);
+  }
+  return list;
 }
 
 async function readPortal(env) {
@@ -118,9 +149,16 @@ async function readPortal(env) {
     const entries = {};
     if (parsed.entries && typeof parsed.entries === 'object') {
       for (const [appId, entry] of Object.entries(parsed.entries)) {
-        if (!entry || typeof entry !== 'object') continue;
-        if (!Object.hasOwn(APPS, appId) || !Array.isArray(entry.keys)) continue;
-        entries[appId] = { ...entry, appId };
+        if (!Object.hasOwn(APPS, appId) || !isStoredEntry(entry)) continue;
+        const clean = { ...entry, appId };
+        if (isStoredEntry(entry.previous)) {
+          const prev = { ...entry.previous };
+          delete prev.previous;
+          clean.previous = prev;
+        } else {
+          delete clean.previous;
+        }
+        entries[appId] = clean;
       }
     }
     return { entries, updatedAt: typeof parsed.updatedAt === 'number' ? parsed.updatedAt : null };
@@ -146,6 +184,9 @@ function manifestFor(origin, state) {
     uploadedAt: e.uploadedAt || null,
     notes: e.notes || '',
     url: `${origin}/files/${encodeURIComponent(e.file)}`,
+    previous: e.previous
+      ? { ...summaryOf(e.previous), url: `${origin}/files/${encodeURIComponent(e.previous.file)}` }
+      : null,
   }));
   return {
     schema: 1,
@@ -170,7 +211,7 @@ async function handleFile(request, env, rawName) {
     return text('Ungültiger Dateiname.', 400);
   }
   const state = await readPortal(env);
-  const entry = Object.values(state.entries).find((e) => String(e.file).toLowerCase() === name.toLowerCase());
+  const entry = fileEntries(state).find((e) => String(e.file).toLowerCase() === name.toLowerCase());
   if (!entry) return text('Datei nicht gefunden.', 404);
 
   const headers = new Headers({
@@ -240,7 +281,10 @@ async function deleteUpload(env, uploadId) {
 async function sweepOrphans(env, keepUploadId) {
   try {
     const state = await readPortal(env);
-    const refs = new Set(Object.values(state.entries).map((e) => e.uploadId).filter(Boolean));
+    const refs = new Set();
+    for (const e of fileEntries(state)) {
+      if (e.uploadId) refs.add(e.uploadId);
+    }
     if (keepUploadId) refs.add(keepUploadId);
     const listed = await env.FILES.list({ prefix: 'u/' });
     const cutoff = Date.now() - 24 * 60 * 60 * 1000;
@@ -307,10 +351,40 @@ async function handleCommit(request, env, origin) {
   }
 
   const state = await readPortal(env);
-  const clash = Object.values(state.entries).find((e) => e.appId !== appId && e.file.toLowerCase() === file.toLowerCase());
-  if (clash) return json({ ok: false, error: `Der Dateiname wird bereits von ${clash.name} verwendet.` }, 409);
+  // Bei abgelehntem Commit bleiben die frisch hochgeladenen Teile nicht liegen.
+  const discard = async () => {
+    try {
+      if (!fileEntries(state).some((e) => e.uploadId === uploadId)) await deleteUpload(env, uploadId);
+    } catch {
+      /* Aufräumen ist bestmöglich */
+    }
+  };
+  const clash = fileEntries(state).find(
+    (e) => e.appId !== appId && String(e.file).toLowerCase() === file.toLowerCase(),
+  );
+  if (clash) {
+    const clashName = state.entries[clash.appId] ? state.entries[clash.appId].name : APPS[clash.appId] || clash.appId;
+    await discard();
+    return json({ ok: false, error: `Der Dateiname wird bereits von ${clashName} verwendet.` }, 409);
+  }
 
-  const previous = state.entries[appId];
+  const previousRaw = state.entries[appId] || null;
+  let keepPrevious = null;
+  if (previousRaw) {
+    if (previousRaw.version === version) {
+      // Gleiche Version wird neu hochgeladen: die bisherige Vorgängerversion bleibt erhalten.
+      keepPrevious = previousRaw.previous || null;
+    } else {
+      // Neue Version: die bisherige aktuelle Version wird zur Vorgängerversion (nur eine).
+      const { previous: _dropped, ...slim } = previousRaw;
+      keepPrevious = slim;
+    }
+  }
+  if (keepPrevious && keepPrevious.file.toLowerCase() === file.toLowerCase() && keepPrevious.sha256 !== sha256) {
+    await discard();
+    return json({ ok: false, error: 'Der Dateiname wird bereits von der vorherigen Version verwendet.' }, 409);
+  }
+
   const keys = Array.from({ length: total }, (_, i) => `u/${uploadId}/${i}`);
   const entry = {
     appId,
@@ -324,17 +398,43 @@ async function handleCommit(request, env, origin) {
     keys,
     uploadId,
   };
+  if (keepPrevious) entry.previous = keepPrevious;
   const entries = { ...state.entries, [appId]: entry };
   await writePortal(env, { schema: 1, updatedAt: Date.now(), entries });
 
-  if (previous && previous.uploadId && previous.uploadId !== uploadId) {
+  // Nur Teile löschen, die weder zur aktuellen noch zur Vorgängerversion gehören.
+  const refs = new Set();
+  for (const e of fileEntries({ entries })) if (e.uploadId) refs.add(e.uploadId);
+  const droppedIds = [previousRaw && previousRaw.uploadId, previousRaw && previousRaw.previous && previousRaw.previous.uploadId].filter(Boolean);
+  for (const id of droppedIds) {
+    if (id === uploadId || refs.has(id)) continue;
     try {
-      await deleteUpload(env, previous.uploadId);
+      await deleteUpload(env, id);
     } catch {
       /* alte Teile dürfen liegen bleiben */
     }
   }
   return json({ ok: true, entry: publicEntry(entry), manifestUrl: `${origin}/updates.json` });
+}
+
+async function handleRollback(request, env, origin) {
+  let body;
+  try {
+    body = await request.json();
+  } catch {
+    return json({ ok: false, error: 'Ungültige Anfrage.' }, 400);
+  }
+  const appId = body && typeof body.appId === 'string' ? body.appId : '';
+  const state = await readPortal(env);
+  const entry = Object.hasOwn(state.entries, appId) ? state.entries[appId] : null;
+  if (!entry) return json({ ok: false, error: 'Kein Update für dieses Programm vorhanden.' }, 404);
+  if (!entry.previous) return json({ ok: false, error: 'Keine vorherige Version vorhanden.' }, 404);
+  const current = { ...entry };
+  delete current.previous;
+  const rolled = { ...entry.previous, appId, name: entry.name || APPS[appId] || appId, previous: current };
+  const entries = { ...state.entries, [appId]: rolled };
+  await writePortal(env, { schema: 1, updatedAt: Date.now(), entries });
+  return json({ ok: true, entry: publicEntry(rolled), manifestUrl: `${origin}/updates.json` });
 }
 
 async function handleAbort(request, env) {
@@ -364,9 +464,9 @@ async function handleRemove(request, env) {
   const entries = { ...state.entries };
   delete entries[appId];
   await writePortal(env, { schema: 1, updatedAt: Date.now(), entries });
-  if (entry.uploadId) {
+  for (const id of [entry.uploadId, entry.previous && entry.previous.uploadId].filter(Boolean)) {
     try {
-      await deleteUpload(env, entry.uploadId);
+      await deleteUpload(env, id);
     } catch {
       /* Teile dürfen liegen bleiben */
     }
@@ -426,6 +526,7 @@ export default {
         if (action === 'chunk' && method === 'PUT') return await handleChunk(request, env, url);
         if (action === 'commit' && method === 'POST') return await handleCommit(request, env, origin);
         if (action === 'abort' && method === 'POST') return await handleAbort(request, env);
+        if (action === 'rollback' && method === 'POST') return await handleRollback(request, env, origin);
         if (action === 'remove' && method === 'POST') return await handleRemove(request, env);
         return json({ ok: false, error: 'Unbekannte Aktion.' }, 404);
       }

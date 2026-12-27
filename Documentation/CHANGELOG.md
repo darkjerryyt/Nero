@@ -2,6 +2,21 @@
 
 Format angelehnt an „Keep a Changelog“. Die neuen Anwendungen folgen SemVer.
 
+## [NERO ECOSYSTEM 2.0.1] – 2026-12-27
+
+### Nero Launcher 2.0.1
+- **Version 2.0.1**, Installer `Releases/Windows/NeroLauncher-Setup-2.0.1.exe` (SHA-256 `6c61bb771904f7d61d79be504c374e13a94fd6928389956090b5cd82a78f7abe`), über die Admin-Schnittstelle des Portals veröffentlicht und auf diesem PC installiert (Produktversion 2.0.1.0; Smoke-Test ok, Version 2.0.1).
+- **Fortschritts-Bridge korrigiert:** `on(channel, callback)` für Ereignisse aus dem Hauptprozess liegt jetzt in `Shared/electron/preload.cjs` (Quelle für `Tools/sync-shared.mjs`); eine Änderung nur in `Apps/NeroLauncher/electron/preload.cjs` wurde beim Build überschrieben. Installer neu gebaut und unter derselben Version 2.0.1 im Portal ersetzt; die installierte 2.0.1 meldet im Smoke-Test `window.neroDesktop.on` als Funktion.
+- **Cloud-Updates für alle Programme:** Einzel-Update, „Alle aktualisieren“ und Auto-Update laden Cloud-Pakete (Manifest → Download → SHA-256 → Installer). Der Download meldet Fortschritt an das Fenster (`nero:launcher:update-progress`, Prozent bzw. MB), die Update-Karten zeigen die Notizen der neuen Version aus dem Manifest. Im IPC-Test wurden die gesendeten Fortschrittsereignisse mitgeschnitten; die Übergabe an die Oberfläche bei einem echten Download im laufenden Fenster wurde nicht mitgeschnitten.
+- **Rollback aus der Cloud:** Das Update-Center bietet zusätzlich alle Cloud-Pakete an, die älter als die installierte Version sind (aktuelle und Vorgängerversion). Die Kandidatenauswahl (lokal vor Cloud) ist als reine Funktion `pickRollbackCandidate` mit Unit-Test abgedeckt; der Rollback-Zweig lädt mit SHA-256-Prüfung nach `%APPDATA%/NeroEcosystem/downloads` und installiert. Lokale Rollback-Kandidaten bleiben erhalten. Geprüft wurden das Rollback-Angebot im Update-Center (IPC-Test mit Test-Release) und die Worker-Rollback-Funktion; der Cloud-Rollback-Download und die Rückstufung im Launcher wurden nicht an installierten Apps ausgeführt.
+- **Manifest-Prüfung:** `parseUpdateManifest` liest jetzt `notes` und `previous` (Vorgängerversionen) mit; 20 Tests in `discovery.test.ts`, 46 Tests im Launcher insgesamt.
+- **Änderungsprotokoll:** Eintrag 2.0.1 im Update-Center; Splash- und Einstellungsversion auf 2.0.1.
+
+### Nero Update Portal
+- **Vorgängerversion & Rollback:** Beim Veröffentlichen einer neuen Version bleibt die bisherige Version als Vorgängerversion erhalten (eine je Programm; Teile werden nicht gelöscht). Das Manifest liefert sie als `previous` mit Version, Datei, Größe, SHA-256, Notizen und URL. `POST /api/admin/rollback {appId}` tauscht aktuelle und vorherige Version; die Admin-Seite zeigt die Vorgängerversion und bietet „Zurück auf vX“. „Entfernen“ löscht aktuelle und Vorgängerversion samt Teilen. Ein dritter Upload entfernt die älteste Version.
+- **Tests:** 7 Node-Tests (`UpdatePortal/tests/worker.test.mjs`), neu für Vorgängerversion, Rollback-Tausch, gleiche Version neu hochladen, Aufräumen abgelehnter Commits und Aufräumen; Live-Rollback-Test gegen Preview und Production je 14/14 OK.
+- **Produktion:** `NeroLauncher 2.0.1` ist als einziges Release veröffentlicht (Live-Test 16/16 mit finalem Installer: Upload in 3 Teilen, Manifest, Cloud-Update, Notizen, Rollback-Angebot, Download 102 MB, Fortschrittsereignisse; Test-Release danach entfernt).
+
 ## [NERO ECOSYSTEM 2.0.0] – 2026-12-27
 
 ### Nero Shared Core 2.0.0

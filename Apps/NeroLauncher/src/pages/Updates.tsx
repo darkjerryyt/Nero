@@ -18,10 +18,10 @@ import {
   Sparkles,
   Upload,
 } from 'lucide-react';
-import { formatDate, host } from '@nero/platform';
+import { formatBytes, formatDate, host } from '@nero/platform';
 import type { LauncherCtx } from '../ctx';
 import * as api from '../launcher-api';
-import type { UpdateApp, UpdateCenter, UpdateLogEntry, VerifyResult } from '../launcher-api';
+import type { UpdateApp, UpdateCenter, UpdateLogEntry, UpdateProgress, VerifyResult } from '../launcher-api';
 import { AppGlyph, EmptyState, Modal, PageHead, SectionHead, shortVersion, versionsDiffer } from '../ui/Brand';
 
 function stateBadge(app: UpdateApp): { label: string; cls: string } {
@@ -89,7 +89,8 @@ export default function UpdatesPage({ ctx }: { ctx: LauncherCtx }) {
   const [loading, setLoading] = useState(!ctx.updates);
   const [busy, setBusy] = useState<string | null>(null);
   const [verify, setVerify] = useState<Record<string, VerifyResult>>({});
-  const [rollbackTarget, setRollbackTarget] = useState<{ app: UpdateApp; file: string; version: string } | null>(null);
+  const [rollbackTarget, setRollbackTarget] = useState<{ app: UpdateApp; file: string; version: string; source?: 'local' | 'cloud' } | null>(null);
+  const [progress, setProgress] = useState<Record<string, UpdateProgress>>({});
   const [openHistory, setOpenHistory] = useState<Record<string, boolean>>({});
   const [message, setMessage] = useState<string | null>(null);
   const [sourceInput, setSourceInput] = useState(ctx.config?.updateSource || '');
@@ -114,6 +115,16 @@ export default function UpdatesPage({ ctx }: { ctx: LauncherCtx }) {
   useEffect(() => {
     void load();
   }, [load]);
+
+  useEffect(() => {
+    return api.onUpdateProgress((p) => {
+      setProgress((prev) => ({ ...prev, [p.appId]: p }));
+    });
+  }, []);
+
+  function clearProgress(appId?: string) {
+    setProgress((prev) => (appId ? Object.fromEntries(Object.entries(prev).filter(([key]) => key !== appId)) : {}));
+  }
 
   useEffect(() => {
     if (ctx.updates) setCenter(ctx.updates);
@@ -182,12 +193,19 @@ export default function UpdatesPage({ ctx }: { ctx: LauncherCtx }) {
   async function updateOne(app: UpdateApp) {
     if (app.selfUpdate) {
       setBusy(`self:${app.appId}`);
-      const res = await api.runSelfUpdate();
-      setBusy(null);
-      if (res.ok) {
-        ctx.toast(res.upToDate ? 'Der Launcher ist bereits aktuell.' : res.message || 'Launcher-Installer wurde geöffnet.');
-      } else {
-        ctx.toast(res.error || 'Launcher-Update konnte nicht gestartet werden.', 'err');
+      clearProgress(app.appId);
+      try {
+        const res = await api.runSelfUpdate();
+        if (res.ok) {
+          ctx.toast(res.upToDate ? 'Der Launcher ist bereits aktuell.' : res.message || 'Launcher-Installer wurde geöffnet.');
+        } else {
+          ctx.toast(res.error || 'Launcher-Update konnte nicht gestartet werden.', 'err');
+        }
+      } catch (e) {
+        ctx.toast(e instanceof Error ? e.message : String(e), 'err');
+      } finally {
+        clearProgress(app.appId);
+        setBusy(null);
       }
       return;
     }
@@ -196,12 +214,18 @@ export default function UpdatesPage({ ctx }: { ctx: LauncherCtx }) {
       ctx.toast('Programm ist im Launcher-Manifest nicht vorhanden.', 'err');
       return;
     }
-    await ctx.operateApp(status, app.updateAvailable ? 'update' : 'install');
-    await load();
+    clearProgress(app.appId);
+    try {
+      await ctx.operateApp(status, app.updateAvailable ? 'update' : 'install');
+    } finally {
+      clearProgress(app.appId);
+      await load();
+    }
   }
 
   async function updateEverything() {
     setBusy('all');
+    clearProgress();
     try {
       const res = await api.updateAll();
       if (!res.ok && res.error) {
@@ -211,7 +235,7 @@ export default function UpdatesPage({ ctx }: { ctx: LauncherCtx }) {
         const failed = res.results.filter((r) => !r.ok);
         const text =
           res.results.length === 0
-            ? res.message || 'Keine installierbaren Updates im Release-Ordner gefunden.'
+            ? res.message || 'Keine verfügbaren Updates gefunden.'
             : `${okCount} von ${res.results.length} Update(s) installiert.${failed.length ? ' Fehlgeschlagen: ' + failed.map((f) => f.name || f.appId).join(', ') : ''}`;
         setMessage(text);
         ctx.toast(text, failed.length ? 'warn' : 'ok');
@@ -221,6 +245,7 @@ export default function UpdatesPage({ ctx }: { ctx: LauncherCtx }) {
       ctx.toast(e instanceof Error ? e.message : String(e), 'err');
     } finally {
       setBusy(null);
+      clearProgress();
     }
   }
 
@@ -241,6 +266,7 @@ export default function UpdatesPage({ ctx }: { ctx: LauncherCtx }) {
     setRollbackTarget(null);
     const res = await api.rollbackApp(app.appId, file, version);
     setBusy(null);
+    clearProgress(app.appId);
     if (res.ok) {
       ctx.toast(res.message || `Rollback auf Version ${version} gestartet.`);
       await reloadAll();
@@ -444,6 +470,22 @@ export default function UpdatesPage({ ctx }: { ctx: LauncherCtx }) {
                       </div>
                     </div>
 
+                    {app.packageFromCloud && app.cloud?.notes && (
+                      <div className="n-small n-muted">
+                        <strong>Notizen:</strong> {app.cloud.notes}
+                      </div>
+                    )}
+                    {progress[app.appId] && (
+                      <div className="n-small n-muted update-progress-line">
+                        <Download size={12} />{' '}
+                        {progress[app.appId].phase === 'install'
+                          ? 'Installer wird ausgeführt …'
+                          : progress[app.appId].total
+                            ? `Wird heruntergeladen … ${Math.min(100, Math.round((progress[app.appId].received / (progress[app.appId].total || 1)) * 100))} % (${formatBytes(progress[app.appId].received)} von ${formatBytes(progress[app.appId].total || 0)})`
+                            : `Wird heruntergeladen … ${formatBytes(progress[app.appId].received)}`}
+                      </div>
+                    )}
+
                     <div className="update-card-actions">
                       {showUpdateAction && (
                         <button
@@ -488,7 +530,7 @@ export default function UpdatesPage({ ctx }: { ctx: LauncherCtx }) {
                               className="n-btn sm ghost"
                               disabled={busy !== null || (!!app.running && !isSelf)}
                               title={`Version ${r.version} installieren (${r.file})`}
-                              onClick={() => setRollbackTarget({ app, file: r.file, version: r.version })}
+                              onClick={() => setRollbackTarget({ app, file: r.file, version: r.version, source: r.source })}
                             >
                               <RotateCcw size={13} /> v{shortVersion(r.version)}
                             </button>
@@ -617,7 +659,7 @@ export default function UpdatesPage({ ctx }: { ctx: LauncherCtx }) {
             <ul className="notes-list">
               <li>Vor jeder Installation wird die SHA-256-Prüfsumme gegen <span className="n-mono">SHA256SUMS.txt</span> geprüft, sofern vorhanden. Bei Abweichung wird abgebrochen.</li>
               <li>Updates werden als Windows-Installer im Silent-Modus ausgeführt; vorhandene Projekte, Einstellungen und der Verlauf bleiben erhalten.</li>
-              <li>Rollback-Kandidaten sind frühere Installer im Release-Ordner (z. B. Version 1.0.0). Der Launcher selbst nutzt seinen Installer als eigenes Update.</li>
+              <li>Rollback-Kandidaten sind frühere Installer im Release-Ordner und die Vorgängerversion aus der Cloud-Quelle (eine frühere Version je Programm). Der Launcher selbst nutzt seinen Installer als eigenes Update.</li>
               <li>„Alle aktualisieren“ aktualisiert die Programme, nicht den laufenden Launcher – dafür gibt es den separaten Launcher-Installer.</li>
               <li>Cloud-Pakete werden nur mit passender SHA-256-Prüfsumme aus der updates.json geladen und installiert. Downloads werden nicht fortgesetzt, wenn die Verbindung abbricht.</li>
             </ul>
@@ -641,9 +683,19 @@ export default function UpdatesPage({ ctx }: { ctx: LauncherCtx }) {
           }
         >
           <p>
-            <strong>{rollbackTarget.app.name}</strong> wird auf Version <strong>{shortVersion(rollbackTarget.version)}</strong>{' '}
-            zurückgesetzt. Dafür wird der Installer <span className="n-mono">{rollbackTarget.file}</span> aus dem Release-Ordner
-            verwendet.
+            {rollbackTarget.source === 'cloud' ? (
+              <>
+                <strong>{rollbackTarget.app.name}</strong> wird auf Version <strong>{shortVersion(rollbackTarget.version)}</strong>{' '}
+                zurückgesetzt. Dafür wird der Installer <span className="n-mono">{rollbackTarget.file}</span> aus der Cloud-Quelle
+                geladen und mit SHA-256 geprüft.
+              </>
+            ) : (
+              <>
+                <strong>{rollbackTarget.app.name}</strong> wird auf Version <strong>{shortVersion(rollbackTarget.version)}</strong>{' '}
+                zurückgesetzt. Dafür wird der Installer <span className="n-mono">{rollbackTarget.file}</span> aus dem Release-Ordner
+                verwendet.
+              </>
+            )}
           </p>
           <p className="n-small n-muted">
             Persönliche Dateien, Einstellungen und Verlauf bleiben erhalten. Die Prüfsumme wird vor der Installation geprüft.

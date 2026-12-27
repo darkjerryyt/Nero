@@ -15,6 +15,7 @@ f4b5f10253915bb9c51496e9af4076d9cfd75263b39353d6943e52b62507193f *Android/NeroTa
 9461d0c1815bd172fa9d912a92a371eef60b850151e62417b6c403251dc9ad6b *Windows/NeroEdit-Setup-1.0.0.exe
 34a3c98cc001c38b5b7ec7f17707168c981afface55b69dc320abd13830b4054 *Windows/NeroLauncher-Setup-1.0.0.exe
 249f9c1925c1131b7a041a36659b5130867c9ca79780ceb0eac28716ed7349c6 *Windows/NeroLauncher-Setup-2.0.0.exe
+6c61bb771904f7d61d79be504c374e13a94fd6928389956090b5cd82a78f7abe *Windows/NeroLauncher-Setup-2.0.1.exe
 6b153232b69e9ddcacc4c26127cc6bcb5c4ca5b9f0fd1c653741ae6fd0bbf6af *Windows/NeroNotizen-Setup-1.0.0.exe
 5a457f49ad10eea4356a2927078e1f0ce51df35bad97e74c2895b257fbf8895b *Windows/NeroNotizen-Setup-2.0.0.exe
 e41f16751129aa5a0f8857dd91b8314dd89ccdfa2eaeee3e8e78454c7706b981 *Windows/NeroPrint-Setup-1.1.0.exe

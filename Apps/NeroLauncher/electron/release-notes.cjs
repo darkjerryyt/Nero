@@ -4,6 +4,16 @@
 module.exports = {
   nerolauncher: [
     {
+      version: '2.0.1',
+      date: 'Dezember 2026',
+      title: 'Nero Launcher 2.0.1 – Suche & Sortierung, Cloud-Updates für alle Programme, Rollback aus der Cloud',
+      notes: [
+        'Suche und Sortierung in „Programme“ und „Spiele & Programme“ (Name, Beschreibung, Favoriten, Art, zuletzt gestartet u. a.).',
+        'Alle Programme aktualisieren sich über die Cloud-Update-Quelle: Manifest, Download mit Fortschritt, SHA-256-Prüfung, Installer.',
+        'Rollback nutzt jetzt auch die Vorgängerversion aus der Cloud-Quelle; die Update-Notizen der neuen Version werden angezeigt.',
+      ],
+    },
+    {
       version: '2.0.0',
       date: 'Dezember 2026',
       title: 'Nero Launcher 2.0 – Premium-Oberfläche, PC-Erkennung & Update-Center',

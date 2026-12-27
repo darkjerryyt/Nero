@@ -228,9 +228,10 @@ form.addEventListener('submit', async (ev) => {
     const result = await uploadFile(file, meta, (f, label) => setProgress(true, label, f));
     setProgress(true, 'Veröffentlicht', 1);
     const entry = result.entry || meta;
+    const prevText = entry.previous ? ` Die vorherige Version v${entry.previous.version} bleibt für Rollback erhalten.` : '';
     showAlert(
       publishAlert,
-      `${entry.name || appSelect.selectedOptions[0].textContent} ${entry.version || version} wurde veröffentlicht. Launcher-Adresse: ${result.manifestUrl || manifestUrl}`,
+      `${entry.name || appSelect.selectedOptions[0].textContent} ${entry.version || version} wurde veröffentlicht.${prevText} Launcher-Adresse: ${result.manifestUrl || manifestUrl}`,
       'ok',
     );
     form.reset();
@@ -278,7 +279,40 @@ async function loadReleases() {
       notes.textContent = entry.notes;
       main.appendChild(notes);
     }
+    if (entry.previous) {
+      const prev = document.createElement('div');
+      prev.className = 'meta';
+      prev.textContent = `Vorherige Version: v${entry.previous.version} (${entry.previous.file}) – für Rollback verfügbar`;
+      main.appendChild(prev);
+    }
     row.appendChild(main);
+    if (entry.previous) {
+      const rb = document.createElement('button');
+      rb.type = 'button';
+      rb.className = 'btn';
+      rb.textContent = `Zurück auf v${entry.previous.version}`;
+      rb.addEventListener('click', async () => {
+        if (!confirm(`Rollback: ${app.name} wieder auf Version ${entry.previous.version} setzen? Version ${entry.version} bleibt als vorherige Version erhalten.`)) return;
+        rb.disabled = true;
+        try {
+          const r = await api('/api/admin/rollback', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ appId: app.id }),
+          });
+          showAlert(
+            publishAlert,
+            `Rollback: ${app.name} ist wieder auf v${r.entry.version}. v${r.entry.previous ? r.entry.previous.version : entry.version} bleibt als vorherige Version erhalten.`,
+            'ok',
+          );
+          await loadReleases();
+        } catch (e) {
+          rb.disabled = false;
+          showAlert(publishAlert, e instanceof Error ? e.message : String(e), 'err');
+        }
+      });
+      row.appendChild(rb);
+    }
     const remove = document.createElement('button');
     remove.type = 'button';
     remove.className = 'btn danger';

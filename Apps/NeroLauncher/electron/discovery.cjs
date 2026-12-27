@@ -182,9 +182,36 @@ function isAllowedUpdateUrl(value) {
   return u.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(u.hostname);
 }
 
+function parseManifestPackage(raw, sourceUrl) {
+  if (!raw || typeof raw !== 'object') return null;
+  const version = String(raw.version || '').trim();
+  if (!/^\d+(?:\.\d+){1,3}$/.test(version)) return null;
+  const file = String(raw.file || '').split(/[\\/]/).pop().trim();
+  if (!/^[A-Za-z0-9._ ()+-]{1,200}\.exe$/i.test(file)) return null;
+  let pkgUrl;
+  try {
+    pkgUrl = raw.url ? new URL(String(raw.url)) : new URL(file, sourceUrl);
+  } catch {
+    return null;
+  }
+  if (!isAllowedUpdateUrl(pkgUrl.toString())) return null;
+  const sha = String(raw.sha256 || '').toLowerCase();
+  const sizeNum = Number(raw.size);
+  return {
+    version,
+    file,
+    url: pkgUrl.toString(),
+    sha256: /^[a-f0-9]{64}$/.test(sha) ? sha : null,
+    size: Number.isFinite(sizeNum) && sizeNum > 0 ? sizeNum : null,
+    uploadedAt: Number.isFinite(Number(raw.uploadedAt)) ? Number(raw.uploadedAt) : null,
+    notes: String(raw.notes || '').trim().slice(0, 2000),
+  };
+}
+
 /**
  * Prüft ein Cloud-Update-Manifest (updates.json) und löst die Paketadressen relativ zur
  * Manifest-Adresse auf. Ungültige Einträge werden übersprungen; nichts wird heruntergeladen.
+ * Vorgängerversionen (`previous`) werden für Rollbacks mitgelesen.
  */
 function parseUpdateManifest(data, sourceUrl) {
   if (!isAllowedUpdateUrl(sourceUrl)) return { ok: false, error: 'Ungültige Update-Quelle (HTTPS erwartet).' };
@@ -212,6 +239,12 @@ function parseUpdateManifest(data, sourceUrl) {
     const sha256 = /^[a-f0-9]{64}$/.test(sha) ? sha : null;
     const sizeNum = Number(raw.size);
     const size = Number.isFinite(sizeNum) && sizeNum > 0 ? sizeNum : null;
+    const previous = [];
+    for (const prevRaw of Array.isArray(raw.previous) ? raw.previous : raw.previous ? [raw.previous] : []) {
+      const prev = parseManifestPackage(prevRaw, sourceUrl);
+      if (!prev || prev.version === version || previous.some((p) => p.version === prev.version)) continue;
+      previous.push(prev);
+    }
     seen.add(appId);
     apps.push({
       appId,
@@ -221,6 +254,9 @@ function parseUpdateManifest(data, sourceUrl) {
       url: pkgUrl.toString(),
       sha256,
       size,
+      uploadedAt: Number.isFinite(Number(raw.uploadedAt)) ? Number(raw.uploadedAt) : null,
+      notes: String(raw.notes || '').trim().slice(0, 2000),
+      previous,
     });
   }
   if (!apps.length && data.apps.length > 0) return { ok: false, error: 'Keine gültigen Einträge im Manifest.' };
@@ -237,6 +273,24 @@ function chooseCloudOffer(entry, localLatestVersion, localAvailable) {
   if (!/^[a-f0-9]{64}$/.test(String(entry.sha256 || '').toLowerCase())) return null;
   const cmp = compareVersions(entry.version, localLatestVersion || '0.0.0');
   return cmp > 0 || (!localAvailable && cmp >= 0) ? entry : null;
+}
+
+/** Wählt den Rollback-Kandidaten: lokale Datei hat Vorrang vor der Cloud-Quelle. */
+function pickRollbackCandidate(local, cloud, requestedFile) {
+  const loc = Array.isArray(local) ? local : [];
+  const cld = Array.isArray(cloud) ? cloud : [];
+  const match = (list, wanted) => list.find((c) => c && String(c.file).toLowerCase() === wanted);
+  if (requestedFile) {
+    const wanted = String(requestedFile).toLowerCase();
+    const l = match(loc, wanted);
+    if (l) return { file: l.file, version: l.version, source: 'local' };
+    const c = match(cld, wanted);
+    if (c) return { file: c.file, version: c.version, source: 'cloud', package: c };
+    return null;
+  }
+  if (loc.length) return { file: loc[0].file, version: loc[0].version, source: 'local' };
+  if (cld.length) return { file: cld[0].file, version: cld[0].version, source: 'cloud', package: cld[0] };
+  return null;
 }
 
 /** Verzeichnisse, die ein erweiterter Laufwerksscan nie betritt. */
@@ -285,6 +339,7 @@ module.exports = {
   isAllowedUpdateUrl,
   parseUpdateManifest,
   chooseCloudOffer,
+  pickRollbackCandidate,
   shouldSkipDir,
   SKIP_DIR_NAMES,
 };
