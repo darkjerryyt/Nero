@@ -20,9 +20,9 @@ Alle fertigen Pakete liegen in `Releases/Windows` und `Releases/Android`, Prüfs
 
 **Update-Website:** `UpdatePortal/` ist eine gehostete Update-Quelle (Freebuff Site, Worker + R2). Auf der
 Seite werden neue Installer hochgeladen und `updates.json` bereitgestellt; der Launcher bezieht Updates
-über die Adresse `<Website>/updates.json` (Update-Center → Cloud-Update-Quelle). Preview-Seite:
-`https://nero-update-portal-64gh6w-preview.freebuff.site` (Production noch nicht freigegeben). Details in
-`UpdatePortal/README.md`.
+über die Adresse `<Website>/updates.json` (Update-Center → Cloud-Update-Quelle). Live-Seite:
+`https://nero-update-portal-64gh6w.freebuff.site`, Vorschau: `https://nero-update-portal-64gh6w-preview.freebuff.site`.
+Details in `UpdatePortal/README.md`.
 
 ## Was ist neu in 2.0
 

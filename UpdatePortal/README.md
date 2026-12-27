@@ -30,6 +30,6 @@ Updates für die Produktionsseite dort erneut hochgeladen werden.
 | Environment | Status | URL |
 | --- | --- | --- |
 | Preview | veröffentlicht, R2 `FILES` + Secret `PORTAL_TOKEN` eingerichtet | `https://nero-update-portal-64gh6w-preview.freebuff.site` |
-| Production | noch nicht veröffentlicht (braucht ausdrückliche Freigabe; R2/Secret/Deploy offen) | `https://nero-update-portal-64gh6w.freebuff.site` (noch 404) |
+| Production | veröffentlicht (Freigabe vom Nutzer), R2 `FILES` + Secret `PORTAL_TOKEN` eingerichtet, Manifest leer | `https://nero-update-portal-64gh6w.freebuff.site` |
 
 Site-ID: `1c6e45d4-2bfb-47c3-968a-f6ac7d310a31` (siehe `site.json`).

@@ -4,7 +4,7 @@
   "previewUrl": "https://nero-update-portal-64gh6w-preview.freebuff.site",
   "productionUrl": "https://nero-update-portal-64gh6w.freebuff.site",
   "manifestPath": "NeroEcosystem/UpdatePortal/deploy.json",
-  "storage": { "preview": { "kind": "r2", "binding": "FILES" }, "production": null },
-  "published": { "preview": true, "production": false },
+  "storage": { "preview": { "kind": "r2", "binding": "FILES" }, "production": { "kind": "r2", "binding": "FILES" } },
+  "published": { "preview": true, "production": true },
   "secret": { "PORTAL_TOKEN": "liegt lokal in NeroEcosystem/UpdatePortal/.portal-token (nicht im Git)" }
 }
