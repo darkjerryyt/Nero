@@ -3,14 +3,13 @@
  * PC-Scan für „Spiele & Programme“: findet installierte Programme und Spiele, damit sie im
  * Launcher gestartet werden können.
  *
- * Quellen: Startmenü-Verknüpfungen (Benutzer + alle Benutzer), Desktop-Verknüpfungen,
- * Windows-Installationsinformationen (Registry, nur Programme mit Anzeigename und Icon-Pfad),
- * optional zusätzliche Ordner.
+ * Quellen: Startmenü- und Desktop-Verknüpfungen (.lnk, alle Benutzer) und Windows-
+ * Installationsinformationen (Registry: Anzeigename + Icon-Pfad).
  *
  * Sicherheitsregeln:
  *  - Es wird nur gelesen; nichts wird gelöscht, verschoben, überschrieben oder gestartet.
- *  - Keine EXE wird ausgeführt; die Verknüpfungen werden nur über die Windows-Shell gelesen.
- *  - Deinstallations-, Setup- und Hilfsprogramme sowie Windows-Bordprogramme werden gefiltert.
+ *  - Keine EXE wird ausgeführt; Verknüpfungen werden nur über die Windows-Shell gelesen.
+ *  - Deinstaller, Setup-/Update-Hilfsprogramme und Windows-Bordwerkzeuge werden gefiltert.
  *  - Übernommen wird nur auf ausdrückliche Bestätigung des Nutzers.
  */
 const fs = require('fs');
@@ -18,7 +17,135 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 
 const isWin = process.platform === 'win32';
-const MAX_FOLDER_FILES = 1500;
+const LIMIT = 400;
+
+/* ------------------------- Filterregeln ------------------------- */
+
+/** Namen, die nie ein Programmstart sind (Deinstaller, Setup, Hilfe, Redistributables). */
+const NOISE_NAME =
+  /^(unins\d*|uninstall|uninst|setup|install|installer|update|updater|upgrade|repair|modify|remove|autorun|restore|readme|help|crash|werfault|elevate|squirrel|createinstallmedia|vc_?redist|xnafx|directx|dxsetup|dotnet|oalinst|vcredist|ndp\d|chrome_proxy|ehtray|rundll32|msiexec)/i;
+
+/** Zusätze am Namen („… – Update“, „… (Safe Mode)“). */
+const NOISE_SUFFIX =
+  /\s*[-–(]\s*(uninstall|deinstall\w*|update|updater|setup|installer|readme|help|crash report(er)?|website|documentation|manual|repair|modify|remove|support|reset preferences.*|skinned|safe mode)\s*\)?\s*$/i;
+
+/** EXE-Dateinamen von Hilfsprogrammen und Launcher-Aktualisierern. */
+const SKIP_EXE =
+  /^(unins\d*|uninstall\w*|setup\w*|installer\w*|update|updater|squirrel|crashpad_handler|crashreporter|elevate|chrome_proxy|ehtray|rundll32|msiexec|launcherpatcher|tmstart(fu)?w|tmstartwuw)$/i;
+
+/** Windows-Bordwerkzeuge, die kein „Programm“ im Sinne der Liste sind. */
+const WIN_TOOLS =
+  /^(notepad|calc|cmd|control|explorer|write|charmap|mstsc|taskmgr|regedit|msconfig|magnify|osk|snippingtool|mspaint|wordpad|powershell|pwsh|wsl|wt|dwm|logonui|winver|dxdiag|cleanmgr|dfrgui|systeminfo|resmon|perfmon|certmgr|compmgmt|devmgmt|diskmgmt|eventvwr|gpedit|services|tasklist|whoami|ipconfig|ping|tracert|nslookup|netstat|wscript|cscript)$/i;
+
+/** Pfade von Updatern, Hilfsprogrammen und Windows-Bordwerkzeugen (wird gegen Ziel und Ordner geprüft). */
+const SKIP_PATH_RE = new RegExp(
+  [
+    '\\\\uninstall', '\\\\update', '\\\\updater', '\\\\setup', '\\\\install', '\\\\repair', '\\\\modify', '\\\\remove',
+    '\\\\firefox', '\\\\firefox.exe', '\\\\microsoft silverlight', '\\\\windows installer', '\\\\windows nt', '\\\\windows media player',
+    '\\\\xbox game bar', '\\\\internet explorer', '\\\\microsoft edge webview', '\\\\accessibility', '\\\\python\\d',
+    '\\\\node\\.js', '\\\\razer\\\\rzappengine', '\\\\lghub\\\\system_tray', '\\\\tmfwupdater', '\\\\app certification kit',
+    '\\\\nvidia corporation\\\\nvidia app\\\\cef', '\\\\videolan\\\\.*skinned',
+  ].join('|'),
+  'i',
+);
+
+/** Systemordner von Windows, Dienste und Startmenü-Dateien werden nie angeboten. */
+const SKIP_SYSTEM_RE = /(^|\\)(windows|winsxs|system32|syswow64|systemapps|packages)\\|\\(programs|start menu\\programs)\\startup(\\|$)/i;
+
+/** Hersteller, deren Programme keine Spiele/Anwendungen zum Starten sind. */
+const SKIP_PUBLISHER =
+  /^(microsoft corporation|microsoft|apple inc\.?|google llc|mozilla|nvidia corporation|advanced micro devices.*|realtek.*|intel corporation|dell.*|hp inc\.?|lenovo.*|asus.*|msi|wacom.*|python software foundation|node\.js foundation)$/i;
+
+/** Namen, die als Registry-Eintrag von Systemwerkzeugen nie ein Programm sind. */
+const SKIP_DISPLAY_NAME = /^(microsoft edge(\s|$)|windows software development kit|systemsteuerung|control panel)/i;
+
+/** Hinweise auf Spiele in Name, Pfad, Ordner oder Hersteller. */
+const GAME_HINT = /steam|epic games|gog|ubisoft|battle\.net|riot|overwolf|rockstar|xboxgames|game|spiel|xbox|ea app|origin|games/i;
+
+/* ------------------------- Hilfsfunktionen ------------------------- */
+
+function normPath(p) {
+  return String(p || '')
+    .replace(/\u0000/g, '')
+    .trim()
+    .replace(/^"|"$/g, '')
+    .replace(/\//g, '\\')
+    .replace(/\\{2,}/g, '\\')
+    .toLowerCase();
+}
+
+function keyOf(target, args) {
+  return `${normPath(target)}|${String(args || '').trim().toLowerCase()}`;
+}
+
+function cleanText(value, max) {
+  return String(value || '').replace(/\u0000/g, '').trim().slice(0, max);
+}
+
+/**
+ * Registry: „"C:\\App\\app.exe",0“, „C:\\app.exe,12“ oder nur der Pfad.
+ * Ein Komma-Suffix wird nur abgeschnitten, wenn danach nur eine Zahl steht.
+ */
+function stripShellIcon(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return '';
+  const quoted = /^"([^"]+)"\s*(?:,\s*-?\d+)?$/.exec(s);
+  if (quoted) return quoted[1].trim();
+  const idx = s.lastIndexOf(',');
+  if (idx > 2 && /^\s*-?\d+\s*$/.test(s.slice(idx + 1))) return s.slice(0, idx).trim().replace(/^"|"$/g, '');
+  return s.replace(/^"|"$/g, '').trim();
+}
+
+/** Prüft, ob ein Kandidat startbar ist, und leitet die Art (Spiel/Programm) ab. */
+function classify(c) {
+  const target = c.target.toLowerCase();
+  const folder = c.folder.toLowerCase();
+  const base = path.basename(target).replace(/\.exe$/, '');
+  if (SKIP_EXE.test(base) || WIN_TOOLS.test(base)) return null;
+  if (SKIP_PUBLISHER.test(c.publisher)) return null;
+  if (SKIP_PATH_RE.test(target) || SKIP_PATH_RE.test(folder) || SKIP_SYSTEM_RE.test(target)) return null;
+  if (NOISE_NAME.test(c.name) || NOISE_NAME.test(base)) return null;
+  if (NOISE_SUFFIX.test(c.name) || NOISE_SUFFIX.test(base)) return null;
+  if (SKIP_DISPLAY_NAME.test(c.name)) return null;
+  const isGame = GAME_HINT.test(`${c.name} ${target} ${folder} ${c.publisher}`);
+  return { ...c, kind: isGame ? 'game' : 'program' };
+}
+
+/** Normalisiert und prüft rohe Kandidaten (aus Verknüpfungen, Registry oder Tests). */
+function filterCandidates(rawEntries, limit = LIMIT) {
+  const seen = new Set();
+  const out = [];
+  for (const raw of rawEntries || []) {
+    if (!raw || typeof raw !== 'object') continue;
+    const target = String(raw.target || '').trim();
+    if (!/^[a-z]:\\/i.test(target) && !/^\\\\/.test(target)) continue;
+    if (!/\.exe$/i.test(target)) continue;
+    const candidate = classify({
+      name: cleanText(raw.name, 120) || path.basename(target).replace(/\.exe$/i, ''),
+      target,
+      args: cleanText(raw.args, 500),
+      source: cleanText(raw.source, 40) || 'scan',
+      folder: cleanText(raw.folder, 120).replace(/^\\+|\\+$/g, ''),
+      publisher: cleanText(raw.publisher, 120),
+    });
+    if (!candidate) continue;
+    const key = keyOf(candidate.target, candidate.args);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(candidate);
+    if (out.length >= limit) break;
+  }
+  return out;
+}
+
+/** Vergleich für die Übernahme: steht dieser Eintrag schon in „Spiele & Programme“? */
+function findExisting(items, candidate) {
+  if (!candidate || !candidate.target) return null;
+  const key = keyOf(candidate.target, candidate.args);
+  return (items || []).find((it) => it && keyOf(it.path, it.args) === key) || null;
+}
+
+/* ------------------------- Windows-Quellen ------------------------- */
 
 function psQuote(s) {
   return `'${String(s).replace(/'/g, "''")}'`;
@@ -43,214 +170,35 @@ function parseJsonArray(out) {
   if (!out) return [];
   try {
     const parsed = JSON.parse(out);
-    if (!parsed) return [];
-    return Array.isArray(parsed) ? parsed : [parsed];
+    return parsed ? (Array.isArray(parsed) ? parsed : [parsed]) : [];
   } catch {
     return [];
   }
 }
 
-/* ------------------------- reine Filter- und Hilfsfunktionen ------------------------- */
-
-/** Dateinamen, die nie als startbares Programm oder Spiel gelten. */
-const SKIP_NAME =
-  /^(unins\d*|uninstall|uninst|setup|install|installer|update|updater|upgrade|repair|modify|remove|autorun|restore|readme|help|crash|werfault|elevate|squirrel|createinstallmedia|vc_?redist|xnafx|directx|dxsetup|dotnet|oalinst|vcredist|ndp\d|chrome_proxy|ehtray|rundll32|msiexec)/i;
-
-const SKIP_SUFFIX = /\.(msi|msp|msc|cpl|bat|cmd|ps1|vbs|js|reg|url|txt|chm|pdf|html?)$/i;
-
-/** Pfad-Fragmente von Deinstallern, Updatern, Hilfsprogrammen und Windows-Bordwerkzeugen. */
-const SKIP_PATH_RE = new RegExp(
-  [
-    '\\\\uninstall', '\\\\update', '\\\\updater', '\\\\setup', '\\\\install', '\\\\repair', '\\\\modify', '\\\\remove',
-    '\\\\firefox', '\\\\Microsoft Silverlight', '\\\\Windows Installer', '\\\\Windows NT', '\\\\Windows Media Player',
-    '\\\\Xbox Game Bar', '\\\\Internet Explorer', '\\\\Microsoft Edge WebView', '\\\\Accessibility', '\\\\Python\\d',
-    '\\\\Node\\.js', '\\\\Razer\\\\RzAppEngine', '\\\\LGHUB\\\\system_tray', '\\\\tmfwupdater', '\\\\App Certification Kit',
-    '\\\\NVIDIA Corporation\\\\NVIDIA App\\\\CEF', '\\\\VideoLAN\\\\.*skinned',
-  ].join('|'),
-  'i',
-);
-
-/** Helper-/Deinstaller-EXEs, die als Verknüpfungsziel nie ein Programmstart sind. */
-const SKIP_EXE = /^(unins\d*|uninstall\w*|update|updater|setup|installer|squirrel|crashpad_handler|crashreporter|elevate|squirrel\.exe|chrome_proxy|ehtray|rundll32|msiexec|launcherpatcher|tmstart(fu)?w|tmstartwuw)$/i;
-
-const SKIP_PATH =
-  /(\\uninstall|\\update|\\setup|\\install|\\repair|\\modify|\\remove|\\firefox|\\Microsoft Silverlight|\\Windows Installer|\\Windows NT|\\Windows Media Player|\\Xbox Game Bar|\\Internet Explorer|\\Microsoft Edge WebView|\\Accessibility|\\Python \\d|\\Node\\.js)/i;
-
-const NOISE_SUFFIX =
-  /\s*[-–(]\s*(uninstall|deinstall\w*|update|updater|setup|installer|readme|help|crash report(er)?|website|documentation|manual|repair|modify|remove|support|reset preferences.*|skinned|safe mode)\s*\)?\s*$/i;
-
-const SKIP_PUBLISHER =
-  /^(microsoft corporation|microsoft|apple inc\.?|google llc|mozilla|nvidia corporation|advanced micro devices.*|realtek.*|intel corporation|dell.*|hp inc\.?|lenovo.*|asus.*|msi|wacom.*|python software foundation|node\.js foundation)$/i;
-
-const WIN_TOOLS =
-  /^(notepad|calc|cmd|control|explorer|write|charmap|mstsc|taskmgr|regedit|msconfig|magnify|osk|snippingtool|mspaint|wordpad|powershell|pwsh|wsl|wt|dwm|logonui|winver|dxdiag|cleanmgr|dfrgui|systeminfo|resmon|perfmon|certmgr|compmgmt|devmgmt|diskmgmt|eventvwr|gpedit|services|tasklist|whoami|ipconfig|ping|tracert|nslookup|netstat)$/i;
-
-function normPath(p) {
-  return String(p || '')
-    .trim()
-    .replace(/^"|"$/g, '')
-    .replace(/\//g, '\\')
-    .toLowerCase();
+function shortcutDirs() {
+  const env = process.env;
+  return [
+    env.APPDATA && path.join(env.APPDATA, 'Microsoft', 'Windows', 'Start Menu', 'Programs'),
+    env.PROGRAMDATA && path.join(env.PROGRAMDATA, 'Microsoft', 'Windows', 'Start Menu', 'Programs'),
+    env.USERPROFILE && path.join(env.USERPROFILE, 'Desktop'),
+    env.PUBLIC && path.join(env.PUBLIC, 'Desktop'),
+  ].filter((d) => d && fs.existsSync(d));
 }
 
-function stripShellIcon(raw) {
-  // Registry: „"C:\\Program Files\\App\\app.exe",0“ oder „C:\\app.exe,0“ oder nur der Pfad.
-  let s = String(raw || '').trim();
-  if (!s) return '';
-  const m = /^"([^"]+)"\s*(?:,\s*-?\d+)?$/.exec(s);
-  if (m) return m[1].trim();
-  // Komma-Suffix (Icon-Index) nur abschneiden, wenn danach keine weitere Pfadkomponente folgt.
-  const idx = s.lastIndexOf(',');
-  if (idx > 2 && /^\s*-?\d+\s*$/.test(s.slice(idx + 1))) s = s.slice(0, idx).trim();
-  return s.replace(/^"|"$/g, '').trim();
-}
-
-/** Normalisiert einen Kandidaten aus Verknüpfung, Registry oder Ordner; null, wenn unbrauchbar. */
-function normalizeCandidate(raw) {
-  if (!raw || typeof raw !== 'object') return null;
-  let target = String(raw.target || '').trim();
-  if (!target) return null;
-  // .lnk/.url als Ziel: nicht weiter auflösbar → überspringen (außer Startmenü-Verknüpfung selbst).
-  if (/\.(lnk|url|msi|msc|cpl|ico|dll)$/i.test(target)) return null;
-  if (!/\.exe$/i.test(target)) return null;
-  if (!/^[a-z]:\\/i.test(target) && !/^\\\\/.test(target)) return null;
-  const args = String(raw.args || '').replace(/\u0000/g, '').trim().slice(0, 500);
-  const name = String(raw.name || '').replace(/\u0000/g, '').trim().slice(0, 120) || path.basename(target).replace(/\.exe$/i, '');
-  // startlink: nur mit Argumenten startbarer Eintrag (z. B. Shell-Aktion „nur Quellordner öffnen“).
-  const folder = String(raw.folder || '').trim().replace(/^\\+|\\+$/g, '').slice(0, 120);
-  const kind = raw.kind === 'game' ? 'game' : 'program';
-  return {
-    name,
-    target,
-    args,
-    kind,
-    source: String(raw.source || 'scan'),
-    folder,
-    publisher: String(raw.publisher || '').trim().slice(0, 120),
-  };
-}
-
-function isNoiseName(name) {
-  const base = String(name || '').trim();
-  if (!base) return true;
-  if (SKIP_NAME.test(base)) return true;
-  if (NOISE_SUFFIX.test(base)) return true;
-  return false;
-}
-
-/** Entscheidet, ob ein Kandidat als startbares Spiel/Programm angeboten wird. */
-function describeKind(candidate) {
-  const target = String((candidate && candidate.target) || '').toLowerCase();
-  const name = String((candidate && candidate.name) || '').trim();
-  const folder = String((candidate && candidate.folder) || '').toLowerCase();
-  const publisher = String((candidate && candidate.publisher) || '').trim();
-  const base = path.basename(target).replace(/\.exe$/i, '');
-  if (SKIP_EXE.test(base)) return null;
-  if (WIN_TOOLS.test(base)) return null;
-  if (SKIP_PUBLISHER.test(publisher)) return null;
-  if (SKIP_SUFFIX.test(target)) return null;
-  if (SKIP_PATH_RE.test(target) || SKIP_PATH_RE.test(folder)) return null;
-  // Windows-Systemordner und Startmenü-Dienste (Systemsteuerung, PowerShell, Coding-Shells) nie anbieten.
-  if (/(^|\\)(windows|winsxs|system32|syswow64|systemapps|packages)\\/i.test(target)) return null;
-  if (/(\\|^)(programs\\startup|start menu\\programs\\startup)(\\|$)/i.test(target)) return null;
-  if (/^(control|explorer|powershell|pwsh|wscript|cscript)$/i.test(base)) return null;
-  if (isNoiseName(name) || isNoiseName(base)) return null;
-  if (/^windows software development kit/i.test(name)) return null;
-  if (/^microsoft edge(\s|$)/i.test(name)) return null;
-  // „Systemsteuerungs-Applets“ (z. B. Thrustmaster tmjoycpl) sind keine Programme zum Starten.
-  if (/^(systemsteuerung|control panel)$/i.test(name)) return null;
-  const gameHint =
-    candidate.kind === 'game' ||
-    /steam|epic games|gog|ubisoft|battle\.net|riot|game|spiel|xbox|ea app|origin|rockstar/.test(
-      `${name} ${target} ${folder} ${publisher}`.toLowerCase(),
-    );
-  return {
-    kind: gameHint ? 'game' : 'program',
-    name,
-    target: String(candidate.target),
-    args: String(candidate.args || ''),
-    folder: String(candidate.folder || ''),
-    publisher,
-    source: String(candidate.source || 'scan'),
-  };
-}
-
-/** Entfernt Duplikate (gleicher EXE-Pfad, ohne Argumente) und begrenzt die Liste. */
-function dedupeCandidates(entries, limit = 400) {
-  const seen = new Set();
-  const out = [];
-  for (const e of entries || []) {
-    if (!e || !e.target) continue;
-    const key = (normPath(e.target) + '|' + String(e.args || '').trim().toLowerCase()).toLowerCase();
-    if (seen.has(key)) continue;
-    seen.add(key);
-    out.push(e);
-    if (out.length >= limit) break;
-  }
-  return out;
-}
-
-/** Vergleich für die Übernahme in „Spiele & Programme“: schon vorhanden? */
-function findExisting(items, candidate) {
-  if (!candidate || !candidate.target) return null;
-  const t = normPath(candidate.target);
-  const args = String(candidate.args || '').trim().toLowerCase();
-  return (
-    (items || []).find(
-      (it) =>
-        it &&
-        normPath(it.path) === t &&
-        String(it.args || '').trim().toLowerCase() === args,
-    ) || null
-  );
-}
-
-/** Filtert eine rohe Kandidatenliste (z. B. aus Tests oder von außen) zu startbaren Einträgen. */
-function filterCandidates(rawEntries, limit = 400) {
-  const out = [];
-  for (const raw of rawEntries || []) {
-    const norm = normalizeCandidate(raw);
-    if (!norm) continue;
-    const desc = describeKind(norm);
-    if (desc) out.push(desc);
-  }
-  return dedupeCandidates(out, limit);
-}
-
-/** Startordner, die auf Spiele bzw. Spiele-Launcher hindeuten. */
-const GAME_FOLDER = /steam|epic games|xboxgames|gog|ubisoft|battle\.net|riot|overwolf|rockstar|games|spiele/i;
-
-/* ------------------------- PC-Scan (Windows) ------------------------- */
-
-function startMenuDirs() {
-  const dirs = [];
-  if (process.env.APPDATA) dirs.push(path.join(process.env.APPDATA, 'Microsoft', 'Windows', 'Start Menu', 'Programs'));
-  if (process.env.PROGRAMDATA) dirs.push(path.join(process.env.PROGRAMDATA, 'Microsoft', 'Windows', 'Start Menu', 'Programs'));
-  if (process.env.USERPROFILE) dirs.push(path.join(process.env.USERPROFILE, 'Desktop'));
-  if (process.env.PUBLIC) dirs.push(path.join(process.env.PUBLIC, 'Desktop'));
-  return dirs.filter((d) => fs.existsSync(d));
-}
-
-/** Datei-Stamm, z. B. „Steam“ aus „…\Steam\steam.exe“, zur Anzeige der Kategorie. */
-function folderFor(filePath) {
-  try {
-    return path.basename(path.dirname(String(filePath || '')));
-  } catch {
-    return '';
-  }
-}
-
+/** Liest die .lnk-Verknüpfungen der Startmenü- und Desktop-Ordner (inkl. Unterordner). */
 function readShortcuts(dirs) {
   if (!isWin || !dirs.length) return [];
   const script =
     "$ErrorActionPreference='SilentlyContinue'; $sh=New-Object -ComObject WScript.Shell; $out=@(); " +
-    `foreach($d in @(${dirs.map(psQuote).join(',')})){ ` +
-    "Get-ChildItem -LiteralPath $d -Recurse -Filter '*.lnk' -ErrorAction SilentlyContinue | Select-Object -First 1500 | ForEach-Object { " +
-    "$s=$sh.CreateShortcut($_.FullName); $out += [pscustomobject]@{ lnk=$_.FullName; target=$s.TargetPath; args=$s.Arguments; name=$_.BaseName; folder=$d } } }; " +
+    `Get-ChildItem -LiteralPath @(${dirs.map(psQuote).join(',')}) -Recurse -Filter '*.lnk' -ErrorAction SilentlyContinue | ` +
+    'Select-Object -First 1500 | ForEach-Object { ' +
+    "$s=$sh.CreateShortcut($_.FullName); $out += [pscustomobject]@{ lnk=$_.FullName; target=$s.TargetPath; args=$s.Arguments; name=$_.BaseName } }; " +
     '$out | ConvertTo-Json -Compress';
   return parseJsonArray(powershell(script, 45000)).filter((x) => x && typeof x.lnk === 'string');
 }
 
+/** Programme aus Windows-Installationsinformationen (Registry). */
 function readRegistry() {
   if (!isWin) return [];
   const script =
@@ -263,71 +211,29 @@ function readRegistry() {
   return parseJsonArray(powershell(script, 30000)).filter((x) => x && x.DisplayName);
 }
 
-function scanFolder(folder) {
-  const out = [];
-  if (!folder || !isWin) return out;
-  let exists = false;
-  try {
-    exists = fs.existsSync(folder) && fs.statSync(folder).isDirectory();
-  } catch {
-    exists = false;
-  }
-  if (!exists) return out;
-  const stack = [{ dir: folder, depth: 0 }];
-  let seen = 0;
-  while (stack.length && seen < MAX_FOLDER_FILES) {
-    const cur = stack.pop();
-    let entries = [];
-    try {
-      entries = fs.readdirSync(cur.dir, { withFileTypes: true });
-    } catch {
-      continue;
-    }
-    for (const e of entries) {
-      if (++seen > MAX_FOLDER_FILES) break;
-      const p = path.join(cur.dir, e.name);
-      if (e.isDirectory()) {
-        if (cur.depth < 1 && !/^(node_modules|\.git|windows|system32|temp|tmp|cache)$/i.test(e.name)) {
-          stack.push({ dir: p, depth: cur.depth + 1 });
-        }
-        continue;
-      }
-      if (e.isFile() && /\.exe$/i.test(e.name)) {
-        out.push({ target: p, name: e.name.replace(/\.exe$/i, ''), source: 'Ordner', folder });
-      }
-    }
-  }
-  return out;
+function dirName(p) {
+  return p ? path.basename(String(p).replace(/[\\/]+$/, '')) : '';
 }
 
-function rawToCandidate(r, source) {
-  return normalizeCandidate({
-    name: r.name,
-    target: r.target,
-    args: r.args,
-    source,
-    folder: r.folder ? path.basename(String(r.folder).replace(/[\\/]+$/, '')) : '',
-    publisher: r.publisher,
-    kind: r.kind,
-  });
-}
+/* ------------------------- Scan ------------------------- */
 
-function scanApps(options = {}) {
+function scanApps() {
   const started = Date.now();
   const errors = [];
   const raw = [];
   try {
-    for (const s of readShortcuts(startMenuDirs())) {
-      const isDesktop = /\\desktop$/i.test(String(s.folder || ''));
-      // Startmenü: Name der Verknüpfung, Ordner für die Spiel-Erkennung; Desktop: nur die Quelle.
-      const lnkDir = path.dirname(String(s.lnk || ''));
-      const sub = lnkDir.startsWith(String(s.folder || '')) ? lnkDir.slice(String(s.folder || '').length) : '';
+    const dirs = shortcutDirs();
+    for (const s of readShortcuts(dirs)) {
+      const root = dirs.find((d) => String(s.lnk).toLowerCase().startsWith(d.toLowerCase() + '\\')) || '';
+      const isDesktop = /\\desktop$/i.test(root);
+      // Startmenü: Unterordner für die Spiel-Erkennung (z. B. „Games“); Desktop: nur die Quelle.
+      const sub = isDesktop ? '' : path.dirname(String(s.lnk)).slice(root.length).replace(/^[\\/]+/, '');
       raw.push({
         name: s.name,
         target: s.target,
         args: s.args,
         source: isDesktop ? 'Desktop-Verknüpfung' : 'Startmenü',
-        folder: isDesktop ? '' : sub.replace(/^[\\/]+/, '').slice(0, 60),
+        folder: sub.slice(0, 60),
       });
     }
   } catch (e) {
@@ -337,50 +243,33 @@ function scanApps(options = {}) {
     for (const r of readRegistry()) {
       const target = stripShellIcon(r.DisplayIcon);
       if (!target) continue;
-      // Registry-Anzeigenamen tragen oft Benutzerkennung/NUL an; nur saubere Namen übernehmen.
-      const disp = String(r.DisplayName || '').replace(/\u0000/g, '').replace(/\s+for\s+[\w.\-]+\s*$/i, '').trim();
-      if (r.InstallLocation && /installer\.exe$/i.test(target) && !/\\(install|update)/i.test(target)) {
-        // Installer-Pfad ohne echte Exe: Installationsordner anbieten (falls eine Haupt-EXE existiert).
-        continue;
-      }
       raw.push({
-        name: disp,
+        // Registry-Anzeigenamen tragen oft den Benutzernamen an („… for name“); der bleibt weg.
+        name: cleanText(r.DisplayName, 160).replace(/\s+for\s+[\w.\-]+\s*$/i, ''),
         target,
         source: 'Windows-Registry',
-        folder: r.InstallLocation ? path.basename(String(r.InstallLocation).replace(/[\\/]+$/, '')) : '',
-        publisher: r.Publisher ? String(r.Publisher).trim() : '',
+        folder: dirName(r.InstallLocation),
+        publisher: cleanText(r.Publisher, 120),
       });
     }
   } catch (e) {
     errors.push('Registry: ' + String((e && e.message) || e));
   }
-  for (const folder of Array.isArray(options.folders) ? options.folders.slice(0, 10) : []) {
-    for (const f of scanFolder(String(folder))) raw.push(f);
-  }
-  const filtered = filterCandidates(raw, 400);
-  return {
-    ok: true,
-    startedAt: started,
-    finishedAt: Date.now(),
-    durationMs: Date.now() - started,
-    count: filtered.length,
-    rawCount: raw.length,
-    apps: filtered,
-    errors,
-  };
+  const apps = filterCandidates(raw);
+  return { ok: true, durationMs: Date.now() - started, count: apps.length, apps, errors };
 }
 
 module.exports = {
-  SKIP_NAME,
-  SKIP_PUBLISHER,
+  NOISE_NAME,
+  NOISE_SUFFIX,
+  SKIP_EXE,
   WIN_TOOLS,
+  SKIP_PUBLISHER,
   normPath,
+  keyOf,
   stripShellIcon,
-  normalizeCandidate,
-  isNoiseName,
-  describeKind,
-  dedupeCandidates,
-  findExisting,
+  classify,
   filterCandidates,
+  findExisting,
   scanApps,
 };

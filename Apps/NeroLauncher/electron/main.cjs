@@ -1603,30 +1603,40 @@ createNeroApp({
       };
     });
 
-    ipcMain.handle('nero:launcher:extras-add', async (_ev, payload) => {
-      const p = payload || {};
-      const filePath = String(p.path || '').trim();
-      if (!filePath) return { ok: false, error: 'Kein Pfad angegeben.' };
-      try {
-        if (!fs.existsSync(filePath) || !fs.statSync(filePath).isFile()) {
-          return { ok: false, error: 'Datei nicht gefunden.' };
-        }
-      } catch {
-        return { ok: false, error: 'Datei nicht gefunden.' };
-      }
-      const items = loadExtras();
-      const item = {
-        id: 'extra-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 7),
+    /** Legt einen Eintrag für „Spiele & Programme“ an (gemeinsam für Einzel- und Sammelübernahme). */
+    function extraItemFrom(filePath, p, withFavorite) {
+      return {
+        id: 'extra-' + crypto.randomUUID(),
         name: String(p.name || '').trim().slice(0, 80) || path.basename(filePath).replace(/\.(exe|lnk|bat|cmd)$/i, ''),
         path: filePath,
         args: String(p.args || '').trim().slice(0, 500),
         kind: p.kind === 'game' ? 'game' : 'program',
-        favorite: !!p.favorite,
+        favorite: withFavorite ? !!p.favorite : false,
         addedAt: Date.now(),
         lastLaunchedAt: null,
         launchCount: 0,
-        icon: await iconDataUrl(filePath),
+        icon: null,
       };
+    }
+
+    function isExistingFile(filePath) {
+      try {
+        return !!filePath && fs.existsSync(filePath) && fs.statSync(filePath).isFile();
+      } catch {
+        return false;
+      }
+    }
+
+    ipcMain.handle('nero:launcher:extras-add', async (_ev, payload) => {
+      const p = payload || {};
+      const filePath = String(p.path || '').trim();
+      if (!filePath) return { ok: false, error: 'Kein Pfad angegeben.' };
+      if (!isExistingFile(filePath)) return { ok: false, error: 'Datei nicht gefunden.' };
+      const items = loadExtras();
+      const item = extraItemFrom(filePath, p, true);
+      const existing = APP_SCAN.findExisting(items, { target: filePath, args: item.args });
+      if (existing) return { ok: true, item: existing, existing: true, message: `„${existing.name}“ ist bereits vorhanden.` };
+      item.icon = await iconDataUrl(filePath);
       items.push(item);
       saveExtras(items);
       return { ok: true, item };
@@ -1640,27 +1650,11 @@ createNeroApp({
       let added = 0;
       for (const p of list) {
         const filePath = String((p && p.path) || '').trim();
-        if (!filePath) continue;
-        try {
-          if (!fs.existsSync(filePath) || !fs.statSync(filePath).isFile()) continue;
-        } catch {
-          continue;
-        }
-        const kind = p.kind === 'game' ? 'game' : 'program';
-        const args = String(p.args || '').trim().slice(0, 500);
-        if (APP_SCAN.findExisting(items, { target: filePath, args })) continue;
-        items.push({
-          id: 'extra-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 7),
-          name: String(p.name || '').trim().slice(0, 80) || path.basename(filePath).replace(/\.(exe|lnk|bat|cmd)$/i, ''),
-          path: filePath,
-          args,
-          kind,
-          favorite: false,
-          addedAt: Date.now(),
-          lastLaunchedAt: null,
-          launchCount: 0,
-          icon: await iconDataUrl(filePath),
-        });
+        if (!isExistingFile(filePath)) continue;
+        const item = extraItemFrom(filePath, p || {}, false);
+        if (APP_SCAN.findExisting(items, { target: filePath, args: item.args })) continue;
+        item.icon = await iconDataUrl(filePath);
+        items.push(item);
         added++;
       }
       if (added) saveExtras(items);
@@ -1760,7 +1754,7 @@ createNeroApp({
     ipcMain.handle('nero:launcher:extras-scan', async () => {
       let res = null;
       try {
-        res = APP_SCAN.scanApps({});
+        res = APP_SCAN.scanApps();
       } catch (e) {
         return { ok: false, error: `Scan fehlgeschlagen: ${String((e && e.message) || e)}` };
       }

@@ -98,8 +98,8 @@ ursprünglichen Orten. NeroEdit bleibt auf dem Stand 1.0.0.
 
 ## Ehrlicher Status
 
-- **Automatisierte Tests:** 390 Vitest-Tests in 27 Dateien (NeroText 62, NeroTabelle 76, NeroNotizen 72,
-  NeroSlides 86, NeroLauncher 27, NeroEdit 67), alle bestanden. Typprüfung für alle Apps grün.
+- **Automatisierte Tests:** 393 Vitest-Tests in 28 Dateien (NeroText 62, NeroTabelle 76, NeroNotizen 72,
+  NeroSlides 86, NeroLauncher 30, NeroEdit 67), alle bestanden. Typprüfung für alle Apps grün.
 - **Builds:** Windows-Installer (NSIS, x64, unsigniert) und Android-APKs (Debug-signiert, v2/v3) für
   Launcher und die vier Office-Programme in Version 2.0.0 gebaut; SHA-256-Prüfsummen neu erzeugt.
 - **Starttests:** unsichtbare Starttests aller neuen Windows-Builds bestanden; der Launcher-Smoke

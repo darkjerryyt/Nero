@@ -156,7 +156,9 @@ Hauptprozess (`Apps/NeroLauncher/electron/main.cjs`):
   4000 Einträge) nach bekannten Nero-Endungen; der Ordner `Backups` und versteckte Ordner werden
   übersprungen; Treffer werden dem Programm über die Endung zugeordnet.
 - Spiele & Programme: frei hinzufügbare Starts (`.exe`, `.lnk`, `.bat`, `.cmd`) in `extras.json` im
-  AppData-Ordner. IPC: `nero:launcher:extras-list/-pick/-add/-update/-remove/-launch/-close/-reveal`;
+  AppData-Ordner. IPC: `nero:launcher:extras-list/-pick/-add/-add-many/-update/-remove/-launch/-close/-reveal/-scan`;
+  `scan` liefert die Funde aus `app-scan.cjs` mit `already`-Kennzeichen, `add-many` übernimmt eine Auswahl
+  (Duplikate nach Pfad + Argumenten werden übersprungen, IDs als `extra-<uuid>`);
   `list` liefert die Einträge als `extras`. Start mit Argumentzeile (Anführungszeichen gruppieren),
   getrennt und ohne Testvariablen; Laufstatus über Prozessnamen, Schließen wie bei den Programmen
   (`CloseMainWindow`, optional erzwungen), Zähler `launchCount`/`lastLaunchedAt`, Favoriten zuerst,

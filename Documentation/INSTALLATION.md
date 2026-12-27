@@ -40,6 +40,9 @@ Windows 10/11 x64. Keine Internetverbindung nötig.
    (EXE, Verknüpfung, BAT/CMD), optional Startargumente (z. B. `"Zweite Worte" --demo`), Art
    Spiel/Programm und Favorit festlegen. Karten bieten **Starten**, **Schließen**, **Bearbeiten**,
    **Im Ordner zeigen** und **Entfernen** (die Datei selbst bleibt erhalten).
+   **PC scannen** sucht Startmenü-/Desktop-Verknüpfungen und die Windows-Registry nach Spielen und
+   Programmen; die Funde werden als Liste mit Auswahlfeldern angeboten („Bereits vorhanden“ wird
+   übersprungen). Der Scan liest nur und startet nichts; übernommen wird erst auf Klick.
 
 Direktinstallation ohne Launcher: beliebigen `*-Setup-*.exe` installieren (stille Installation mit
 `/S`, z. B. `NeroText-Setup-2.0.0.exe /S`). NeroCut ist eine einzelne portable EXE. Die

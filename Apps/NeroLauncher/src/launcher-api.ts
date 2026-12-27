@@ -480,9 +480,9 @@ export async function addExtras(items: ExtraInput[]): Promise<ActionResult & { a
   return host.admin('nero:launcher:extras-add-many', { items }) as Promise<ActionResult & { added?: number }>;
 }
 
-export async function addExtra(input: ExtraInput): Promise<ActionResult & { item?: ExtraItem }> {
+export async function addExtra(input: ExtraInput): Promise<ActionResult & { item?: ExtraItem; existing?: boolean; message?: string }> {
   if (!host.isDesktop) return { ok: false, error: 'Nur unter Windows verfügbar.' };
-  return host.admin('nero:launcher:extras-add', input) as Promise<ActionResult & { item?: ExtraItem }>;
+  return host.admin('nero:launcher:extras-add', input) as Promise<ActionResult & { item?: ExtraItem; existing?: boolean; message?: string }>;
 }
 
 export async function updateExtra(id: string, patch: ExtraPatch): Promise<ActionResult> {

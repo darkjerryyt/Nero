@@ -13,9 +13,9 @@ Dieser Bericht trennt klar zwischen **automatisiert geprüft**, **gebaut**, **ni
 | NeroTabelle | 2 | 76 | bestanden |
 | NeroNotizen | 3 | 72 | bestanden |
 | NeroSlides | 9 | 86 | bestanden |
-| NeroLauncher | 3 | 27 | bestanden |
+| NeroLauncher | 4 | 30 | bestanden |
 | NeroEdit (1.0, unverändert) | 3 | 67 | bestanden |
-| **Summe** | **27** | **390** | **alle bestanden** |
+| **Summe** | **28** | **393** | **alle bestanden** |
 
 Typprüfung (`npm run typecheck`): für NeroText, NeroTabelle, NeroNotizen, NeroSlides, NeroLauncher
 und NeroEdit fehlerfrei (nach allen Änderungen erneut ausgeführt).
@@ -27,9 +27,11 @@ Neu in 2.0 getestet (Auszug):
   Dateinamen-Hinweise, Prüfsummenparser, Rollback-Kandidaten nur älterer Versionen,
   `batchUpdateTargets` ohne Launcher, Skip-Liste) und `app-scan.cjs` (PC-Scan für Spiele & Programme:
   Icon-Pfade, Filter für Deinstaller/Setup/Windows-Bordwerkzeuge/System-Apps, Spiel-Erkennung,
-  Duplikate, bereits vorhandene Einträge). Im verpackten Launcher per IPC geprüft: 60 Treffer in
-  ~2,6 s, Sammelübernahme mit Testprogramm, Überspringen bereits vorhandener Einträge, Testeintrag
-  wieder entfernt (`extras.json` danach unverändert leer).
+  Duplikate, bereits vorhandene Einträge); Dialog-Logik `scan-extras-state` (Schlüssel, Vorauswahl,
+  Filter). Im verpackten Launcher per IPC geprüft (21 Prüfungen): 61 Treffer in ~1,7 s, Sammelübernahme
+  mit Testprogramm, `extras-add` legt kein Duplikat an (`existing: true`), `extras-add-many` überspringt
+  Duplikate, nach Neuscan `already: true`, Testeinträge wieder entfernt (`extras.json` danach unverändert
+  leer). Der Scan-Dialog wurde nicht visuell geprüft.
 - **NeroText:** Abschnitte/Seitenlayout, eigene Formatvorlagen, Fuß-/Endnoten inkl.
   DOCX-Roundtrip, Quellen/Zitierstile, Verzeichnisse, Vergleich/Zusammenführung, Lesbarkeit,
   Barrierefreiheit, Serienbrief, ODT/RTF/HTML/TXT/Markdown, Verschlüsselung/Schreibschutz,
@@ -209,7 +211,10 @@ Prüfsummen erneuert und Smoke- sowie End-to-End-Test wiederholt. Eine letzte UI
 Update-Center (Meldung nach der Updateprüfung, Prüfsummenknopf und Beschriftung beim Launcher)
 wurde danach mit erneutem Launcher-Build, Launcher-APK, Prüfsummen und frischem Smoke-Lauf
 (63/63, 27.12. 12:37) abgeschlossen; der End-to-End-Test (608 s) lief zuvor auf demselben
-Backend-Stand.
+Backend-Stand. Danach kamen der PC-Scan und seine Vereinfachung (Commit mit Footer „Generated
+with Freebuff“): Launcher-Tests 30/30, Typprüfung grün, IPC-Test gegen den verpackten Build 21/21
+(61 Funde, ~1,7 s), Launcher-Installer neu gebaut und installiert (Registry 2.0.0), Launcher-APK
+neu signiert, `SHA256SUMS.txt` erneuert (26 Pakete).
 
 Hinweise: Reparatur/Aktualisieren sind nicht Teil der Suite (gleicher Mechanismus wie Installation;
 der Update-Pfad wurde real ausgeführt, siehe Abschnitt 4). „Beenden erzwingen“, „Im Ordner zeigen“,

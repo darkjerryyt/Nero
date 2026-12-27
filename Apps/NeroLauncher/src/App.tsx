@@ -45,6 +45,8 @@ import {
 } from '@nero/platform';
 import { APPS, APP_BY_ID } from './apps';
 import type { LauncherCtx, OpAction, PageId, ToastKind } from './ctx';
+import ScanExtrasDialog from './components/ScanExtrasDialog';
+import { knownKeys, preselect, scanKey, type ScanExtrasState } from './scan-extras-state';
 import * as api from './launcher-api';
 import type {
   AppStatus,
@@ -52,7 +54,6 @@ import type {
   ExtraPatch,
   FoundFile,
   LauncherConfig,
-  ScanApp,
   LauncherState,
   UpdateCenter,
 } from './launcher-api';
@@ -74,16 +75,6 @@ interface ToastItem {
   kind: ToastKind;
 }
 
-interface ScanExtrasState {
-  status: 'scanning' | 'done' | 'error';
-  apps: ScanApp[];
-  durationMs: number;
-  errors: string[];
-  error: string | null;
-  selected: Record<string, boolean>;
-  query: string;
-  busy: boolean;
-}
 
 interface ConfirmState {
   title: string;
@@ -522,7 +513,8 @@ export default function App() {
         ? await api.addExtra({ path: d.path.trim(), name: d.name.trim(), args: d.args, kind: d.kind })
         : await api.updateExtra(d.id!, { name: d.name.trim(), args: d.args, kind: d.kind, path: d.path.trim() });
     if (res.ok) {
-      toast(d.mode === 'add' ? `„${d.name.trim() || d.path}“ hinzugefügt.` : 'Eintrag gespeichert.');
+      const duplicate = d.mode === 'add' && (res as { existing?: boolean }).existing;
+      toast(duplicate ? res.message || 'Eintrag ist bereits vorhanden.' : d.mode === 'add' ? `„${d.name.trim() || d.path}“ hinzugefügt.` : 'Eintrag gespeichert.');
       setExtraDialog(null);
     } else {
       toast(res.error || 'Speichern fehlgeschlagen.', 'err');
@@ -556,22 +548,15 @@ export default function App() {
 
   /* ------------------------- PC-Scan für Spiele & Programme ------------------------- */
 
-  const scanKey = (a: { target: string; args?: string }) => `${a.target.toLowerCase()}|${String(a.args || '').trim().toLowerCase()}`;
-
   async function handleScanExtras() {
     setScanExtras({ status: 'scanning', apps: [], durationMs: 0, errors: [], error: null, selected: {}, query: '', busy: false });
     const res = await api.scanApps();
     if (!res.ok) {
-      setScanExtras((prev) =>
-        prev ? { ...prev, status: 'error', error: res.error || 'Scan fehlgeschlagen.' } : prev,
-      );
+      setScanExtras((prev) => (prev ? { ...prev, status: 'error', error: res.error || 'Scan fehlgeschlagen.' } : prev));
       return;
     }
     const apps = res.apps || [];
-    // Vorauswahl: alle Einträge, deren Datei noch nicht in „Spiele & Programme“ steht.
-    const known = new Set((status?.extras || []).map((x) => scanKey({ target: x.path, args: x.args })));
-    const selected: Record<string, boolean> = {};
-    for (const a of apps) if (!a.already && !known.has(scanKey(a))) selected[scanKey(a)] = true;
+    const known = knownKeys(status?.extras || []);
     setScanExtras((prev) =>
       prev
         ? {
@@ -581,7 +566,7 @@ export default function App() {
             durationMs: res.durationMs || 0,
             errors: res.errors || [],
             error: null,
-            selected,
+            selected: preselect(apps, known),
           }
         : prev,
     );
@@ -589,7 +574,8 @@ export default function App() {
 
   async function handleScanAdd() {
     if (!scanExtras || scanExtras.status !== 'done' || scanExtras.busy) return;
-    const chosen = scanExtras.apps.filter((a) => scanExtras.selected[scanKey(a)]);
+    const known = knownKeys(status?.extras || []);
+    const chosen = scanExtras.apps.filter((a) => scanExtras.selected[scanKey(a)] && !a.already && !known.has(scanKey(a)));
     if (!chosen.length) {
       toast('Bitte mindestens ein Programm auswählen.', 'warn');
       return;
@@ -1302,127 +1288,13 @@ export default function App() {
 
       {/* Dialog: PC nach Spielen & Programmen scannen */}
       {scanExtras && (
-        <Modal
-          title="PC nach Spielen & Programmen scannen"
+        <ScanExtrasDialog
+          state={scanExtras}
+          existing={status?.extras ?? []}
+          onChange={setScanExtras}
+          onAdd={() => void handleScanAdd()}
           onClose={() => setScanExtras(null)}
-          foot={
-            scanExtras.status === 'done' ? (
-              <>
-                <button type="button" className="n-btn" onClick={() => setScanExtras(null)} disabled={scanExtras.busy}>
-                  Abbrechen
-                </button>
-                <button
-                  type="button"
-                  className="n-btn primary"
-                  onClick={() => void handleScanAdd()}
-                  disabled={scanExtras.busy || scanExtras.apps.length === 0}
-                >
-                  {scanExtras.busy ? <RefreshCw size={14} className="n-spin" /> : <Plus size={14} />} Ausgewählte hinzufügen
-                </button>
-              </>
-            ) : undefined
-          }
-        >
-          <div className="scan-extras">
-            {scanExtras.status === 'scanning' && (
-              <div className="loading-line">
-                <RefreshCw size={15} className="n-spin" /> Startmenü, Desktop und Windows-Registry werden durchsucht …
-              </div>
-            )}
-            {scanExtras.status === 'error' && (
-              <div className="n-small err-text">{scanExtras.error || 'Scan fehlgeschlagen.'}</div>
-            )}
-            {scanExtras.status === 'done' && (
-              <>
-                <div className="n-small n-muted">
-                  {scanExtras.apps.length} Programme und Spiele gefunden ({scanExtras.durationMs} ms). Der Scan liest nur
-                  Verknüpfungen und Registrierung; nichts wird gestartet oder verändert.
-                </div>
-                {scanExtras.errors.length > 0 && (
-                  <div className="n-small n-muted">Hinweise: {scanExtras.errors.join(' · ')}</div>
-                )}
-                {scanExtras.apps.length === 0 ? (
-                  <div className="n-small n-muted">Keine Programme gefunden.</div>
-                ) : (
-                  <>
-                    <div className="scan-extras-bar">
-                      <input
-                        className="n-input"
-                        placeholder="Filtern nach Name …"
-                        value={scanExtras.query}
-                        onChange={(e) => setScanExtras({ ...scanExtras, query: e.target.value })}
-                      />
-                      <button
-                        type="button"
-                        className="n-btn sm"
-                        onClick={() => {
-                          const known = new Set((status?.extras || []).map((x) => scanKey({ target: x.path, args: x.args })));
-                          const next: Record<string, boolean> = {};
-                          for (const a of scanExtras.apps) if (!a.already && !known.has(scanKey(a))) next[scanKey(a)] = true;
-                          setScanExtras({ ...scanExtras, selected: next });
-                        }}
-                      >
-                        Alle wählen
-                      </button>
-                      <button
-                        type="button"
-                        className="n-btn sm"
-                        onClick={() => setScanExtras({ ...scanExtras, selected: {} })}
-                      >
-                        Keine
-                      </button>
-                    </div>
-                    <div className="scan-extras-list">
-                      {scanExtras.apps
-                        .filter((a) => {
-                          const q = scanExtras.query.trim().toLowerCase();
-                          return !q || `${a.name} ${a.target} ${a.source}`.toLowerCase().includes(q);
-                        })
-                        .map((a) => {
-                          const key = scanKey(a);
-                          const checked = !!scanExtras.selected[key];
-                          const alreadyInList = a.already || (status?.extras || []).some((x) => scanKey({ target: x.path, args: x.args }) === key);
-                          return (
-                            <label key={key} className={`scan-extras-row ${alreadyInList ? 'already' : ''}`}>
-                              <input
-                                type="checkbox"
-                                checked={checked || alreadyInList}
-                                disabled={alreadyInList}
-                                onChange={(e) =>
-                                  setScanExtras({
-                                    ...scanExtras,
-                                    selected: { ...scanExtras.selected, [key]: e.target.checked },
-                                  })
-                                }
-                              />
-                              <span className="scan-extras-icon">
-                                {a.kind === 'game' ? <Gamepad2 size={16} /> : <AppWindow size={16} />}
-                              </span>
-                              <span className="scan-extras-main">
-                                <span className="scan-extras-name">
-                                  <strong>{a.name}</strong>
-                                  <span className="n-badge">{a.kind === 'game' ? 'Spiel' : 'Programm'}</span>
-                                  {alreadyInList && <span className="n-badge ok">Bereits vorhanden</span>}
-                                </span>
-                                <span className="n-small n-muted n-mono scan-extras-path" title={a.target}>
-                                  {a.target}
-                                </span>
-                                <span className="n-small n-muted">
-                                  {a.source}
-                                  {a.folder ? ` · ${a.folder}` : ''}
-                                  {a.publisher ? ` · ${a.publisher}` : ''}
-                                </span>
-                              </span>
-                            </label>
-                          );
-                        })}
-                    </div>
-                  </>
-                )}
-              </>
-            )}
-          </div>
-        </Modal>
+        />
       )}
 
       {/* Splashscreen */}
