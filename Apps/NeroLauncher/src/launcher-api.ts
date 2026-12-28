@@ -17,6 +17,8 @@ export interface AppStatus extends AppDefinition {
   installerAvailable: boolean;
   portableAvailable: boolean;
   apkPath: string | null;
+  /** Paket aus der Cloud-Update-Quelle, wenn lokal kein Installer vorhanden ist oder die Cloud neuer ist. */
+  cloudOffer?: { version: string; file: string; size: number | null; notes: string } | null;
 }
 
 export interface BackupInfo {
@@ -99,6 +101,14 @@ export interface LauncherConfig {
   backupDays: number;
   scanExtended: boolean;
   discoveryFolders: string[];
+  /** Leer = Standardfarbe des Themes; sonst Hex-Wert wie #00FF00. */
+  accentColor: string;
+  bgColor: string;
+  panelColor: string;
+  /** Abdunklung des Hintergrundbilds in Prozent (0–90). */
+  bgDim: number;
+  /** Dateiname des kopierten Hintergrundbilds im Launcher-Datenordner (leer = keins). */
+  bgImage: string;
 }
 
 export interface DeviceInfo {
@@ -781,6 +791,29 @@ export async function openConvertedFile(path: string): Promise<ActionResult> {
 export async function revealConvertedFile(path: string): Promise<ActionResult> {
   if (!host.isDesktop) return { ok: false, error: 'Nur unter Windows verfügbar.' };
   return host.admin('nero:launcher:switch-reveal', { path }) as Promise<ActionResult>;
+}
+
+export interface AppearanceImageResult extends ActionResult {
+  cancelled?: boolean;
+  bgImage?: string;
+  dataUrl?: string | null;
+  fileName?: string;
+}
+
+/** Öffnet den Bilddialog und kopiert das gewählte Bild in den Launcher-Datenordner. */
+export async function pickAppearanceImage(): Promise<AppearanceImageResult> {
+  if (!host.isDesktop) return { ok: false, error: 'Hintergrundbilder sind nur in der Windows-App verfügbar.' };
+  return host.admin('nero:launcher:appearance-image-pick') as Promise<AppearanceImageResult>;
+}
+
+export async function clearAppearanceImage(): Promise<ActionResult> {
+  if (!host.isDesktop) return { ok: true };
+  return host.admin('nero:launcher:appearance-image-clear') as Promise<ActionResult>;
+}
+
+export async function getAppearanceImage(): Promise<AppearanceImageResult> {
+  if (!host.isDesktop) return { ok: true, bgImage: '', dataUrl: null };
+  return host.admin('nero:launcher:appearance-image-get') as Promise<AppearanceImageResult>;
 }
 
 export function onUpdateProgress(callback: (progress: UpdateProgress) => void): () => void {

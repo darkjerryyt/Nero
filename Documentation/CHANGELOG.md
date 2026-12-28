@@ -2,6 +2,17 @@
 
 Format angelehnt an „Keep a Changelog“. Die neuen Anwendungen folgen SemVer.
 
+## [Nero Launcher 2.4.0 / NeroMonitor 1.1.0] – 2026-12-28
+
+### Hinzugefügt
+- **Launcher 2.4.0 – eigene Farben:** Akzent-, Hintergrund- und Flächenfarbe frei wählbar (Farbwähler + Vorlagen Nero-Grün, Blau, Violett, Rot, Amber, Zurücksetzen). Akzentfarben steuern jetzt die gesamte Launcher-Oberfläche (Grün-RGBA in `styles.css` durch `color-mix` mit `--accent` ersetzt).
+- **Launcher 2.4.0 – eigenes Hintergrundbild:** PNG/JPG/WebP/BMP/GIF bis 10 MB, wird in den Launcher-Datenordner kopiert, mit Abdunklungsregler (0–90 %); Seitenleiste/Panels werden bei aktivem Bild halbtransparent. Einstellungen im Bereich Design.
+- **Launcher 2.4.0 – Cloud-Downloads fehlender Programme:** fehlende Programme haben unter „Programme“ und „Gaming“ einen Download-Knopf über die Cloud-Quelle (aus 2.3.0-Arbeit übernommen); funktioniert auch ohne lokalen Release-Ordner.
+- **NeroMonitor 1.1.0 – kombiniertes Overlay (Steam-/Discord-/Xbox-Stil):** Modus „Kombiniert“ mit Performance-Werten, Uhrzeit/Datum, frei editierbaren Notizen und App-Status für Steam/Discord/Xbox (Prozess läuft/aus).
+- **Grenzen offen dokumentiert:** kein Eingriff in Spiele, keine Steuerung von Steam/Discord/Xbox, kein Discord-Sprachchat, keine Game-Bar-Integration; FPS/Frametime beziehen sich nur auf das Overlay- bzw. NeroMonitor-Fenster (rAF).
+- Tests: Launcher 58/58, Typprüfung grün, verpackter Smoke 82/82; Zusatzprüfung Erscheinungsbild/Cloud-Angebot 6/6 fachlich grün (CloudOffer vorhanden, Farb-IPC speichert/validiert); NeroMonitor 11/11, Typprüfung grün. Installer: `NeroLauncher-Setup-2.4.0.exe` (102.128.170 Bytes, SHA-256 `b1d633420f29b707acc93bdfc80db8d9ebcfe9abf681ab72f91e1172c64dc3f8`), `NeroMonitor-Setup-1.1.0.exe` (101.982.169 Bytes, SHA-256 `07542224486aad5148fb174892367e00bbe48dd1275d8bb4812aea2b515df60a`).
+- **Nicht visuell geprüft:** Farb-/Bilddarstellung und das kombinierte Overlay wurden nicht am Bildschirm begutachtet; nur Build, Typprüfung, Tests und IPC-Smoke. Veröffentlichung im Portal noch offen.
+
 ## [Nero Launcher 2.2.0 / Update-Portal] – 2026-12-28
 
 ### Geändert

@@ -64,8 +64,9 @@ export function AppsPage({ ctx }: { ctx: LauncherCtx }) {
             <div className="n-mono n-small n-muted release-path">{status?.releaseDir || '–'}</div>
             {!status?.releaseDirExists && (
               <div className="n-small n-muted">
-                Wähle den Ordner <span className="n-mono">NeroEcosystem/Releases/Windows</span>, damit Installer, Updates und
-                Reparaturen funktionieren.
+                Kein lokaler Release-Ordner gefunden. Fehlende Programme werden über die Cloud-Update-Quelle heruntergeladen und
+                SHA-256-geprüft installiert. Für Reparaturen offline kann optional der Ordner
+                <span className="n-mono"> NeroEcosystem/Releases/Windows</span> gewählt werden.
               </div>
             )}
           </div>
@@ -135,8 +136,9 @@ export function AppsPage({ ctx }: { ctx: LauncherCtx }) {
           const st = statusLabel(a);
           const isBusy = (k: string) => busyKey === `${k}:${a.id}`;
           const anyBusy = busyKey !== null && busyKey.endsWith(`:${a.id}`);
-          const updateAvailable = a.installed && versionsDiffer(a.installedVersion, a.version);
-          const canInstall = a.installerAvailable || a.portableAvailable;
+          const targetVersion = a.cloudOffer && versionsDiffer(a.cloudOffer.version, a.version) ? a.cloudOffer.version : a.version;
+          const updateAvailable = a.installed && versionsDiffer(a.installedVersion, targetVersion);
+          const canInstall = a.installerAvailable || a.portableAvailable || !!a.cloudOffer;
           return (
             <article key={a.id} className={`manage-card n-panel ${a.running ? 'running' : ''}`}>
               <div className="manage-head">
@@ -146,12 +148,13 @@ export function AppsPage({ ctx }: { ctx: LauncherCtx }) {
                     <button type="button" className="linklike strong" onClick={() => ctx.navigate('app', a.id)}>
                       {a.name}
                     </button>
-                    <span className="n-badge">Ziel v{shortVersion(a.version)}</span>
+                    <span className="n-badge">Ziel v{shortVersion(targetVersion)}</span>
                     <span className={`n-badge ${st.cls}`}>
                       <span className="status-dot" /> {st.text}
                     </span>
                     {a.running && <span className="n-badge ok">Läuft</span>}
                     {updateAvailable && <span className="n-badge warn">Update verfügbar: v{shortVersion(a.installedVersion)}</span>}
+                    {a.cloudOffer && <span className="n-badge warn">Cloud-Paket v{shortVersion(a.cloudOffer.version)}</span>}
                   </div>
                   <div className="n-small n-muted">{a.description}</div>
                 </div>
@@ -209,8 +212,15 @@ export function AppsPage({ ctx }: { ctx: LauncherCtx }) {
                       </button>
                     )}
                     {!a.installed && canInstall && (
-                      <button type="button" className="n-btn" disabled={anyBusy} onClick={() => void ctx.operateApp(a, 'install')}>
-                        {isBusy('install') ? <RefreshCw size={15} className="n-spin" /> : <Download size={15} />} Installieren
+                      <button
+                        type="button"
+                        className="n-btn primary"
+                        disabled={anyBusy}
+                        title={a.cloudOffer && !a.installerAvailable && !a.portableAvailable ? 'Wird aus der Cloud-Update-Quelle heruntergeladen und per SHA-256 geprüft.' : ''}
+                        onClick={() => void ctx.operateApp(a, 'install')}
+                      >
+                        {isBusy('install') ? <RefreshCw size={15} className="n-spin" /> : <Download size={15} />}{' '}
+                        {a.cloudOffer && !a.installerAvailable && !a.portableAvailable ? 'Herunterladen & installieren' : 'Installieren'}
                       </button>
                     )}
                     {a.installed && updateAvailable && canInstall && (
@@ -296,8 +306,9 @@ export function AppDetailPage({ ctx }: { ctx: LauncherCtx }) {
   const st = statusLabel(app);
   const favIds = ctx.settings.favorites as string[];
   const favorite = favIds.includes(app.id);
-  const updateAvailable = app.installed && versionsDiffer(app.installedVersion, app.version);
-  const canInstall = app.installerAvailable || app.portableAvailable;
+  const targetVersion = app.cloudOffer && versionsDiffer(app.cloudOffer.version, app.version) ? app.cloudOffer.version : app.version;
+  const updateAvailable = app.installed && versionsDiffer(app.installedVersion, targetVersion);
+  const canInstall = app.installerAvailable || app.portableAvailable || !!app.cloudOffer;
   const anyBusy = ctx.busyKey !== null && ctx.busyKey.endsWith(`:${app.id}`);
   const isBusy = (k: string) => ctx.busyKey === `${k}:${app.id}`;
   const appRecents = ctx.recents.filter((r) => r.app === app.id).slice(0, 6);
@@ -324,7 +335,7 @@ export function AppDetailPage({ ctx }: { ctx: LauncherCtx }) {
             <h1>{app.name}</h1>
             <p>{app.description}</p>
             <div className="detail-badges">
-              <span className="n-badge">Version {shortVersion(app.version)}</span>
+              <span className="n-badge">Version {shortVersion(targetVersion)}</span>
               {app.androidVersion && (
                 <span className="n-badge">
                   <Smartphone size={11} /> Android {shortVersion(app.androidVersion)}
@@ -334,7 +345,8 @@ export function AppDetailPage({ ctx }: { ctx: LauncherCtx }) {
                 <span className="status-dot" /> {st.text}
               </span>
               {app.running && <span className="n-badge ok">Läuft</span>}
-              {updateAvailable && <span className="n-badge warn">Update auf v{shortVersion(app.version)} verfügbar</span>}
+              {updateAvailable && <span className="n-badge warn">Update auf v{shortVersion(targetVersion)} verfügbar</span>}
+              {app.cloudOffer && <span className="n-badge warn">Cloud-Paket v{shortVersion(app.cloudOffer.version)}</span>}
               {app.installed && app.installedVersion && (
                 <span className="n-badge">Installiert: v{shortVersion(app.installedVersion)}</span>
               )}
@@ -359,8 +371,15 @@ export function AppDetailPage({ ctx }: { ctx: LauncherCtx }) {
               <Star size={16} fill={favorite ? 'currentColor' : 'none'} /> {favorite ? 'Favorit' : 'Merken'}
             </button>
             {window.neroDesktop && !app.installed && canInstall && (
-              <button type="button" className="n-btn lg" disabled={anyBusy} onClick={() => void ctx.operateApp(app, 'install')}>
-                {isBusy('install') ? <RefreshCw size={16} className="n-spin" /> : <Download size={16} />} Installieren
+              <button
+                type="button"
+                className="n-btn primary lg"
+                disabled={anyBusy}
+                title={app.cloudOffer && !app.installerAvailable && !app.portableAvailable ? 'Wird aus der Cloud-Update-Quelle heruntergeladen und per SHA-256 geprüft.' : ''}
+                onClick={() => void ctx.operateApp(app, 'install')}
+              >
+                {isBusy('install') ? <RefreshCw size={16} className="n-spin" /> : <Download size={16} />}{' '}
+                {app.cloudOffer && !app.installerAvailable && !app.portableAvailable ? 'Herunterladen & installieren' : 'Installieren'}
               </button>
             )}
             {window.neroDesktop && app.installed && updateAvailable && canInstall && (
@@ -418,8 +437,9 @@ export function AppDetailPage({ ctx }: { ctx: LauncherCtx }) {
               <div className="wide">
                 <span className="meta-label">Installationspaket</span>
                 <span className="n-mono n-small">
-                  {app.portable ? app.portableExe : app.installer}
-                  {app.installerAvailable || app.portableAvailable ? ' · verfügbar' : ' · nicht im Release-Ordner'}
+                  {app.cloudOffer && !app.installerAvailable && !app.portableAvailable
+                    ? `${app.cloudOffer.file} · wird aus der Cloud-Update-Quelle geladen (SHA-256-geprüft)`
+                    : `${app.portable ? app.portableExe : app.installer}${app.installerAvailable || app.portableAvailable ? ' · verfügbar' : ' · nicht im Release-Ordner'}`}
                 </span>
               </div>
               <div className="wide">

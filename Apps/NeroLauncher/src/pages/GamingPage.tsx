@@ -4,6 +4,7 @@ import {
   ArrowRight,
   Clock,
   Crosshair,
+  Download,
   Gamepad2,
   HardDrive,
   Keyboard,
@@ -385,7 +386,9 @@ export function GamingPage({ ctx }: { ctx: LauncherCtx }) {
                       ? `verfügbar${upd.latest ? ` · ${shortVersion(String(upd.latest))}` : ''}`
                       : app.installed
                         ? 'kein Update bekannt'
-                        : 'Installation ausstehend'}
+                        : app.cloudOffer
+                          ? `herunterladbar (v${shortVersion(app.cloudOffer.version)})`
+                          : 'Installation ausstehend'}
                   </span>
                   {app.running && <span className="gp-running">läuft</span>}
                 </div>
@@ -393,6 +396,18 @@ export function GamingPage({ ctx }: { ctx: LauncherCtx }) {
                   <button type="button" className="n-btn primary" disabled={!app.runnable} onClick={() => ctx.launchApp(app)}>
                     <Play size={14} /> Starten
                   </button>
+                  {!app.installed && !app.runnable && (!!app.cloudOffer || app.installerAvailable || app.portableAvailable) && (
+                    <button
+                      type="button"
+                      className="n-btn primary"
+                      disabled={ctx.busyKey !== null && ctx.busyKey.endsWith(`:${app.id}`)}
+                      title={app.cloudOffer && !app.installerAvailable && !app.portableAvailable ? 'Wird aus der Cloud-Update-Quelle heruntergeladen und per SHA-256 geprüft.' : ''}
+                      onClick={() => void ctx.operateApp(app, 'install')}
+                    >
+                      {ctx.busyKey === `install:${app.id}` ? <RefreshCw size={14} className="n-spin" /> : <Download size={14} />}
+                      {app.cloudOffer && !app.installerAvailable && !app.portableAvailable ? 'Herunterladen' : 'Installieren'}
+                    </button>
+                  )}
                   {upd.available && (
                     <button type="button" className="n-btn" onClick={() => void ctx.operateApp(app, 'update')}>
                       <RefreshCw size={14} /> Aktualisieren

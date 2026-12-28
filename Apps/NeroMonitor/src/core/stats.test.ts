@@ -96,6 +96,11 @@ describe('NeroMonitor core stats', () => {
     expect(o.mode).toBe('extended');
     expect(o.metrics.fps).toBe(false);
     expect(o.metrics.cpu).toBe(true);
+    const c = normalizeOverlayConfig({ mode: 'combined', modules: { notes: false }, notesText: 'x'.repeat(900) });
+    expect(c.mode).toBe('combined');
+    expect(c.modules.clock).toBe(true);
+    expect(c.modules.notes).toBe(false);
+    expect(c.notesText).toHaveLength(500);
   });
 
   it('erzeugt CSV mit Kopfzeile, ISO-Zeit und leeren Werten für fehlende Sensoren', () => {

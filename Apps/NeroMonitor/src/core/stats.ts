@@ -113,6 +113,12 @@ export interface OverlayMetrics {
   temp: boolean;
 }
 
+export interface OverlayModules {
+  clock: boolean;
+  notes: boolean;
+  companion: boolean;
+}
+
 export interface OverlayConfig {
   enabled: boolean;
   position: 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right' | 'center' | 'free';
@@ -121,8 +127,10 @@ export interface OverlayConfig {
   width: number;
   height: number;
   opacity: number;
-  mode: 'compact' | 'extended';
+  mode: 'compact' | 'extended' | 'combined';
   metrics: OverlayMetrics;
+  modules: OverlayModules;
+  notesText: string;
   hotkeyToggle: string;
   hotkeyRecord: string;
 }
@@ -145,6 +153,8 @@ export const DEFAULT_OVERLAY_CONFIG: OverlayConfig = {
   opacity: 0.92,
   mode: 'compact',
   metrics: { fps: true, frametime: true, cpu: true, gpu: true, ram: true, temp: true },
+  modules: { clock: true, notes: true, companion: true },
+  notesText: '',
   hotkeyToggle: 'CommandOrControl+Alt+O',
   hotkeyRecord: 'CommandOrControl+Alt+R',
 };
@@ -343,6 +353,7 @@ const POSITIONS: OverlayConfig['position'][] = ['top-left', 'top-right', 'bottom
 export function normalizeOverlayConfig(raw: unknown): OverlayConfig {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Partial<OverlayConfig>;
   const m = (r.metrics && typeof r.metrics === 'object' ? r.metrics : {}) as Partial<OverlayMetrics>;
+  const mod = (r.modules && typeof r.modules === 'object' ? r.modules : {}) as Partial<OverlayModules>;
   const num = (v: unknown, min: number, max: number, fallback: number) => {
     const n = Number(v);
     return Number.isFinite(n) ? clamp(n, min, max) : fallback;
@@ -355,7 +366,7 @@ export function normalizeOverlayConfig(raw: unknown): OverlayConfig {
     width: Math.round(num(r.width, 220, 800, DEFAULT_OVERLAY_CONFIG.width)),
     height: Math.round(num(r.height, 90, 700, DEFAULT_OVERLAY_CONFIG.height)),
     opacity: num(r.opacity, 0.25, 1, DEFAULT_OVERLAY_CONFIG.opacity),
-    mode: r.mode === 'extended' ? 'extended' : 'compact',
+    mode: r.mode === 'extended' || r.mode === 'combined' ? r.mode : 'compact',
     metrics: {
       fps: m.fps !== undefined ? !!m.fps : true,
       frametime: m.frametime !== undefined ? !!m.frametime : true,
@@ -364,6 +375,12 @@ export function normalizeOverlayConfig(raw: unknown): OverlayConfig {
       ram: m.ram !== undefined ? !!m.ram : true,
       temp: m.temp !== undefined ? !!m.temp : true,
     },
+    modules: {
+      clock: mod.clock !== undefined ? !!mod.clock : true,
+      notes: mod.notes !== undefined ? !!mod.notes : true,
+      companion: mod.companion !== undefined ? !!mod.companion : true,
+    },
+    notesText: typeof r.notesText === 'string' ? r.notesText.slice(0, 500) : '',
     hotkeyToggle: typeof r.hotkeyToggle === 'string' ? r.hotkeyToggle.slice(0, 80) : DEFAULT_OVERLAY_CONFIG.hotkeyToggle,
     hotkeyRecord: typeof r.hotkeyRecord === 'string' ? r.hotkeyRecord.slice(0, 80) : DEFAULT_OVERLAY_CONFIG.hotkeyRecord,
   };

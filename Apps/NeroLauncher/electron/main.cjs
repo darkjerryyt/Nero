@@ -389,9 +389,13 @@ createNeroApp({
         const installerAvailable = !!(installerPath && fs.existsSync(installerPath));
         const portableAvailable = !!(app.portable && relDir && app.portableExe && fs.existsSync(path.join(relDir, app.portableExe)));
         const apkPath = androidReleaseDir() && app.apk ? path.join(androidReleaseDir(), app.apk) : null;
+        const offer = cloudOfferFor(app.id, app.version || null, installerAvailable || portableAvailable);
 
         return {
           ...app,
+          cloudOffer: offer
+            ? { version: offer.version, file: offer.file, size: offer.size || null, notes: offer.notes || '' }
+            : null,
           installed,
           runnable: !!exePath,
           running: runningNow,
@@ -907,6 +911,11 @@ createNeroApp({
         backupDays: Math.min(30, Math.max(1, Number(b.days) || 7)),
         scanExtended: !!cfg.scanExtended,
         discoveryFolders: Array.isArray(cfg.discoveryFolders) ? cfg.discoveryFolders.filter((p) => typeof p === 'string') : [],
+        accentColor: /^#[0-9a-fA-F]{6}$/.test(String(cfg.accentColor || '')) ? String(cfg.accentColor).toUpperCase() : '',
+        bgColor: /^#[0-9a-fA-F]{6}$/.test(String(cfg.bgColor || '')) ? String(cfg.bgColor).toUpperCase() : '',
+        panelColor: /^#[0-9a-fA-F]{6}$/.test(String(cfg.panelColor || '')) ? String(cfg.panelColor).toUpperCase() : '',
+        bgDim: Math.min(90, Math.max(0, Math.round(Number.isFinite(Number(cfg.bgDim)) ? Number(cfg.bgDim) : 55))),
+        bgImage: typeof cfg.bgImage === 'string' && /^background\.(png|jpg|jpeg|webp|bmp|gif)$/i.test(cfg.bgImage) ? cfg.bgImage : '',
       };
     }
 
@@ -942,8 +951,92 @@ createNeroApp({
       if (typeof p.autoBackup === 'boolean') cfg.backup.auto = p.autoBackup;
       if (p.backupDays != null) cfg.backup.days = Math.min(30, Math.max(1, Number(p.backupDays) || 7));
       if (typeof p.scanExtended === 'boolean') cfg.scanExtended = p.scanExtended;
+      const hexOrEmpty = (v) => (typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v.trim()) ? v.trim().toUpperCase() : '');
+      if (p.accentColor !== undefined) {
+        if (p.accentColor && !hexOrEmpty(p.accentColor)) return { ok: false, error: 'Akzentfarbe muss ein Hex-Wert wie #00FF00 sein.' };
+        cfg.accentColor = hexOrEmpty(p.accentColor);
+      }
+      if (p.bgColor !== undefined) {
+        if (p.bgColor && !hexOrEmpty(p.bgColor)) return { ok: false, error: 'Hintergrundfarbe muss ein Hex-Wert wie #070A09 sein.' };
+        cfg.bgColor = hexOrEmpty(p.bgColor);
+      }
+      if (p.panelColor !== undefined) {
+        if (p.panelColor && !hexOrEmpty(p.panelColor)) return { ok: false, error: 'Flächenfarbe muss ein Hex-Wert wie #0F1513 sein.' };
+        cfg.panelColor = hexOrEmpty(p.panelColor);
+      }
+      if (p.bgDim != null) cfg.bgDim = Math.min(90, Math.max(0, Math.round(Number(p.bgDim) || 0)));
+      if (p.bgImage !== undefined) {
+        if (p.bgImage === '' || (typeof p.bgImage === 'string' && /^background\.(png|jpg|jpeg|webp|bmp|gif)$/i.test(p.bgImage))) cfg.bgImage = p.bgImage;
+      }
       saveConfig(cfg);
       return { ok: true, settings: launcherSettings() };
+    });
+
+    /* ---------------- Erscheinungsbild: eigenes Hintergrundbild ---------------- */
+
+    const BG_MIME = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', bmp: 'image/bmp', gif: 'image/gif' };
+    function backgroundFilePath(name) {
+      return name ? path.join(dataDir(), name) : '';
+    }
+    ipcMain.handle('nero:launcher:appearance-image-pick', async () => {
+      try {
+        const res = await dialog.showOpenDialog({
+          title: 'Hintergrundbild für den Launcher wählen',
+          properties: ['openFile'],
+          filters: [{ name: 'Bilder', extensions: ['png', 'jpg', 'jpeg', 'webp', 'bmp', 'gif'] }],
+        });
+        if (res.canceled || !res.filePaths || !res.filePaths[0]) return { ok: false, cancelled: true };
+        const src = res.filePaths[0];
+        const ext = path.extname(src).slice(1).toLowerCase();
+        if (!BG_MIME[ext]) return { ok: false, error: 'Nur PNG, JPG, WebP, BMP oder GIF werden unterstützt.' };
+        const stat = fs.statSync(src);
+        if (stat.size > 10 * 1024 * 1024) return { ok: false, error: 'Das Bild ist zu groß (maximal 10 MB).' };
+        ensureDir(dataDir());
+        for (const old of fs.readdirSync(dataDir())) {
+          if (/^background\.(png|jpg|jpeg|webp|bmp|gif)$/i.test(old)) {
+            try {
+              fs.rmSync(path.join(dataDir(), old), { force: true });
+            } catch {
+              /* alte Datei darf bleiben */
+            }
+          }
+        }
+        const name = `background.${ext}`;
+        fs.copyFileSync(src, backgroundFilePath(name));
+        return { ok: true, bgImage: name, fileName: path.basename(src) };
+      } catch (e) {
+        return { ok: false, error: String((e && e.message) || e) };
+      }
+    });
+    ipcMain.handle('nero:launcher:appearance-image-clear', () => {
+      try {
+        const cfg = loadConfig();
+        const name = typeof cfg.bgImage === 'string' ? cfg.bgImage : '';
+        if (name && /^background\.(png|jpg|jpeg|webp|bmp|gif)$/i.test(name)) {
+          try {
+            fs.rmSync(backgroundFilePath(name), { force: true });
+          } catch {
+            /* ignore */
+          }
+        }
+        return { ok: true };
+      } catch (e) {
+        return { ok: false, error: String((e && e.message) || e) };
+      }
+    });
+    ipcMain.handle('nero:launcher:appearance-image-get', () => {
+      try {
+        const cfg = loadConfig();
+        const name = typeof cfg.bgImage === 'string' && /^background\.(png|jpg|jpeg|webp|bmp|gif)$/i.test(cfg.bgImage) ? cfg.bgImage : '';
+        if (!name) return { ok: true, bgImage: '', dataUrl: null };
+        const file = backgroundFilePath(name);
+        if (!fs.existsSync(file)) return { ok: true, bgImage: '', dataUrl: null };
+        const ext = name.split('.').pop().toLowerCase();
+        const data = fs.readFileSync(file);
+        return { ok: true, bgImage: name, dataUrl: `data:${BG_MIME[ext] || 'image/png'};base64,${data.toString('base64')}` };
+      } catch (e) {
+        return { ok: false, bgImage: '', dataUrl: null, error: String((e && e.message) || e) };
+      }
     });
 
     function updateLogFile() {

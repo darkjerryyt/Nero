@@ -42,6 +42,12 @@ Hinweise:
   Timeline-Helfer und Launcher-Manifest/Discovery/Update-Center. Die Tests ersetzen
   keine Hardware- oder UI-Interaktionstests.
 
+## 1a1. Nachtrag Nero Launcher 2.4.0 / NeroMonitor 1.1.0 (28.12.2026)
+- **Nero Launcher 2.4.0:** eigene Akzent-/Hintergrund-/Flächenfarben und eigenes Hintergrundbild. Typprüfung grün, Tests 58/58, verpackter Smoke 82/82. Zusatz-IPC-Prüfung: Farben speichern/validieren/zurücksetzen und `appearance-image-get` ok; `cloudOffer` für alle 14 Programme vorhanden, auch mit leerem Release-Ordner. Die 7 Prüfungen liefen 6/6 gültig grün (die CloudOffer-Prüfung erwartete fälschlich ein `url`-Feld; `cloudOffer` enthält Version/Datei/Größe/Notizen, die URL wird erst bei der Installation aufgelöst).
+- **NeroMonitor 1.1.0:** Modus „Kombiniert“ mit Uhr, Notizen und App-Status. Typprüfung grün, Tests 11/11 (inkl. Normalisierung des kombinierten Modus); Prozessabfrage für Steam/Discord/Xbox per PowerShell geprüft (erkannte laufendes Steam und Discord).
+- **Nicht geprüft:** Darstellung von Farben/Hintergrundbild und kombiniertem Overlay wurde nicht am Bildschirm begutachtet; kein Test mit einem gestarteten Spiel. Installer unsigniert.
+- **Noch nicht veröffentlicht:** Launcher 2.4.0 und NeroMonitor 1.1.0 liegen in `Releases/Windows/` und sind im Portal noch nicht hochgeladen.
+
 ## 1a0. Nachtrag Nero Launcher 2.2.0 / Update-Portal (28.12.2026)
 
 - **Launcher:** Version 2.2.0; Update-Quelle standardmäßig `https://nero-update-portal-64gh6w.freebuff.site/updates.json`, tägliche Updateprüfung Standard (Auto-Installation aus). Manifest führt NeroControl 1.1.0. Tests: 58/58, Typprüfung grün, verpackter Smoke **82/82** (inkl. Prüfung „Cloud-Quelle voreingestellt“).

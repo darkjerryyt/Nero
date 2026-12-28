@@ -248,7 +248,8 @@ export default function Dashboard({ ctx }: { ctx: LauncherCtx }) {
             <div className="status-list n-panel">
               {apps.map((a) => {
                 const st = statusLabel(a);
-                const canUpdate = a.installed && versionsDiffer(a.installedVersion, a.version) && (a.installerAvailable || a.portableAvailable);
+                const targetVersion = a.cloudOffer && versionsDiffer(a.cloudOffer.version, a.version) ? a.cloudOffer.version : a.version;
+                const canUpdate = a.installed && versionsDiffer(a.installedVersion, targetVersion) && (a.installerAvailable || a.portableAvailable || !!a.cloudOffer);
                 return (
                   <div key={a.id} className={`status-row ${a.running ? 'running' : ''}`}>
                     <AppGlyph app={a} size={18} tile={36} />

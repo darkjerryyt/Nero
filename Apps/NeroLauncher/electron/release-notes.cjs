@@ -4,6 +4,27 @@
 module.exports = {
   nerolauncher: [
     {
+      version: '2.4.0',
+      date: 'Dezember 2026',
+      title: 'Nero Launcher 2.4.0 – Eigene Farben und Hintergrundbild',
+      notes: [
+        'Akzentfarbe, Hintergrundfarbe und Flächenfarbe lassen sich im Bereich Design frei wählen; mehrere Vorlagen (Nero-Grün, Blau, Violett, Rot, Amber) sind enthalten.',
+        'Akzentfarben wirken jetzt auf die gesamte Launcher-Oberfläche statt nur auf einzelne Elemente; Grün ist nicht mehr fest vorgegeben.',
+        'Eigenes Hintergrundbild (PNG, JPG, WebP, BMP, GIF; max. 10 MB) mit einstellbarer Abdunklung; Panels und Seitenleiste werden dafür leicht transparent.',
+        'Enthält außerdem das Herunterladen fehlender Programme direkt unter „Programme“ und „Gaming“, auch ohne lokalen Release-Ordner.',
+      ],
+    },
+    {
+      version: '2.3.0',
+      date: 'Dezember 2026',
+      title: 'Nero Launcher 2.3.0 – Fehlende Programme direkt im Launcher herunterladen',
+      notes: [
+        'Unter „Programme“ und auf der Gaming-Seite haben fehlende Programme jetzt einen Knopf „Herunterladen & installieren“ bzw. „Herunterladen“, auch wenn kein lokaler Release-Ordner vorhanden ist.',
+        'Der Launcher lud das Paket bisher nur im Update-Center an; jetzt nutzen auch Programmseite, Programmliste und Gaming-Karten die Cloud-Update-Quelle mit SHA-256-Prüfung.',
+        'Die Update-Quelle bleibt voreingestellt; lokaler Release-Ordner ist nur noch für Offline-Reparatur nötig.',
+      ],
+    },
+    {
       version: '2.2.0',
       date: 'Dezember 2026',
       title: 'Nero Launcher 2.2.0 – Update-Quelle voreingestellt, Cloud-Installationen für alle Programme',
@@ -230,6 +251,16 @@ module.exports = {
     },
   ],
   neromonitor: [
+    {
+      version: '1.1.0',
+      date: 'Dezember 2026',
+      title: 'NeroMonitor 1.1.0 – Kombiniertes Overlay (Steam-/Discord-/Xbox-Stil)',
+      notes: [
+        'Neuer Overlay-Modus „Kombiniert“: Performance-Werte plus Uhrzeit/Datum, eigene Notizen und App-Status für Steam, Discord und Xbox.',
+        'Der App-Status zeigt nur, ob die Prozesse laufen; NeroMonitor steuert Steam, Discord oder die Xbox Game Bar nicht und liest keinen Sprachchat.',
+        'Weiterhin keine Spiel-Hooks: FPS/Frametime beziehen sich nur auf das Overlay-Fenster selbst.',
+      ],
+    },
     {
       version: '1.0.0',
       date: 'Dezember 2026',

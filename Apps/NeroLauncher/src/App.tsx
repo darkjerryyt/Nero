@@ -117,6 +117,61 @@ const PALETTE_PAGES: { id: PageId; label: string; hint: string }[] = [
   { id: 'settings', label: 'Einstellungen', hint: 'Design, Start, Updates, Datenschutz, Gerät' },
 ];
 
+function hexToRgb(hex: string): [number, number, number] | null {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
+  if (!m) return null;
+  const n = parseInt(m[1], 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+
+function mixHex(hex: string, target: string, amount: number): string {
+  const a = hexToRgb(hex);
+  const b = hexToRgb(target);
+  if (!a || !b) return hex;
+  const mix = (i: number) => Math.round(a[i] + (b[i] - a[i]) * amount);
+  return `#${[0, 1, 2].map((i) => mix(i).toString(16).padStart(2, '0')).join('')}`;
+}
+
+function applyLauncherAppearance(settings: NeroSettings, config: LauncherConfig | null): void {
+  if (typeof document === 'undefined') return;
+  const root = document.documentElement;
+  const light = root.dataset.theme === 'light';
+  const accent = config?.accentColor || settings.accent || '#00FF00';
+  const rgb = hexToRgb(accent);
+  if (rgb) {
+    const strong = light ? mixHex(accent, '#000000', 0.3) : accent;
+    root.style.setProperty('--accent', accent);
+    root.style.setProperty('--accent-strong', strong);
+    root.style.setProperty('--accent-2', mixHex(accent, '#000000', 0.18));
+    root.style.setProperty('--accent-dim', `rgba(${rgb.join(', ')}, ${light ? 0.13 : 0.1})`);
+    root.style.setProperty('--accent-dim-2', `rgba(${rgb.join(', ')}, ${light ? 0.22 : 0.18})`);
+    root.style.setProperty('--accent-glow', `0 0 0 1px rgba(${rgb.join(', ')}, 0.35), 0 0 24px rgba(${rgb.join(', ')}, 0.16)`);
+    root.style.setProperty('--accent-line', `rgba(${rgb.join(', ')}, ${light ? 0.35 : 0.32})`);
+    root.style.setProperty('--accent-soft', `rgba(${rgb.join(', ')}, 0.08)`);
+  }
+
+  const setVars = (bg: string, panel: string) => {
+    const white = light ? 0.06 : 0.045;
+    root.style.setProperty('--bg', bg);
+    root.style.setProperty('--bg2', mixHex(bg, '#ffffff', white));
+    root.style.setProperty('--panel', panel);
+    root.style.setProperty('--panel2', mixHex(panel, '#ffffff', light ? 0.03 : 0.04));
+    root.style.setProperty('--panel3', mixHex(panel, light ? '#000000' : '#ffffff', light ? 0.05 : 0.08));
+    root.style.setProperty('--line', mixHex(panel, light ? '#000000' : '#ffffff', light ? 0.12 : 0.11));
+    root.style.setProperty('--line2', mixHex(panel, light ? '#000000' : '#ffffff', light ? 0.2 : 0.18));
+  };
+  const clearVars = () => {
+    for (const v of ['--bg', '--bg2', '--panel', '--panel2', '--panel3', '--line', '--line2']) root.style.removeProperty(v);
+  };
+  if (config?.bgColor || config?.panelColor) {
+    const bg = config.bgColor || (light ? '#EEF3F0' : '#070A09');
+    const panel = config.panelColor || (light ? '#FFFFFF' : '#0F1513');
+    setVars(bg, panel);
+  } else {
+    clearVars();
+  }
+}
+
 function pageTitle(page: PageId, selectedAppId: string | null, apps: AppStatus[]): string {
   if (page === 'app') return apps.find((a) => a.id === selectedAppId)?.name || 'Programm';
   return NAV_META[page]?.label || 'NERO';
@@ -143,7 +198,7 @@ function Splash({ leaving, onDismiss }: { leaving: boolean; onDismiss: () => voi
         <div className="splash-bar">
           <span />
         </div>
-        <div className="splash-version">Launcher 2.2.0 · lokal · Cloud-Updates voreingestellt</div>
+        <div className="splash-version">Launcher 2.4.0 · lokal · Cloud-Updates voreingestellt</div>
       </div>
     </div>
   );
@@ -176,6 +231,7 @@ export default function App() {
   const [paletteFilesLoading, setPaletteFilesLoading] = useState(false);
   const [splashVisible, setSplashVisible] = useState(true);
   const [splashLeaving, setSplashLeaving] = useState(false);
+  const [bgImageUrl, setBgImageUrl] = useState<string | null>(null);
 
   const toastSeq = useRef(1);
   const settingsRef = useRef(settings);
@@ -627,6 +683,33 @@ export default function App() {
     });
   }
 
+  /* ------------------------- Erscheinungsbild ------------------------- */
+
+  useEffect(() => {
+    if (!host.isDesktop) return;
+    let alive = true;
+    void api.getAppearanceImage().then((res) => {
+      if (alive) setBgImageUrl(res.dataUrl || null);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [config?.bgImage]);
+
+  useEffect(() => {
+    applyLauncherAppearance(settings, config);
+  }, [settings, config]);
+
+  const bgDim = config?.bgDim ?? 55;
+  const shellStyle = bgImageUrl
+    ? {
+        backgroundImage: `linear-gradient(rgba(0, 0, 0, ${bgDim / 100}), rgba(0, 0, 0, ${bgDim / 100})), url("${bgImageUrl}")`,
+        backgroundSize: 'cover',
+        backgroundPosition: 'center',
+        backgroundRepeat: 'no-repeat',
+      }
+    : undefined;
+
   /* ------------------------- Einstellungen & Verlauf ------------------------- */
 
   function persistSettings(patch: Partial<NeroSettings>) {
@@ -946,7 +1029,7 @@ export default function App() {
   const pendingUpdates = updates?.pendingUpdates ?? 0;
   const platformLabel = host.isDesktop ? 'Windows' : host.isAndroid ? 'Android' : 'Web-Vorschau';
   const initials = (settings.userName.trim().charAt(0) || 'N').toUpperCase();
-  const launcherVersion = apps.find((a) => a.id === 'nerolauncher')?.version || '2.2.0';
+  const launcherVersion = apps.find((a) => a.id === 'nerolauncher')?.version || '2.4.0';
 
   const navGroups: { title: string; items: { id: PageId; label: string; icon: React.ReactNode; badge?: string | number; accent?: boolean }[] }[] = [
     {
@@ -1005,7 +1088,7 @@ export default function App() {
   }
 
   return (
-    <div className="n-app launcher-shell">
+    <div className={`n-app launcher-shell ${bgImageUrl ? 'has-custom-bg' : ''}`} style={shellStyle}>
       <div className="shell-body">
         <aside className={`sidebar ${navOpen ? 'open' : ''}`}>
           <button type="button" className="brand" onClick={() => navigate('home')} title="Zur Übersicht">

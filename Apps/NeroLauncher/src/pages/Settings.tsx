@@ -20,14 +20,25 @@ import { formatBytes, formatDate, host } from '@nero/platform';
 import type { LauncherCtx } from '../ctx';
 import * as api from '../launcher-api';
 import type { LauncherConfig } from '../launcher-api';
+
 import { AppGlyph, PageHead, SectionHead, shortVersion } from '../ui/Brand';
 
 const ACCENTS: { value: string; label: string }[] = [
   { value: '#00FF00', label: 'Neon-Grün (Nero)' },
   { value: '#00E5FF', label: 'Cyan' },
   { value: '#7CFC00', label: 'Limette' },
+  { value: '#3B82F6', label: 'Blau' },
+  { value: '#A855F7', label: 'Violett' },
+  { value: '#FF4D4D', label: 'Rot' },
   { value: '#FFB020', label: 'Amber' },
-  { value: '#A78BFA', label: 'Violett' },
+];
+
+const COLOR_SCHEMES: { label: string; accent: string; bg: string; panel: string }[] = [
+  { label: 'Nero-Grün (Standard)', accent: '', bg: '', panel: '' },
+  { label: 'Blau', accent: '#3B82F6', bg: '#060B14', panel: '#0C1422' },
+  { label: 'Violett', accent: '#A855F7', bg: '#0A0714', panel: '#130E22' },
+  { label: 'Rot', accent: '#FF4D4D', bg: '#140808', panel: '#221010' },
+  { label: 'Amber', accent: '#FFB020', bg: '#120E06', panel: '#1F190D' },
 ];
 
 type StartPage = NonNullable<LauncherConfig['startPage']>;
@@ -51,6 +62,37 @@ export default function SettingsPage({ ctx }: { ctx: LauncherCtx }) {
   const [backupDays, setBackupDays] = useState(String(config?.backupDays ?? 7));
   const [folderBusy, setFolderBusy] = useState(false);
   const [deviceBusy, setDeviceBusy] = useState(false);
+  const [bgBusy, setBgBusy] = useState(false);
+  const effectiveAccent = (config?.accentColor || settings.accent || '#00FF00').toUpperCase();
+  const defaultBg = settings.theme === 'light' ? '#EEF3F0' : '#070A09';
+  const defaultPanel = settings.theme === 'light' ? '#FFFFFF' : '#0F1513';
+
+  async function chooseBgImage() {
+    setBgBusy(true);
+    try {
+      const res = await api.pickAppearanceImage();
+      if (res.cancelled) return;
+      if (!res.ok || !res.bgImage) {
+        ctx.toast(res.error || 'Bild konnte nicht übernommen werden.', 'err');
+        return;
+      }
+      const saved = await ctx.persistConfig({ bgImage: res.bgImage });
+      if (saved) ctx.toast(res.fileName ? `Hintergrundbild „${res.fileName}“ übernommen.` : 'Hintergrundbild übernommen.');
+    } finally {
+      setBgBusy(false);
+    }
+  }
+
+  async function removeBgImage() {
+    setBgBusy(true);
+    try {
+      await api.clearAppearanceImage();
+      const saved = await ctx.persistConfig({ bgImage: '' });
+      if (saved) ctx.toast('Hintergrundbild entfernt.');
+    } finally {
+      setBgBusy(false);
+    }
+  }
 
   useEffect(() => setName(settings.userName), [settings.userName]);
   useEffect(() => setBackupDays(String(config?.backupDays ?? 7)), [config?.backupDays]);
@@ -192,16 +234,108 @@ export default function SettingsPage({ ctx }: { ctx: LauncherCtx }) {
                   type="button"
                   title={a.label}
                   aria-label={a.label}
-                  className={`accent-swatch ${settings.accent.toUpperCase() === a.value.toUpperCase() ? 'active' : ''}`}
+                  className={`accent-swatch ${effectiveAccent === a.value.toUpperCase() ? 'active' : ''}`}
                   style={{ background: a.value }}
-                  onClick={() => ctx.persistSettings({ accent: a.value })}
+                  onClick={() => void ctx.persistConfig({ accentColor: a.value })}
                 />
               ))}
-              <span className="n-small n-muted">{ACCENTS.find((a) => a.value.toUpperCase() === settings.accent.toUpperCase())?.label || 'Eigene Farbe'}</span>
+              <span className="n-small n-muted">{ACCENTS.find((a) => a.value.toUpperCase() === effectiveAccent)?.label || 'Eigene Farbe'}</span>
+            </div>
+          </div>
+          <div className="color-grid">
+            <label className="color-field">
+              <span>Eigene Akzentfarbe</span>
+              <div className="color-input-row">
+                <input
+                  type="color"
+                  value={effectiveAccent}
+                  disabled={!host.isDesktop}
+                  onChange={(e) => void ctx.persistConfig({ accentColor: e.target.value.toUpperCase() })}
+                />
+                <code>{effectiveAccent}</code>
+              </div>
+            </label>
+            <label className="color-field">
+              <span>Hintergrundfarbe</span>
+              <div className="color-input-row">
+                <input
+                  type="color"
+                  value={(config?.bgColor || defaultBg).toUpperCase()}
+                  disabled={!host.isDesktop}
+                  onChange={(e) => void ctx.persistConfig({ bgColor: e.target.value.toUpperCase() })}
+                />
+                <code>{config?.bgColor || 'Standard'}</code>
+              </div>
+            </label>
+            <label className="color-field">
+              <span>Flächenfarbe (Panels)</span>
+              <div className="color-input-row">
+                <input
+                  type="color"
+                  value={(config?.panelColor || defaultPanel).toUpperCase()}
+                  disabled={!host.isDesktop}
+                  onChange={(e) => void ctx.persistConfig({ panelColor: e.target.value.toUpperCase() })}
+                />
+                <code>{config?.panelColor || 'Standard'}</code>
+              </div>
+            </label>
+          </div>
+          <div className="field">
+            <span>Farbschema-Vorlagen</span>
+            <div className="scheme-row">
+              {COLOR_SCHEMES.map((s) => (
+                <button
+                  key={s.label}
+                  type="button"
+                  className="n-btn sm"
+                  onClick={() => void ctx.persistConfig({ accentColor: s.accent, bgColor: s.bg, panelColor: s.panel })}
+                >
+                  {s.label}
+                </button>
+              ))}
+              <button
+                type="button"
+                className="n-btn sm"
+                onClick={() => void ctx.persistConfig({ accentColor: '', bgColor: '', panelColor: '', bgDim: 55 })}
+              >
+                <RefreshCw size={13} /> Alles zurücksetzen
+              </button>
             </div>
           </div>
           <div className="n-small n-muted">
-            Standard ist tiefes Graphit mit Neon-Grün #00FF00. Die helle Variante nutzt dieselbe Akzentfarbe auf hellen Flächen.
+            Farben gelten sofort und werden im Launcher gespeichert. Ohne eigene Farben gilt das Theme-Standarddesign (Graphit bzw. Hell).
+          </div>
+          <div className="appearance-divider" />
+          <div className="field">
+            <span>Eigenes Hintergrundbild</span>
+            <div className="bg-row">
+              <button type="button" className="n-btn sm" disabled={!host.isDesktop || bgBusy} onClick={() => void chooseBgImage()}>
+                <FolderOpen size={14} /> {config?.bgImage ? 'Bild wechseln …' : 'Bild wählen …'}
+              </button>
+              {config?.bgImage && (
+                <button type="button" className="n-btn sm danger ghost" disabled={bgBusy} onClick={() => void removeBgImage()}>
+                  <Trash2 size={14} /> Entfernen
+                </button>
+              )}
+              <span className="n-small n-muted">
+                {config?.bgImage ? `Aktiv: ${config.bgImage}` : 'PNG, JPG, WebP, BMP oder GIF · maximal 10 MB · wird in den Launcher-Datenordner kopiert'}
+              </span>
+            </div>
+          </div>
+          <label className="field">
+            <span>Abdunklung des Hintergrundbilds ({config?.bgDim ?? 55} %)</span>
+            <input
+              type="range"
+              min={0}
+              max={90}
+              step={5}
+              value={config?.bgDim ?? 55}
+              disabled={!host.isDesktop || !config?.bgImage}
+              onChange={(e) => void ctx.persistConfig({ bgDim: Number(e.target.value) })}
+            />
+          </label>
+          <div className="n-small n-muted">
+            Bei aktivem Hintergrundbild werden Seitenleiste und Panels leicht transparent dargestellt, damit das Bild sichtbar bleibt. Die Startanimation nutzt weiterhin die Akzentfarbe.
           </div>
         </section>
 
@@ -531,7 +665,7 @@ export default function SettingsPage({ ctx }: { ctx: LauncherCtx }) {
               </div>
               <div>
                 <span className="meta-label">Launcher</span>
-                <span>Version {shortVersion(ctx.apps.find((a) => a.id === 'nerolauncher')?.version || '2.2.0')}</span>
+                <span>Version {shortVersion(ctx.apps.find((a) => a.id === 'nerolauncher')?.version || '2.4.0')}</span>
               </div>
             </div>
           ) : (

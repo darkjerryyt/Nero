@@ -39,4 +39,5 @@ eca7bbd7ecfa74db5da3930ed38c77a961dae2c220b92f5c81e89fe37488cbec *Windows/NeroGa
 b67ac8d63c6d30bf2eba77d3e73425791bb77973114e01355b599a711b603bc5 *Windows/NeroStorage-Setup-1.0.0.exe
 c05258856ff65aa75e8dc50b3ebef1c5cddbbb9206668cd3a0ed955bd19c0020 *Windows/NeroReplay-Setup-1.0.0.exe
 2d7d51a0526fdef3fc3a4ae50a18e56d8525e8dc02d9020d329a50b57ec75780 *Windows/NeroLauncher-Setup-2.1.0.exe
-3bb1e51c2dc4b732a116411d1be1fae2ae723323bccc32d828524ac46c929cfd *Windows/NeroLauncher-Setup-2.2.0.exe
+3bb1e51c2dc4b732a116411d1be1fae2ae723323bccc32d828524ac46c929cfd *Windows/NeroLauncher-Setup-2.2.0.exeb1d633420f29b707acc93bdfc80db8d9ebcfe9abf681ab72f91e1172c64dc3f8 *Windows/NeroLauncher-Setup-2.4.0.exe
+07542224486aad5148fb174892367e00bbe48dd1275d8bb4812aea2b515df60a *Windows/NeroMonitor-Setup-1.1.0.exe

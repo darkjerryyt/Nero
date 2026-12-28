@@ -23,6 +23,8 @@ const DEFAULT_OVERLAY = {
   opacity: 0.92,
   mode: 'compact',
   metrics: { fps: true, frametime: true, cpu: true, gpu: true, ram: true, temp: true },
+  modules: { clock: true, notes: true, companion: true },
+  notesText: '',
   hotkeyToggle: 'CommandOrControl+Alt+O',
   hotkeyRecord: 'CommandOrControl+Alt+R',
 };
@@ -40,6 +42,9 @@ function normalizeOverlay(raw) {
   const srcMetrics = r.metrics && typeof r.metrics === 'object' ? r.metrics : {};
   const metrics = {};
   for (const key of Object.keys(DEFAULT_OVERLAY.metrics)) metrics[key] = srcMetrics[key] !== undefined ? !!srcMetrics[key] : DEFAULT_OVERLAY.metrics[key];
+  const srcModules = r.modules && typeof r.modules === 'object' ? r.modules : {};
+  const modules = {};
+  for (const key of Object.keys(DEFAULT_OVERLAY.modules)) modules[key] = srcModules[key] !== undefined ? !!srcModules[key] : DEFAULT_OVERLAY.modules[key];
   const pos = POSITIONS.includes(r.position) ? r.position : DEFAULT_OVERLAY.position;
   return {
     enabled: !!r.enabled,
@@ -49,8 +54,10 @@ function normalizeOverlay(raw) {
     width: Math.round(clampNum(r.width, 220, 800, DEFAULT_OVERLAY.width)),
     height: Math.round(clampNum(r.height, 90, 700, DEFAULT_OVERLAY.height)),
     opacity: clampNum(r.opacity, 0.25, 1, DEFAULT_OVERLAY.opacity),
-    mode: r.mode === 'extended' ? 'extended' : 'compact',
+    mode: r.mode === 'extended' || r.mode === 'combined' ? r.mode : 'compact',
     metrics,
+    modules,
+    notesText: typeof r.notesText === 'string' ? r.notesText.slice(0, 500) : '',
     hotkeyToggle: typeof r.hotkeyToggle === 'string' ? r.hotkeyToggle.slice(0, 80) : DEFAULT_OVERLAY.hotkeyToggle,
     hotkeyRecord: typeof r.hotkeyRecord === 'string' ? r.hotkeyRecord.slice(0, 80) : DEFAULT_OVERLAY.hotkeyRecord,
   };
@@ -546,6 +553,33 @@ $items | ConvertTo-Json -Depth 3 -Compress`;
     return { ok: true, thresholds };
   });
 
+  let companionCache = { at: 0, value: { steam: false, discord: false, xbox: false } };
+  async function sampleCompanions() {
+    if (Date.now() - companionCache.at < 4000) return companionCache.value;
+    if (!isWin) {
+      companionCache = { at: Date.now(), value: { steam: false, discord: false, xbox: false } };
+      return companionCache.value;
+    }
+    const script = `
+$out = @{}
+foreach ($n in @('Discord','steam','GameBar','XboxGameBarWidgets','XboxPcApp')) {
+  $out[$n] = [bool](Get-Process -Name $n -ErrorAction SilentlyContinue | Select-Object -First 1)
+}
+$out | ConvertTo-Json -Compress`;
+    const res = await core.runPowerShellJson(script, { timeoutMs: 5000 });
+    const v = res && res.ok && res.value && typeof res.value === 'object' ? res.value : {};
+    const has = (re) => Object.keys(v).some((k) => re.test(k) && v[k]);
+    const value = {
+      discord: has(/^discord$/i),
+      steam: has(/^steam$/i),
+      xbox: has(/^(gamebar|xboxgamebarwidgets|xboxpcapp)$/i),
+    };
+    companionCache = { at: Date.now(), value };
+    return value;
+  }
+
+  ipcMain.handle('nero:gaming:monitor-companion-status', async () => ({ ok: true, ...(await sampleCompanions()) }));
+
   ipcMain.handle('nero:gaming:monitor-overlay-get', () => ({
     ok: true,
     config: overlayConfig,
@@ -557,7 +591,12 @@ $items | ConvertTo-Json -Depth 3 -Compress`;
     const wasEnabled = overlayConfig.enabled;
     const patch = payload && payload.config && typeof payload.config === 'object' ? payload.config : payload || {};
     const prevHotkeys = `${overlayConfig.hotkeyToggle}|${overlayConfig.hotkeyRecord}`;
-    overlayConfig = normalizeOverlay({ ...overlayConfig, ...patch, metrics: { ...overlayConfig.metrics, ...(patch.metrics || {}) } });
+    overlayConfig = normalizeOverlay({
+      ...overlayConfig,
+      ...patch,
+      metrics: { ...overlayConfig.metrics, ...((patch && patch.metrics) || {}) },
+      modules: { ...overlayConfig.modules, ...((patch && patch.modules) || {}) },
+    });
     if (patch.position && POSITIONS.includes(patch.position) && patch.position !== 'free') {
       const coords = coordsForPosition(overlayConfig);
       overlayConfig.x = coords.x;

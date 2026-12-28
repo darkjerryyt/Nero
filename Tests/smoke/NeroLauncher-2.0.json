@@ -5,7 +5,7 @@
   "title": "Nero Launcher",
   "hasApp": true,
   "hasRootChild": true,
-  "text": "NERO CREATIVE & PRODUCTIVITY ECOSYSTEM ÜBERSICHT Dashboard ÖKOSYSTEM Programme 13 PC-Erkennung Update-Center 1 NeroSwitch Projekte 1 Spiele & Programme 105 Backup GAMING Gaming Suite 6 SYSTEM Einstellungen J Jerry Alle Einstellungen Nero Launcher 2.2.0 · Windows Übersicht Programme, Projekte, Dateien oder Befehle suchen … K J NERO ECOSYSTEM 2.0 Guten Abend, Jerry. Deine Suite für Dokumente, Tabell",
+  "text": "NERO CREATIVE & PRODUCTIVITY ECOSYSTEM ÜBERSICHT Dashboard ÖKOSYSTEM Programme 14 PC-Erkennung Update-Center 1 NeroSwitch Projekte 1 Spiele & Programme 105 Backup GAMING Gaming Suite 7 SYSTEM Einstellungen J Jerry Alle Einstellungen Nero Launcher 2.4.0 · Windows Übersicht Programme, Projekte, Dateien oder Befehle suchen … K J NERO ECOSYSTEM 2.0 Guten Abend, Jerry. Deine Suite für Dokumente, Tabell",
   "errors": [],
   "evalResult": {
     "ok": true,
@@ -278,7 +278,7 @@
         "ok": true
       },
       {
-        "name": "update-center: neromonitor 1.0.0 + Installer + Prüfsumme",
+        "name": "update-center: neromonitor 1.1.0 + Installer + Prüfsumme",
         "ok": true
       },
       {
@@ -334,7 +334,7 @@
         "ok": true
       },
       {
-        "name": "run-self-update: 2.2.0 ist aktuell (kein Installer geöffnet)",
+        "name": "run-self-update: 2.4.0 ist aktuell (kein Installer geöffnet)",
         "ok": true
       },
       {
@@ -355,23 +355,28 @@
         "updateCheck": "manual",
         "updateSource": "https://nero-update-portal-64gh6w.freebuff.site/updates.json",
         "autoInstall": false,
-        "lastCheckedAt": 1798482320451,
+        "lastCheckedAt": 1798485215528,
         "autoBackup": false,
         "backupDays": 7,
         "scanExtended": true,
-        "discoveryFolders": []
+        "discoveryFolders": [],
+        "accentColor": "",
+        "bgColor": "",
+        "panelColor": "",
+        "bgDim": 55,
+        "bgImage": ""
       },
       "device": {
         "hostname": "Derdunkle",
         "platformLabel": "Windows",
         "cpuCount": 12,
         "disk": {
-          "free": 28545814528,
+          "free": 27253727232,
           "total": 999080062976
         }
       },
       "discovery": {
-        "durationMs": 5718,
+        "durationMs": 4500,
         "scanned": {
           "dirs": 0,
           "files": 0,
@@ -379,12 +384,12 @@
         },
         "summary": {
           "foundApps": 15,
-          "installedApps": 14,
+          "installedApps": 15,
           "missingApps": 0,
           "duplicates": 1,
           "damaged": 0,
           "projects": 0,
-          "packages": 29,
+          "packages": 31,
           "unconfirmed": 0,
           "unknown": 0
         },
@@ -393,7 +398,7 @@
             "appId": "nerolauncher",
             "found": true,
             "installed": true,
-            "version": "2.1.0",
+            "version": "2.2.0",
             "sources": [
               "Registry",
               "Installationsordner",
@@ -489,7 +494,7 @@
             "appId": "nerocontrol",
             "found": true,
             "installed": true,
-            "version": "1.0.0",
+            "version": "1.1.0",
             "sources": [
               "Registry",
               "Installationsordner",
@@ -547,9 +552,12 @@
           {
             "appId": "nerostorage",
             "found": true,
-            "installed": false,
-            "version": null,
+            "installed": true,
+            "version": "1.0.0",
             "sources": [
+              "Registry",
+              "Installationsordner",
+              "Verknüpfung",
               "Installationspaket"
             ]
           },
@@ -566,7 +574,7 @@
             ]
           }
         ],
-        "packages": 29,
+        "packages": 31,
         "unconfirmed": 0
       },
       "updateCenter": {
@@ -574,19 +582,19 @@
         "releaseDirExists": true,
         "checksumsAvailable": true,
         "pendingUpdates": 1,
-        "installableCount": 1,
+        "installableCount": 0,
         "schedule": {
           "check": "manual",
           "autoInstall": false,
-          "lastCheckedAt": 1798482320451
+          "lastCheckedAt": 1798485215528
         },
         "apps": [
           {
             "appId": "nerolauncher",
             "state": "current",
-            "installedVersion": "2.2.0",
-            "latestVersion": "2.2.0",
-            "installerFile": "NeroLauncher-Setup-2.2.0.exe",
+            "installedVersion": "2.4.0",
+            "latestVersion": "2.4.0",
+            "installerFile": "NeroLauncher-Setup-2.4.0.exe",
             "checksumAvailable": true,
             "rollback": 0
           },
@@ -655,19 +663,19 @@
           },
           {
             "appId": "nerocontrol",
-            "state": "update",
-            "installedVersion": "1.0.0",
+            "state": "current",
+            "installedVersion": "1.1.0",
             "latestVersion": "1.1.0",
             "installerFile": "NeroControl-Setup-1.1.0.exe",
             "checksumAvailable": true,
-            "rollback": 0
+            "rollback": 1
           },
           {
             "appId": "neromonitor",
-            "state": "current",
+            "state": "update",
             "installedVersion": "1.0.0",
-            "latestVersion": "1.0.0",
-            "installerFile": "NeroMonitor-Setup-1.0.0.exe",
+            "latestVersion": "1.1.0",
+            "installerFile": "NeroMonitor-Setup-1.1.0.exe",
             "checksumAvailable": true,
             "rollback": 0
           },
@@ -700,8 +708,8 @@
           },
           {
             "appId": "nerostorage",
-            "state": "install",
-            "installedVersion": null,
+            "state": "current",
+            "installedVersion": "1.0.0",
             "latestVersion": "1.0.0",
             "installerFile": "NeroStorage-Setup-1.0.0.exe",
             "checksumAvailable": true,

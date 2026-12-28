@@ -115,7 +115,10 @@ interface ToastItem {
   kind: 'ok' | 'err' | 'warn';
 }
 
-type OverlayConfigPatch = Partial<Omit<OverlayConfig, 'metrics'>> & { metrics?: Partial<OverlayConfig['metrics']> };
+type OverlayConfigPatch = Partial<Omit<OverlayConfig, 'metrics' | 'modules'>> & {
+  metrics?: Partial<OverlayConfig['metrics']>;
+  modules?: Partial<OverlayConfig['modules']>;
+};
 
 const ZERO_FPS: FpsSummary = {
   samples: 0,
@@ -140,6 +143,33 @@ function MonitorOverlay({ t, lang }: { t: (de: string, en: string) => string; la
   const [fps, setFps] = useState(0);
   const [ft, setFt] = useState(0);
   const [cfg, setCfg] = useState<OverlayConfig>(DEFAULT_OVERLAY_CONFIG);
+  const [now, setNow] = useState(() => new Date());
+  const [companions, setCompanions] = useState({ steam: false, discord: false, xbox: false });
+
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(new Date()), 1000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  useEffect(() => {
+    if (cfg.mode !== 'combined' || !cfg.modules.companion) return;
+    let alive = true;
+    const poll = async () => {
+      if (!host.isDesktop) return;
+      try {
+        const res = await gamingInvoke<{ ok?: boolean; steam?: boolean; discord?: boolean; xbox?: boolean }>('nero:gaming:monitor-companion-status');
+        if (alive && res) setCompanions({ steam: !!res.steam, discord: !!res.discord, xbox: !!res.xbox });
+      } catch {
+        /* Status bleibt beim letzten Wert */
+      }
+    };
+    void poll();
+    const id = window.setInterval(poll, 5000);
+    return () => {
+      alive = false;
+      window.clearInterval(id);
+    };
+  }, [cfg.mode, cfg.modules.companion]);
 
   useEffect(() => {
     document.documentElement.style.background = 'transparent';
@@ -213,11 +243,13 @@ function MonitorOverlay({ t, lang }: { t: (de: string, en: string) => string; la
   const fmtTemp = (v: number | null | undefined) => (typeof v === 'number' && Number.isFinite(v) ? `${v.toFixed(0)}°C` : '—');
 
   return (
-    <div className="mon-overlay-root">
+    <div className={`mon-overlay-root ${cfg.mode}`}>
       <div className="mon-overlay-head">
         <span className="g-dot" />
         <strong>NERO MONITOR</strong>
-        <span className="mon-overlay-mode">{cfg.mode === 'extended' ? t('Erweitert', 'Extended') : t('Kompakt', 'Compact')}</span>
+        <span className="mon-overlay-mode">
+          {cfg.mode === 'combined' ? t('Kombiniert', 'Combined') : cfg.mode === 'extended' ? t('Erweitert', 'Extended') : t('Kompakt', 'Compact')}
+        </span>
         <button type="button" className="mon-overlay-close" onClick={closeOverlay} title={t('Overlay schließen', 'Close overlay')}>
           ×
         </button>
@@ -280,7 +312,50 @@ function MonitorOverlay({ t, lang }: { t: (de: string, en: string) => string; la
           </>
         )}
       </div>
-      <div className="mon-overlay-foot">{lang === 'de' ? 'Nur NeroMonitor-Fenster (rAF) · Sensorwerte real, fehlende Sensoren „—“' : 'NeroMonitor window only (rAF) · real sensors, missing show “—”'}</div>
+      {cfg.mode === 'combined' && (
+        <div className="mon-overlay-widgets">
+          {cfg.modules.clock && (
+            <div className="mon-ov-widget">
+              <span>{t('Uhrzeit', 'Clock')}</span>
+              <strong>
+                {now.toLocaleTimeString(lang === 'de' ? 'de-DE' : 'en-US', { hour: '2-digit', minute: '2-digit' })}
+              </strong>
+              <small>{now.toLocaleDateString(lang === 'de' ? 'de-DE' : 'en-US', { day: '2-digit', month: '2-digit', year: 'numeric' })}</small>
+            </div>
+          )}
+          {cfg.modules.notes && (
+            <div className="mon-ov-widget mon-ov-notes">
+              <span>{t('Notizen', 'Notes')}</span>
+              <p>{cfg.notesText.trim() || t('Keine Notiz hinterlegt', 'No notes set')}</p>
+            </div>
+          )}
+          {cfg.modules.companion && (
+            <div className="mon-ov-widget">
+              <span>{t('App-Status', 'App status')}</span>
+              <div className="mon-ov-apps">
+                <em className={companions.steam ? 'on' : ''}>
+                  <i /> Steam {companions.steam ? t('läuft', 'running') : 'aus'}
+                </em>
+                <em className={companions.discord ? 'on' : ''}>
+                  <i /> Discord {companions.discord ? t('läuft', 'running') : 'aus'}
+                </em>
+                <em className={companions.xbox ? 'on' : ''}>
+                  <i /> Xbox {companions.xbox ? t('läuft', 'running') : 'aus'}
+                </em>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+      <div className="mon-overlay-foot">
+        {cfg.mode === 'combined'
+          ? lang === 'de'
+            ? 'Eigenes Overlay, keine Spiel-Hooks · Steam/Discord/Xbox nur Prozessstatus, keine Steuerung'
+            : 'Own overlay, no game hooks · Steam/Discord/Xbox process status only, no control'
+          : lang === 'de'
+            ? 'Nur NeroMonitor-Fenster (rAF) · Sensorwerte real, fehlende Sensoren „—“'
+            : 'NeroMonitor window only (rAF) · real sensors, missing show “—”'}
+      </div>
     </div>
   );
 }
@@ -984,7 +1059,7 @@ function MonitorMain({
 
   const exportDiagnostics = async () => {
     try {
-      const data = await collectGamingDiagnostics('neromonitor', 'NeroMonitor', '1.0.0', lang, {
+      const data = await collectGamingDiagnostics('neromonitor', 'NeroMonitor', '1.1.0', lang, {
         thresholds,
         overlay: overlayConfig,
         sessions: sessions.map((s) => ({ id: s.id, name: s.name, summary: s.summary })),
@@ -1037,7 +1112,7 @@ function MonitorMain({
       appId="neromonitor"
       name="NeroMonitor"
       subtitle="PC Performance Monitoring"
-      version="1.0.0"
+      version="1.1.0"
       lang={lang}
       theme={theme}
       onLang={setLang}
@@ -1276,9 +1351,18 @@ function MonitorMain({
                 <div className="g-grid g-grid-2">
                   <label className="g-label">
                     {t('Modus', 'Mode')}
-                    <select className="g-select" value={overlayConfig.mode} onChange={(e) => void saveOverlay({ mode: e.target.value === 'extended' ? 'extended' : 'compact' })}>
+                    <select
+                      className="g-select"
+                      value={overlayConfig.mode}
+                      onChange={(e) =>
+                        void saveOverlay({
+                          mode: e.target.value === 'extended' ? 'extended' : e.target.value === 'combined' ? 'combined' : 'compact',
+                        })
+                      }
+                    >
                       <option value="compact">{t('Kompakt', 'Compact')}</option>
                       <option value="extended">{t('Erweitert', 'Extended')}</option>
+                      <option value="combined">{t('Kombiniert (Performance, Uhr, Notizen, App-Status)', 'Combined (performance, clock, notes, app status)')}</option>
                     </select>
                   </label>
                   <label className="g-label">
@@ -1338,6 +1422,48 @@ function MonitorMain({
               </div>
             </Panel>
           </div>
+          {overlayConfig.mode === 'combined' && (
+            <Panel
+              title={t('Kombiniert: Zusatzmodule', 'Combined: extra modules')}
+              hint={t(
+                'Eigenes Overlay-Fenster. Keine Spiel-Hooks, keine Steam-/Discord-Steuerung, kein Discord-Sprachchat und keine Game-Bar-Integration – Steam, Discord und Xbox werden nur als laufender Prozess angezeigt.',
+                'Own overlay window. No game hooks, no Steam/Discord control, no Discord voice chat and no Game Bar integration – Steam, Discord and Xbox are only shown as running processes.',
+              )}
+            >
+              <div className="g-col">
+                {([
+                  ['clock', 'Uhrzeit & Datum', 'Clock & date'],
+                  ['notes', 'Notizen', 'Notes'],
+                  ['companion', 'App-Status (Steam, Discord, Xbox)', 'App status (Steam, Discord, Xbox)'],
+                ] as [keyof OverlayConfig['modules'], string, string][]).map(([key, de, en]) => (
+                  <label key={key} className="g-row g-between" style={{ cursor: 'pointer' }}>
+                    <span>{t(de, en)}</span>
+                    <input
+                      type="checkbox"
+                      checked={overlayConfig.modules[key]}
+                      onChange={(e) => void saveOverlay({ modules: { [key]: e.target.checked } as Partial<OverlayConfig['modules']> })}
+                    />
+                  </label>
+                ))}
+                <label className="g-label">
+                  {t('Notiztext für das Overlay', 'Overlay note text')}
+                  <input
+                    className="g-input"
+                    value={overlayConfig.notesText}
+                    maxLength={500}
+                    placeholder={t('z. B. Quest-Schritt, Boss-Phase, Aufnahme-Hinweis …', 'e.g. quest step, boss phase, capture note …')}
+                    onChange={(e) => void saveOverlay({ notesText: e.target.value })}
+                  />
+                </label>
+                <div className="g-small g-muted">
+                  {t(
+                    'Die angezeigten FPS beziehen sich auf das Overlay-Fenster selbst (rAF), nicht auf ein Spiel. Für echte Spiel-FPS wäre eine externe Messung oder ein Eingriff ins Spiel nötig, den NeroMonitor bewusst nicht vornimmt.',
+                    'Shown FPS refer to the overlay window itself (rAF), not to a game. Real game FPS would need external measurement or game injection, which NeroMonitor deliberately does not do.',
+                  )}
+                </div>
+              </div>
+            </Panel>
+          )}
           <Panel title={t('Globale Hotkeys', 'Global hotkeys')} hint={t('Nur wirksam, solange NeroMonitor läuft. Belegte Kombinationen werden als Fehlschlag gemeldet.', 'Only active while NeroMonitor runs. Taken combinations are reported as failure.')}>
             <div className="g-grid g-grid-2">
               <label className="g-label">
@@ -1665,7 +1791,7 @@ function MonitorMain({
               <div className="g-col">
                 <div className="g-kv">
                   <dt>{t('Version', 'Version')}</dt>
-                  <dd>NeroMonitor 1.0.0</dd>
+                  <dd>NeroMonitor 1.1.0</dd>
                   <dt>{t('Sampler', 'Sampler')}</dt>
                   <dd>{samplerRunning ? t('läuft', 'running') : t('inaktiv', 'inactive')}</dd>
                   <dt>{t('Letzter Messwert', 'Last sample')}</dt>
