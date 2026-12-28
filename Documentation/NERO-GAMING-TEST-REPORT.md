@@ -42,6 +42,12 @@ Hinweise:
   Timeline-Helfer und Launcher-Manifest/Discovery/Update-Center. Die Tests ersetzen
   keine Hardware- oder UI-Interaktionstests.
 
+## 1a0. Nachtrag Nero Launcher 2.2.0 / Update-Portal (28.12.2026)
+
+- **Launcher:** Version 2.2.0; Update-Quelle standardmäßig `https://nero-update-portal-64gh6w.freebuff.site/updates.json`, tägliche Updateprüfung Standard (Auto-Installation aus). Manifest führt NeroControl 1.1.0. Tests: 58/58, Typprüfung grün, verpackter Smoke **82/82** (inkl. Prüfung „Cloud-Quelle voreingestellt“).
+- **Update-Portal:** Worker-`APPS` um die sieben Gaming-Programme erweitert, Seite und App-Metadaten ergänzt, SmartScreen-/SHA-256-Hinweis auf der Seite; Worker-Tests 7/7. Auf der Vorschau Upload und Download mit passender SHA-256 geprüft (NeroPing, NeroControl). Danach in Produktion veröffentlicht: 15 Pakete (Launcher 2.2.0 mit Vorgänger 2.1.0, NeroControl 1.1.0, sechs Gaming-Programme 1.0.0, NeroText/NeroTabelle 2.0.3, NeroNotizen 2.0.0, NeroSlides 2.0.3, NeroEdit 1.0.0, NeroCut 0.3.1, NeroPrint 1.1.0). Produktions-Prüfung nach dem Upload: Manifest enthält 15 Einträge (NeroControl 1.1.0, Launcher 2.2.0 mit Vorgänger 2.1.0); HEAD-Größen für Launcher 2.2.0, NeroControl 1.1.0 und NeroCut 0.3.1 stimmen; SHA-256 von NeroControl 1.1.0 und Launcher 2.2.0 nach Download aus Produktion stimmen; `parseUpdateManifest` liest das Produktions-Manifest mit 15 Apps; Launcher-Smoke danach 82/82. Ein kompletter Download aller 1,3 GB wurde nicht durchgeführt (nur Stichproben und HEAD).
+- **Signatur:** Installer weiterhin unsigniert (`Get-AuthenticodeSignature`: NotSigned); Defender-Schnellscan auf dem Test-PC konnte nicht ausgeführt werden (MpCmdRun-Fehler 0x80508023). Keine Entwarnung möglich; Hinweise in App und Portal.
+
 ## 1a. Nachtrag NeroControl 1.1.0 (28.12.2026)
 
 - **Kernlogik:** 32/32 Tests grün (20 aus 1.0.0 + 12 neue für dynamische Deadzone, Mehrzeitraum-Analyse, Vorher/Nachher, Bewegungsbereich, Altprofil-Kompatibilität, XUSB-Bericht, Quellenfilter). Typprüfung und Vite-Build grün.

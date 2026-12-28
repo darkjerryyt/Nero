@@ -4,6 +4,17 @@
 module.exports = {
   nerolauncher: [
     {
+      version: '2.2.0',
+      date: 'Dezember 2026',
+      title: 'Nero Launcher 2.2.0 – Update-Quelle voreingestellt, Cloud-Installationen für alle Programme',
+      notes: [
+        'Die öffentliche Update-Quelle ist jetzt voreingestellt (änderbar im Update-Center); neue Programme lassen sich direkt aus dem Launcher herunterladen und installieren.',
+        'Tägliche Updateprüfung ist voreingestellt; automatische Installation bleibt aus, bis sie eingeschaltet wird.',
+        'NeroControl 1.1.0 im Manifest mit virtueller Controller-Ausgabe, Ruhe-Kalibrierung, dynamischer Deadzone und Live-Diagrammen.',
+        'Hinweis: Die Installer sind nicht digital signiert; Windows SmartScreen kann beim ersten Start nachfragen. SHA-256-Prüfsummen werden weiterhin vor jeder Installation geprüft.',
+      ],
+    },
+    {
       version: '2.1.0',
       date: 'Dezember 2026',
       title: 'Nero Launcher 2.1.0 – NERO GAMING SUITE integriert',
@@ -197,6 +208,16 @@ module.exports = {
     },
   ],
   nerocontrol: [
+    {
+      version: '1.1.0',
+      date: 'Dezember 2026',
+      title: 'NeroControl 1.1.0 – Systemweite Stick-Drift-Korrektur und erweiterte Kalibrierung',
+      notes: [
+        'Virtueller Xbox-360-Controller über den separat installierten ViGEmBus (keine Treiberinstallation, keine Adminrechte), Not-Aus per Strg+Alt+F12, Watchdog und sicherer Rückfall.',
+        'Automatische Ruhe-Kalibrierung über mehrere Zeiträume, dynamische Deadzone, Vorher/Nachher-Vergleich, Bewegungsbereichstest, zwei große Live-Diagramme (Original/Korrigiert).',
+        'Neue Bereiche Übersicht, Drift-Diagnose, Kalibrierung, Virtueller Controller, Profile, Gerätetest, Einstellungen. Drift-Korrektur in einem externen Spiel ist noch nicht nachgewiesen.',
+      ],
+    },
     {
       version: '1.0.0',
       date: 'Dezember 2026',

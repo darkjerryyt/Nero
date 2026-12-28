@@ -25,14 +25,15 @@ describe('Launcher-Manifest', () => {
     ]);
   });
 
-  it('führt die Gaming-Programme mit Version 1.0.0 und passenden Installern', () => {
+  it('führt die Gaming-Programme mit passenden Versionen und Installern', () => {
     const id = ['nerocontrol', 'neromonitor', 'neroping', 'neroinput', 'nerogamehub', 'nerostorage', 'neroreplay'];
     for (const appId of id) {
       const app = APP_BY_ID[appId];
       expect(app, appId).toBeTruthy();
-      expect(app.version, appId).toBe('1.0.0');
+      const expectedVersion = appId === 'nerocontrol' ? '1.1.0' : '1.0.0';
+      expect(app.version, appId).toBe(expectedVersion);
       expect(app.packageName, appId).toMatch(/^app\.nero\./);
-      expect(app.installer, appId).toMatch(/^Nero.*-Setup-1\.0\.0\.exe$/);
+      expect(app.installer, appId).toBe(`Nero${appId === 'nerocontrol' ? 'Control' : app.name.replace(/^Nero/, '')}-Setup-${expectedVersion}.exe`);
       expect(app.extensions, appId).toEqual([]);
     }
   });

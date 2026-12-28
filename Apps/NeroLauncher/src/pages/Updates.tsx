@@ -615,7 +615,7 @@ export default function UpdatesPage({ ctx }: { ctx: LauncherCtx }) {
                 </span>
               </label>
               <div className="field">
-                <span>Cloud-Update-Quelle (Adresse der updates.json, HTTPS)</span>
+                <span>Cloud-Update-Quelle (Adresse der updates.json, HTTPS) – voreingestellt</span>
                 <input
                   className="n-input n-mono"
                   placeholder="https://…/updates.json"
@@ -633,10 +633,10 @@ export default function UpdatesPage({ ctx }: { ctx: LauncherCtx }) {
                 </button>
               </div>
               <div className="n-small n-muted">
-                „Für Cloud vorbereiten“ legt unter <span className="n-mono">Dokumente/NeroEcosystem/Cloud-Updates</span> die neuesten
-                Installer, die <span className="n-mono">updates.json</span> und die Prüfsummen ab. Lade diesen Ordner zu deiner Cloud
-                hoch und trage die Adresse der updates.json hier ein. Geprüft wird der lokale Release-Ordner und – falls
-                eingerichtet – die Cloud-Quelle.
+                Die öffentliche Update-Quelle ist voreingestellt; ein leeres Feld setzt sie auf die Voreinstellung zurück. „Für Cloud
+                vorbereiten“ legt unter <span className="n-mono">Dokumente/NeroEcosystem/Cloud-Updates</span> die neuesten Installer,
+                die <span className="n-mono">updates.json</span> und die Prüfsummen für eine eigene Cloud ab. Geprüft werden die
+                Cloud-Quelle und der lokale Release-Ordner.
               </div>
             </section>
 
@@ -662,6 +662,7 @@ export default function UpdatesPage({ ctx }: { ctx: LauncherCtx }) {
               <li>Rollback-Kandidaten sind frühere Installer im Release-Ordner und die Vorgängerversion aus der Cloud-Quelle (eine frühere Version je Programm). Der Launcher selbst nutzt seinen Installer als eigenes Update.</li>
               <li>„Alle aktualisieren“ aktualisiert die Programme, nicht den laufenden Launcher – dafür gibt es den separaten Launcher-Installer.</li>
               <li>Cloud-Pakete werden nur mit passender SHA-256-Prüfsumme aus der updates.json geladen und installiert. Downloads werden nicht fortgesetzt, wenn die Verbindung abbricht.</li>
+              <li>Die Installer sind nicht digital signiert. Windows SmartScreen oder Defender kann beim ersten Start warnen – „Weitere Informationen“ → „Trotzdem ausführen“ wählen. Die SHA-256-Prüfsumme wird vor jeder Installation geprüft.</li>
             </ul>
           </section>
         </>

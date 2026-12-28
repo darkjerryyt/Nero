@@ -13,6 +13,8 @@ const { createDiscoveryScanner } = require('./discovery-scan.cjs');
 const APP_SCAN = require('./app-scan.cjs');
 
 const isWin = process.platform === 'win32';
+/** Voreingestellte öffentliche Update-Quelle; im Update-Center änderbar. */
+const DEFAULT_UPDATE_URL = 'https://nero-update-portal-64gh6w.freebuff.site/updates.json';
 
 function ensureDir(dir) {
   try {
@@ -897,8 +899,8 @@ createNeroApp({
         notifications: cfg.notifications !== false,
         splash: cfg.splash !== false,
         startPage: ['home', 'apps', 'updates', 'discovery', 'projects', 'extras', 'backup'].includes(cfg.startPage) ? cfg.startPage : 'home',
-        updateCheck: ['manual', 'daily', 'weekly'].includes(u.check) ? u.check : 'manual',
-        updateSource: typeof u.source === 'string' ? u.source : '',
+        updateCheck: ['manual', 'daily', 'weekly'].includes(u.check) ? u.check : 'daily',
+        updateSource: typeof u.source === 'string' && u.source.trim() ? u.source.trim() : DEFAULT_UPDATE_URL,
         autoInstall: !!u.autoInstall,
         lastCheckedAt: typeof u.lastCheckedAt === 'number' ? u.lastCheckedAt : null,
         autoBackup: !!b.auto,
@@ -932,7 +934,7 @@ createNeroApp({
         if (src && !D.isAllowedUpdateUrl(src)) {
           return { ok: false, error: 'Bitte eine vollständige HTTPS-Adresse zu updates.json angeben.' };
         }
-        cfg.update.source = src;
+        cfg.update.source = src || DEFAULT_UPDATE_URL;
       }
       if (['manual', 'daily', 'weekly'].includes(p.updateCheck)) cfg.update.check = p.updateCheck;
       if (typeof p.autoInstall === 'boolean') cfg.update.autoInstall = p.autoInstall;
@@ -1017,7 +1019,8 @@ createNeroApp({
 
     function cloudSourceUrl() {
       const cfg = loadConfig();
-      return cfg.update && typeof cfg.update.source === 'string' ? cfg.update.source.trim() : '';
+      const src = cfg.update && typeof cfg.update.source === 'string' ? cfg.update.source.trim() : '';
+      return src || DEFAULT_UPDATE_URL;
     }
 
     function readCloudCache() {
@@ -1563,7 +1566,7 @@ createNeroApp({
       const p = payload || {};
       const cfg = loadConfig();
       cfg.update = cfg.update || {};
-      const schedule = ['manual', 'daily', 'weekly'].includes(cfg.update.check) ? cfg.update.check : 'manual';
+      const schedule = ['manual', 'daily', 'weekly'].includes(cfg.update.check) ? cfg.update.check : 'daily';
       const last = typeof cfg.update.lastCheckedAt === 'number' ? cfg.update.lastCheckedAt : 0;
       const interval = schedule === 'daily' ? 86400000 : schedule === 'weekly' ? 7 * 86400000 : 0;
       const due = p.force ? true : schedule === 'manual' ? false : !last || Date.now() - last >= interval;

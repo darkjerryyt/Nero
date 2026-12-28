@@ -5,12 +5,12 @@
   "title": "Nero Launcher",
   "hasApp": true,
   "hasRootChild": true,
-  "text": "NERO CREATIVE & PRODUCTIVITY ECOSYSTEM ÜBERSICHT Dashboard ÖKOSYSTEM Programme 7 PC-Erkennung Update-Center 3 NeroSwitch Projekte 1 Spiele & Programme 105 Backup SYSTEM Einstellungen J Jerry Alle Einstellungen Nero Launcher 2.0.3 · Windows Übersicht Programme, Projekte, Dateien oder Befehle suchen … K J NERO ECOSYSTEM 2.0 Hallo, Jerry. Deine Suite für Dokumente, Tabellen, Notizen, Präsentationen, ",
+  "text": "NERO CREATIVE & PRODUCTIVITY ECOSYSTEM ÜBERSICHT Dashboard ÖKOSYSTEM Programme 13 PC-Erkennung Update-Center 1 NeroSwitch Projekte 1 Spiele & Programme 105 Backup GAMING Gaming Suite 6 SYSTEM Einstellungen J Jerry Alle Einstellungen Nero Launcher 2.2.0 · Windows Übersicht Programme, Projekte, Dateien oder Befehle suchen … K J NERO ECOSYSTEM 2.0 Guten Abend, Jerry. Deine Suite für Dokumente, Tabell",
   "errors": [],
   "evalResult": {
     "ok": true,
-    "total": 60,
-    "passed": 60,
+    "total": 82,
+    "passed": 82,
     "failures": [],
     "checks": [
       {
@@ -27,6 +27,34 @@
       },
       {
         "name": "ui: Kommandosuche vorhanden",
+        "ok": true
+      },
+      {
+        "name": "ui: GAMING-Kategorie in Sidebar",
+        "ok": true
+      },
+      {
+        "name": "gaming: Seite gerendert",
+        "ok": true
+      },
+      {
+        "name": "gaming: 7 Programmkarten",
+        "ok": true
+      },
+      {
+        "name": "gaming: Systemstatus zeigt RAM aus Geräteinfo",
+        "ok": true
+      },
+      {
+        "name": "gaming: States IPC liefert Objekt",
+        "ok": true
+      },
+      {
+        "name": "gaming: Geräte IPC liefert Liste",
+        "ok": true
+      },
+      {
+        "name": "gaming: Info IPC (Launcher)",
         "ok": true
       },
       {
@@ -150,6 +178,34 @@
         "ok": true
       },
       {
+        "name": "discovery: Eintrag nerocontrol",
+        "ok": true
+      },
+      {
+        "name": "discovery: Eintrag neromonitor",
+        "ok": true
+      },
+      {
+        "name": "discovery: Eintrag neroping",
+        "ok": true
+      },
+      {
+        "name": "discovery: Eintrag neroinput",
+        "ok": true
+      },
+      {
+        "name": "discovery: Eintrag nerogamehub",
+        "ok": true
+      },
+      {
+        "name": "discovery: Eintrag nerostorage",
+        "ok": true
+      },
+      {
+        "name": "discovery: Eintrag neroreplay",
+        "ok": true
+      },
+      {
         "name": "discovery: Summary konsistent",
         "ok": true
       },
@@ -206,11 +262,43 @@
         "ok": true
       },
       {
-        "name": "update-center: 8 Einträge (Launcher + 7 Programme)",
+        "name": "update-center: 15 Einträge (Launcher + 7 Office + 7 Gaming)",
         "ok": true
       },
       {
         "name": "update-center: Launcher-Eintrag mit Selbstupdate",
+        "ok": true
+      },
+      {
+        "name": "update-center: Cloud-Quelle voreingestellt",
+        "ok": true
+      },
+      {
+        "name": "update-center: nerocontrol 1.1.0 + Installer + Prüfsumme",
+        "ok": true
+      },
+      {
+        "name": "update-center: neromonitor 1.0.0 + Installer + Prüfsumme",
+        "ok": true
+      },
+      {
+        "name": "update-center: neroping 1.0.0 + Installer + Prüfsumme",
+        "ok": true
+      },
+      {
+        "name": "update-center: neroinput 1.0.0 + Installer + Prüfsumme",
+        "ok": true
+      },
+      {
+        "name": "update-center: nerogamehub 1.0.0 + Installer + Prüfsumme",
+        "ok": true
+      },
+      {
+        "name": "update-center: nerostorage 1.0.0 + Installer + Prüfsumme",
+        "ok": true
+      },
+      {
+        "name": "update-center: neroreplay 1.0.0 + Installer + Prüfsumme",
         "ok": true
       },
       {
@@ -246,7 +334,7 @@
         "ok": true
       },
       {
-        "name": "run-self-update: 2.0.3 ist aktuell (kein Installer geöffnet)",
+        "name": "run-self-update: 2.2.0 ist aktuell (kein Installer geöffnet)",
         "ok": true
       },
       {
@@ -256,6 +344,10 @@
     ],
     "out": {
       "title": "Nero Launcher",
+      "gaming": {
+        "programCards": 7,
+        "deviceCount": 28
+      },
       "initialSettings": {
         "notifications": true,
         "splash": true,
@@ -263,7 +355,7 @@
         "updateCheck": "manual",
         "updateSource": "https://nero-update-portal-64gh6w.freebuff.site/updates.json",
         "autoInstall": false,
-        "lastCheckedAt": 1798459495846,
+        "lastCheckedAt": 1798482320451,
         "autoBackup": false,
         "backupDays": 7,
         "scanExtended": true,
@@ -274,25 +366,25 @@
         "platformLabel": "Windows",
         "cpuCount": 12,
         "disk": {
-          "free": 38974803968,
+          "free": 28545814528,
           "total": 999080062976
         }
       },
       "discovery": {
-        "durationMs": 4333,
+        "durationMs": 5718,
         "scanned": {
           "dirs": 0,
           "files": 0,
           "roots": []
         },
         "summary": {
-          "foundApps": 8,
-          "installedApps": 8,
+          "foundApps": 15,
+          "installedApps": 14,
           "missingApps": 0,
-          "duplicates": 0,
+          "duplicates": 1,
           "damaged": 0,
           "projects": 0,
-          "packages": 19,
+          "packages": 29,
           "unconfirmed": 0,
           "unknown": 0
         },
@@ -301,7 +393,7 @@
             "appId": "nerolauncher",
             "found": true,
             "installed": true,
-            "version": "2.0.3",
+            "version": "2.1.0",
             "sources": [
               "Registry",
               "Installationsordner",
@@ -313,7 +405,7 @@
             "appId": "nerotext",
             "found": true,
             "installed": true,
-            "version": "2.0.0",
+            "version": "2.0.3",
             "sources": [
               "Registry",
               "Installationsordner",
@@ -325,7 +417,7 @@
             "appId": "nerotabelle",
             "found": true,
             "installed": true,
-            "version": "2.0.0",
+            "version": "2.0.3",
             "sources": [
               "Registry",
               "Installationsordner",
@@ -349,7 +441,7 @@
             "appId": "neroslides",
             "found": true,
             "installed": true,
-            "version": "2.0.0",
+            "version": "2.0.3",
             "sources": [
               "Registry",
               "Installationsordner",
@@ -375,6 +467,8 @@
             "installed": true,
             "version": "0.3.1",
             "sources": [
+              "Installationsordner",
+              "Verknüpfung",
               "Installationspaket",
               "Release-Paket (portabel)"
             ]
@@ -390,49 +484,129 @@
               "Verknüpfung",
               "Installationspaket"
             ]
+          },
+          {
+            "appId": "nerocontrol",
+            "found": true,
+            "installed": true,
+            "version": "1.0.0",
+            "sources": [
+              "Registry",
+              "Installationsordner",
+              "Verknüpfung",
+              "Installationspaket"
+            ]
+          },
+          {
+            "appId": "neromonitor",
+            "found": true,
+            "installed": true,
+            "version": "1.0.0",
+            "sources": [
+              "Registry",
+              "Installationsordner",
+              "Verknüpfung",
+              "Installationspaket"
+            ]
+          },
+          {
+            "appId": "neroping",
+            "found": true,
+            "installed": true,
+            "version": "1.0.0",
+            "sources": [
+              "Registry",
+              "Installationsordner",
+              "Verknüpfung",
+              "Installationspaket"
+            ]
+          },
+          {
+            "appId": "neroinput",
+            "found": true,
+            "installed": true,
+            "version": "1.0.0",
+            "sources": [
+              "Registry",
+              "Installationsordner",
+              "Installationspaket"
+            ]
+          },
+          {
+            "appId": "nerogamehub",
+            "found": true,
+            "installed": true,
+            "version": "1.0.0",
+            "sources": [
+              "Registry",
+              "Installationsordner",
+              "Verknüpfung",
+              "Installationspaket"
+            ]
+          },
+          {
+            "appId": "nerostorage",
+            "found": true,
+            "installed": false,
+            "version": null,
+            "sources": [
+              "Installationspaket"
+            ]
+          },
+          {
+            "appId": "neroreplay",
+            "found": true,
+            "installed": true,
+            "version": "1.0.0",
+            "sources": [
+              "Registry",
+              "Installationsordner",
+              "Verknüpfung",
+              "Installationspaket"
+            ]
           }
         ],
-        "packages": 19,
+        "packages": 29,
         "unconfirmed": 0
       },
       "updateCenter": {
         "releaseDir": "C:\\Users\\darkj\\.config\\freebuff-desktop\\local-projects\\70d3ac5f-10b3-446b-817f-8d6c9d87ead5\\NeroEcosystem\\Releases\\Windows",
         "releaseDirExists": true,
         "checksumsAvailable": true,
-        "pendingUpdates": 3,
+        "pendingUpdates": 1,
         "installableCount": 1,
         "schedule": {
           "check": "manual",
           "autoInstall": false,
-          "lastCheckedAt": 1798459495846
+          "lastCheckedAt": 1798482320451
         },
         "apps": [
           {
             "appId": "nerolauncher",
             "state": "current",
-            "installedVersion": "2.0.3",
-            "latestVersion": "2.0.3",
-            "installerFile": "NeroLauncher-Setup-2.0.3.exe",
+            "installedVersion": "2.2.0",
+            "latestVersion": "2.2.0",
+            "installerFile": "NeroLauncher-Setup-2.2.0.exe",
             "checksumAvailable": true,
             "rollback": 0
           },
           {
             "appId": "nerotext",
-            "state": "update",
-            "installedVersion": "2.0.0",
+            "state": "current",
+            "installedVersion": "2.0.3",
             "latestVersion": "2.0.3",
             "installerFile": "NeroText-Setup-2.0.3.exe",
             "checksumAvailable": true,
-            "rollback": 1
+            "rollback": 2
           },
           {
             "appId": "nerotabelle",
-            "state": "update",
-            "installedVersion": "2.0.0",
+            "state": "current",
+            "installedVersion": "2.0.3",
             "latestVersion": "2.0.3",
             "installerFile": "NeroTabelle-Setup-2.0.3.exe",
             "checksumAvailable": true,
-            "rollback": 1
+            "rollback": 2
           },
           {
             "appId": "neronotizen",
@@ -445,12 +619,12 @@
           },
           {
             "appId": "neroslides",
-            "state": "update",
-            "installedVersion": "2.0.0",
+            "state": "current",
+            "installedVersion": "2.0.3",
             "latestVersion": "2.0.3",
             "installerFile": "NeroSlides-Setup-2.0.3.exe",
             "checksumAvailable": true,
-            "rollback": 1
+            "rollback": 2
           },
           {
             "appId": "neroedit",
@@ -463,8 +637,8 @@
           },
           {
             "appId": "nerocut",
-            "state": "install",
-            "installedVersion": null,
+            "state": "current",
+            "installedVersion": "0.3.1",
             "latestVersion": "0.3.1",
             "installerFile": "NeroCut-0.3.1-win-x64.exe",
             "checksumAvailable": true,
@@ -478,6 +652,69 @@
             "installerFile": "NeroPrint-Setup-1.1.0.exe",
             "checksumAvailable": true,
             "rollback": 0
+          },
+          {
+            "appId": "nerocontrol",
+            "state": "update",
+            "installedVersion": "1.0.0",
+            "latestVersion": "1.1.0",
+            "installerFile": "NeroControl-Setup-1.1.0.exe",
+            "checksumAvailable": true,
+            "rollback": 0
+          },
+          {
+            "appId": "neromonitor",
+            "state": "current",
+            "installedVersion": "1.0.0",
+            "latestVersion": "1.0.0",
+            "installerFile": "NeroMonitor-Setup-1.0.0.exe",
+            "checksumAvailable": true,
+            "rollback": 0
+          },
+          {
+            "appId": "neroping",
+            "state": "current",
+            "installedVersion": "1.0.0",
+            "latestVersion": "1.0.0",
+            "installerFile": "NeroPing-Setup-1.0.0.exe",
+            "checksumAvailable": true,
+            "rollback": 0
+          },
+          {
+            "appId": "neroinput",
+            "state": "current",
+            "installedVersion": "1.0.0",
+            "latestVersion": "1.0.0",
+            "installerFile": "NeroInput-Setup-1.0.0.exe",
+            "checksumAvailable": true,
+            "rollback": 0
+          },
+          {
+            "appId": "nerogamehub",
+            "state": "current",
+            "installedVersion": "1.0.0",
+            "latestVersion": "1.0.0",
+            "installerFile": "NeroGameHub-Setup-1.0.0.exe",
+            "checksumAvailable": true,
+            "rollback": 0
+          },
+          {
+            "appId": "nerostorage",
+            "state": "install",
+            "installedVersion": null,
+            "latestVersion": "1.0.0",
+            "installerFile": "NeroStorage-Setup-1.0.0.exe",
+            "checksumAvailable": true,
+            "rollback": 0
+          },
+          {
+            "appId": "neroreplay",
+            "state": "current",
+            "installedVersion": "1.0.0",
+            "latestVersion": "1.0.0",
+            "installerFile": "NeroReplay-Setup-1.0.0.exe",
+            "checksumAvailable": true,
+            "rollback": 0
           }
         ]
       },
@@ -489,7 +726,7 @@
       },
       "updateAll": {
         "skipped": true,
-        "reason": "3 Update(s) ausstehend"
+        "reason": "1 Update(s) ausstehend"
       }
     }
   }

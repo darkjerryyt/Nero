@@ -2,6 +2,15 @@
 
 Format angelehnt an „Keep a Changelog“. Die neuen Anwendungen folgen SemVer.
 
+## [Nero Launcher 2.2.0 / Update-Portal] – 2026-12-28
+
+### Geändert
+- **Update-Quelle voreingestellt:** `DEFAULT_UPDATE_URL = https://nero-update-portal-64gh6w.freebuff.site/updates.json`; leeres Feld setzt darauf zurück. Tägliche Updateprüfung ist Standard (automatische Installation bleibt aus).
+- **Cloud-Downloads für alle Programme:** Portal-Worker erlaubt jetzt auch die sieben Gaming-Programme (`APPS`-Liste), Portal-Seite und App-Metadaten ergänzt. In Produktion veröffentlicht: NeroLauncher 2.2.0 (Vorgänger 2.1.0) und alle 14 Programme (NeroControl 1.1.0, sechs Gaming-Programme 1.0.0, NeroText/NeroTabelle 2.0.3, NeroNotizen 2.0.0, NeroSlides 2.0.3, NeroEdit 1.0.0, NeroCut 0.3.1, NeroPrint 1.1.0) – insgesamt 15 Pakete mit SHA-256.
+- Launcher-Manifest: NeroControl 1.1.0 mit neuem Installer und Beschreibung; Versionshistorie für Launcher 2.2.0 und NeroControl 1.1.0.
+- **Windows-Warnungen:** Hinweise zu unsignierten Installern (SmartScreen/Defender) im Update-Center und auf der Portal-Seite; keine Signatur vorgetäuscht (Code-Signing-Zertifikat weiterhin nötig).
+- Tests: Launcher 58/58, Typprüfung grün, Launcher-Smoke 82/82; Portal-Worker-Tests 7/7; Upload/Download über die Vorschau mit passender SHA-256 geprüft, danach Produktion veröffentlicht.
+
 ## [NeroControl 1.1.0] – 2026-12-28
 
 ### Hinzugefügt

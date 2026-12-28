@@ -63,17 +63,26 @@
             den Installer hochladen. Die SHA-256-Prüfsumme wird im Browser berechnet und vom Launcher geprüft.
           </li>
           <li>
-            <strong>Quelle eintragen:</strong> Im Launcher <em>Update-Center → Cloud-Update-Quelle</em> die Adresse oben
-            einfügen und „Quelle speichern &amp; prüfen“ drücken.
+            <strong>Quelle:</strong> Im Nero Launcher ab 2.2.0 ist die Adresse oben voreingestellt. In älteren Versionen
+            unter <em>Update-Center → Cloud-Update-Quelle</em> die Adresse einmal einfügen und „Quelle speichern &amp; prüfen“
+            drücken.
           </li>
           <li>
-            <strong>Aktualisieren:</strong> Der Launcher lädt neue Pakete, prüft die Prüfsumme und installiert sie. Den
+            <strong>Herunterladen und aktualisieren:</strong> Im Update-Center oder unter Programme lassen sich fehlende
+            Programme und Updates direkt herunterladen; der Launcher prüft die SHA-256-Prüfsumme und installiert sie. Den
             Launcher selbst aktualisiert sein eigener Installer.
           </li>
         </ol>
+        <h2>Hinweis zu Windows-Warnungen</h2>
         <p class="muted small">
-          Ohne eingetragene Quelle bleibt der Launcher rein lokal. Diese Seite speichert nur Installer, Version,
-          Prüfsumme und Notizen. Rohdaten: <a href="/updates.json">/updates.json</a>
+          Die Installer sind <strong>nicht digital signiert</strong>. Windows SmartScreen oder Defender kann deshalb beim
+          ersten Start warnen („Windows hat den Start dieses Programms verhindert“ / „Unbekannter Herausgeber“). Wähle
+          „Weitere Informationen“ → „Trotzdem ausführen“. Jede Datei hat eine SHA-256-Prüfsumme, die vor der Installation
+          geprüft wird. Eine eigene digitale Signatur ist erst mit einem gekauften Code-Signing-Zertifikat möglich.
+        </p>
+        <p class="muted small">
+          Diese Seite speichert nur Installer, Version, Prüfsumme und Notizen. Rohdaten:
+          <a href="/updates.json">/updates.json</a>
         </p>
       </section>
     </main>

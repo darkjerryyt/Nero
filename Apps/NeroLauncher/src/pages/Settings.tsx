@@ -260,7 +260,7 @@ export default function SettingsPage({ ctx }: { ctx: LauncherCtx }) {
             <span>Automatische Updateprüfung</span>
             <select
               className="n-input"
-              value={config?.updateCheck || 'manual'}
+              value={config?.updateCheck || 'daily'}
               disabled={!host.isDesktop}
               onChange={(e) => void ctx.persistConfig({ updateCheck: e.target.value as 'manual' | 'daily' | 'weekly' })}
             >
@@ -273,7 +273,7 @@ export default function SettingsPage({ ctx }: { ctx: LauncherCtx }) {
             <input
               type="checkbox"
               checked={!!config?.autoInstall}
-              disabled={!host.isDesktop || (config?.updateCheck || 'manual') === 'manual'}
+              disabled={!host.isDesktop || (config?.updateCheck || 'daily') === 'manual'}
               onChange={(e) => void ctx.persistConfig({ autoInstall: e.target.checked })}
             />
             <span>
@@ -284,12 +284,11 @@ export default function SettingsPage({ ctx }: { ctx: LauncherCtx }) {
             </span>
           </label>
           <div className="n-small n-muted">
-            Letzte Prüfung: {config?.lastCheckedAt ? formatDate(config.lastCheckedAt) : 'noch nicht'} · Geprüft wird der lokale
-            Release-Ordner und – falls eingerichtet – die Cloud-Update-Quelle (im Update-Center einstellbar).
+            Letzte Prüfung: {config?.lastCheckedAt ? formatDate(config.lastCheckedAt) : 'noch nicht'} · Geprüft wird die Cloud-Update-Quelle (voreingestellt) und der lokale Release-Ordner. Die Quelle ist im Update-Center änderbar.
           </div>
           <div className="n-small n-muted">
             Cloud-Update-Quelle:{' '}
-            {config?.updateSource ? <span className="n-mono">{config.updateSource}</span> : 'nicht eingerichtet'}
+            {config?.updateSource ? <span className="n-mono">{config.updateSource}</span> : 'voreingestellt'}
           </div>
           <button type="button" className="n-btn sm" onClick={() => ctx.navigate('updates')}>
             Update-Center öffnen
@@ -532,7 +531,7 @@ export default function SettingsPage({ ctx }: { ctx: LauncherCtx }) {
               </div>
               <div>
                 <span className="meta-label">Launcher</span>
-                <span>Version {shortVersion(ctx.apps.find((a) => a.id === 'nerolauncher')?.version || '2.1.0')}</span>
+                <span>Version {shortVersion(ctx.apps.find((a) => a.id === 'nerolauncher')?.version || '2.2.0')}</span>
               </div>
             </div>
           ) : (

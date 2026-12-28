@@ -1,15 +1,16 @@
 # NERO GAMING SUITE – Release-Manifest
 
-Release: **NERO GAMING SUITE 1.0.0 / NERO ECOSYSTEM 2.1.0** · Datum: 28.12.2026
+Release: **NERO GAMING SUITE 1.0.0 / NERO ECOSYSTEM 2.1.0 + NeroControl 1.1.0 + Nero Launcher 2.2.0** · Datum: 28.12.2026
 
 ## Windows-Installer (NSIS x64, unsigniert)
 
 Alle Dateien liegen in `Releases/Windows/`. Prüfsummen: `Releases/SHA256SUMS.txt`
-(41 Einträge, Format `<sha256> *Windows/<Datei>` inkl. NeroControl 1.1.0).
+(42 Einträge, Format `<sha256> *Windows/<Datei>` inkl. NeroControl 1.1.0 und NeroLauncher 2.2.0).
 
 | App-ID | Programm | Version | Installer | Bytes | SHA-256 |
 | --- | --- | --- | --- | ---: | --- |
-| `nerolauncher` | Nero Launcher | 2.1.0 | `NeroLauncher-Setup-2.1.0.exe` | 102.124.390 | `2d7d51a0526fdef3fc3a4ae50a18e56d8525e8dc02d9020d329a50b57ec75780` |
+| `nerolauncher` | Nero Launcher | 2.2.0 | `NeroLauncher-Setup-2.2.0.exe` | 102.125.122 | `3bb1e51c2dc4b732a116411d1be1fae2ae723323bccc32d828524ac46c929cfd` |
+| `nerolauncher` (Rollback) | Nero Launcher | 2.1.0 | `NeroLauncher-Setup-2.1.0.exe` | 102.124.390 | `2d7d51a0526fdef3fc3a4ae50a18e56d8525e8dc02d9020d329a50b57ec75780` |
 | `nerocontrol` | NeroControl | 1.1.0 | `NeroControl-Setup-1.1.0.exe` | 102.016.101 | `c1f2d216068d1fbd6dd9eab39c937d9a9cbf97af6c7cebc146470ae5ea0e2e0d` |
 | `nerocontrol` (Rollback) | NeroControl | 1.0.0 | `NeroControl-Setup-1.0.0.exe` | 101.993.342 | `82b60099c154a643552478e40dc2f4dd2780c7775828b3b325de97667d9c8fcd` |
 | `neromonitor` | NeroMonitor | 1.0.0 | `NeroMonitor-Setup-1.0.0.exe` | 101.980.587 | `a5f7afbae62914a95823452782c7f046d2ed929a85e931efec369b3c6a2dac2e` |

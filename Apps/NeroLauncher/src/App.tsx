@@ -143,7 +143,7 @@ function Splash({ leaving, onDismiss }: { leaving: boolean; onDismiss: () => voi
         <div className="splash-bar">
           <span />
         </div>
-        <div className="splash-version">Launcher 2.1.0 · lokal · Cloud-Updates optional</div>
+        <div className="splash-version">Launcher 2.2.0 · lokal · Cloud-Updates voreingestellt</div>
       </div>
     </div>
   );
@@ -946,7 +946,7 @@ export default function App() {
   const pendingUpdates = updates?.pendingUpdates ?? 0;
   const platformLabel = host.isDesktop ? 'Windows' : host.isAndroid ? 'Android' : 'Web-Vorschau';
   const initials = (settings.userName.trim().charAt(0) || 'N').toUpperCase();
-  const launcherVersion = apps.find((a) => a.id === 'nerolauncher')?.version || '2.1.0';
+  const launcherVersion = apps.find((a) => a.id === 'nerolauncher')?.version || '2.2.0';
 
   const navGroups: { title: string; items: { id: PageId; label: string; icon: React.ReactNode; badge?: string | number; accent?: boolean }[] }[] = [
     {

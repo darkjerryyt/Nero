@@ -6,7 +6,7 @@ keine Abos, keine API-Schlüssel, keine Telemetrie.
 
 | Bestandteil | Version | Windows | Android | Art |
 | --- | --- | --- | --- | --- |
-| **Nero Launcher** | 2.1.0 (Android 2.0.0) | `NeroLauncher-Setup-2.1.0.exe` | `NeroLauncher-2.0.0-android.apk` | Zentrale Plattform: Dashboard, Programmseiten, PC-Erkennung, Update-Center, Backup, Spiele & Programme, NeroSwitch, **GAMING** |
+| **Nero Launcher** | 2.2.0 (Android 2.0.0) | `NeroLauncher-Setup-2.2.0.exe` | `NeroLauncher-2.0.0-android.apk` | Zentrale Plattform: Dashboard, Programmseiten, PC-Erkennung, Update-Center (Cloud-Quelle voreingestellt), Backup, Spiele & Programme, NeroSwitch, **GAMING** |
 | **NeroText** | 2.0.3 (Android 2.0.0) | `NeroText-Setup-2.0.3.exe` | `NeroText-2.0.0-android.apk` | Textverarbeitung: Abschnitte, wissenschaftliche Dokumente, Serienbrief, DOCX/ODT/RTF/PDF |
 | **NeroTabelle** | 2.0.3 (Android 2.0.0) | `NeroTabelle-Setup-2.0.3.exe` | `NeroTabelle-2.0.0-android.apk` | Tabellenkalkulation: 100+ Funktionen, dynamische Arrays, Analyse, Diagramme, XLSX/ODS |
 | **NeroNotizen** | 2.0.0 | `NeroNotizen-Setup-2.0.0.exe` | `NeroNotizen-2.0.0-android.apk` | Digitales Notizbuch: Aufgaben, Lernkarten, Wiki-Links, Papierkorb, Schutz, Zeichnen |
@@ -30,6 +30,13 @@ Seite werden neue Installer hochgeladen und `updates.json` bereitgestellt; der L
 über die Adresse `<Website>/updates.json` (Update-Center → Cloud-Update-Quelle). Live-Seite:
 `https://nero-update-portal-64gh6w.freebuff.site`, Vorschau: `https://nero-update-portal-64gh6w-preview.freebuff.site`.
 Details in `UpdatePortal/README.md`.
+
+## Nero Launcher 2.2.0 und Update-Portal (28.12.2026)
+
+- **Update-Quelle voreingestellt:** Der Launcher nutzt ohne eigene Einstellung `https://nero-update-portal-64gh6w.freebuff.site/updates.json`; die tägliche Updateprüfung ist voreingestellt (automatische Installation bleibt aus). Die Quelle ist im Update-Center änderbar.
+- **Cloud-Downloads für alle Programme:** Das Update-Portal führt jetzt auch die sieben Gaming-Programme und Nero Launcher 2.2.0; alle 15 aktuellen Installer sind in Produktion veröffentlicht (Launcher 2.1.0 bleibt als Vorgängerversion). Damit lassen sich fehlende Programme im Launcher herunterladen und installieren.
+- **NeroControl 1.1.0** ist im Launcher-Manifest eingetragen.
+- **Windows-Warnungen:** Die Installer bleiben unsigniert (kein Code-Signing-Zertifikat vorhanden). Portal-Seite und Update-Center erklären SmartScreen/Defender-Hinweise und den Weg „Weitere Informationen → Trotzdem ausführen“; jede Datei wird per SHA-256 geprüft.
 
 ## NeroControl 1.1.0 (28.12.2026)
 
@@ -90,7 +97,7 @@ Details in `UpdatePortal/README.md`.
 
 ## Schnellstart (Windows)
 
-1. `Releases/Windows/NeroLauncher-Setup-2.1.0.exe` installieren und starten.
+1. `Releases/Windows/NeroLauncher-Setup-2.2.0.exe` installieren und starten.
 2. Beim ersten Start **PC-Erkennung** öffnen und „Scan starten“. Der Schnellscan prüft
    Windows-Installationsinformationen, bekannte Installationsordner, Desktop-/Startmenü-Verknüpfungen
    und den Release-Ordner. Ein erweiterter Laufwerksscan ist optional.
@@ -158,15 +165,16 @@ ursprünglichen Orten. NeroEdit bleibt auf dem Stand 1.0.0.
 - **Automatisierte Tests (28.12.2026, Stand 2.1.0 / Gaming 1.0.0 / NeroControl 1.1.0):** 552 Vitest-Tests in 39 Dateien
   (NeroText 65, NeroTabelle 78, NeroNotizen 72, NeroSlides 86, NeroEdit 67, NeroLauncher 58,
   NeroControl 32, NeroMonitor 11, NeroPing 22, NeroInput 18, NeroGameHub 14, NeroStorage 13,
-  NeroReplay 16), alle bestanden. Typprüfung aller Gaming-Programme und des Launchers grün.
+  NeroReplay 16), alle bestanden. Typprüfung aller Gaming-Programme und des Launchers grün;
+  Launcher-Smoke 82/82 (Cloud-Quelle voreingestellt, Manifest 2.2.0/NeroControl 1.1.0).
   Zusätzlich für NeroControl 1.1.0: Helfer/XInput-Prüfung 10/10 und Electron-Smoke 20/20 (Entwicklung und verpackt);
   die Drift-Korrektur in einem externen Spiel ist nicht nachgewiesen (kein realer Controller auf dem Test-PC).
 - **Builds:** Windows-Installer (NSIS, x64, unsigniert) für alle sieben Gaming-Programme 1.0.0,
-  **NeroControl 1.1.0** und NeroLauncher 2.1.0 gebaut; die Office-Installer bleiben 2.0.3 (NeroNotizen 2.0.0, NeroEdit 1.0.0,
-  NeroCut 0.3.1, NeroPrint 1.1.0). SHA-256 in `Releases/SHA256SUMS.txt` (41 Einträge).
+  **NeroControl 1.1.0** und **NeroLauncher 2.2.0** gebaut; die Office-Installer bleiben 2.0.3 (NeroNotizen 2.0.0, NeroEdit 1.0.0,
+  NeroCut 0.3.1, NeroPrint 1.1.0). SHA-256 in `Releases/SHA256SUMS.txt` (42 Einträge).
   Android-APKs bleiben unverändert auf 2.0.0; keine Gaming-APKs gebaut.
 - **Starttests/Installation:** Gaming-Apps verpackt und installiert ohne JavaScript-Fehler; Launcher
-  2.1.0 verpackt und installiert mit 81/81 Smoke-Prüfungen (Gaming-Seite mit 7 Programmkarten
+  2.2.0 verpackt mit 82/82 Smoke-Prüfungen (Cloud-Quelle voreingestellt, Manifest mit NeroControl 1.1.0; Gaming-Seite mit 7 Programmkarten
   inkl. RAM-Anzeige, Gaming-IPC, Update-Center 15 Einträge). Alle acht Installer still installiert (Produktversionen
   1.0.0.0/2.1.0.0); Deinstallation und Neuinstallation von NeroStorage geprüft. Launcher 2.1.0 im
   Portal Production veröffentlicht und Download geprüft (200, Größe/SHA-256 stimmen).

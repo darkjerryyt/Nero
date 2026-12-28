@@ -34,6 +34,13 @@ const APPS = {
   neroedit: 'NeroEdit',
   nerocut: 'NeroCut',
   neroprint: 'NeroPrint',
+  nerocontrol: 'NeroControl',
+  neromonitor: 'NeroMonitor',
+  neroping: 'NeroPing',
+  neroinput: 'NeroInput',
+  nerogamehub: 'NeroGameHub',
+  nerostorage: 'NeroStorage',
+  neroreplay: 'NeroReplay',
 };
 
 const STATE_KEY = 'portal.json';
