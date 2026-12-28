@@ -4,7 +4,7 @@ const fsp = fs.promises;
 const path = require('path');
 const os = require('os');
 const crypto = require('crypto');
-const { spawn, spawnSync } = require('child_process');
+const { execFile, spawn, spawnSync } = require('child_process');
 const { createNeroApp } = require('./nero-main.cjs');
 const MANIFEST = require('./apps.cjs');
 const D = require('./discovery.cjs');
@@ -101,6 +101,18 @@ createNeroApp({
 
     /* ---------------- Windows-Abfragen ---------------- */
 
+    /* Kurzzeit-Caches für teure Abfragen (PowerShell, Verzeichnisgrößen, Cloud-Datei).
+       Ohne sie startet die Statusabfrage alle paar Sekunden mehrere PowerShell-Prozesse,
+       läuft Installationsordner komplett durch und liest die Cloud-Datei mehrfach –
+       das lässt die Oberfläche beim Scrollen und bei Updates stocken. */
+    const CACHE_TTL = { registry: 30000, processes: 1500, cloud: 1500 };
+    const DIR_SIZE_TTL = 60 * 1000;
+    let registryCache = { at: 0, value: null };
+    let processCache = { at: 0, value: null };
+    let cloudCache = { at: 0, url: '', value: null };
+    const exeVersionCache = new Map();
+    const dirSizeCache = new Map();
+
     function powershell(script, timeout = 20000) {
       const r = powershellFull(script, timeout);
       return r.stdout;
@@ -120,7 +132,25 @@ createNeroApp({
       }
     }
 
+    /** Führt ein Programm asynchron aus (blockiert den Hauptprozess nicht). */
+    function runFileAsync(file, args, timeout = 10000) {
+      return new Promise((resolve) => {
+        try {
+          execFile(
+            file,
+            args,
+            { encoding: 'utf8', windowsHide: true, timeout, maxBuffer: 8 * 1024 * 1024 },
+            (err, stdout) => resolve({ error: err || null, stdout: String(stdout || '') }),
+          );
+        } catch (e) {
+          resolve({ error: e, stdout: '' });
+        }
+      });
+    }
+
     function registryEntries() {
+      const now = Date.now();
+      if (registryCache.value && now - registryCache.at < CACHE_TTL.registry) return registryCache.value;
       const script =
         "$ErrorActionPreference='SilentlyContinue'; " +
         "$p=@('HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\*'," +
@@ -129,27 +159,110 @@ createNeroApp({
         "Get-ItemProperty $p | Where-Object { $_.DisplayName -like 'Nero*' } | " +
         'Select-Object DisplayName,DisplayVersion,InstallLocation,DisplayIcon,UninstallString | ConvertTo-Json -Compress';
       const out = powershell(script);
-      if (!out) return [];
-      try {
-        const parsed = JSON.parse(out);
-        return Array.isArray(parsed) ? parsed : [parsed];
-      } catch {
-        return [];
+      let value = [];
+      if (out) {
+        try {
+          const parsed = JSON.parse(out);
+          value = Array.isArray(parsed) ? parsed : [parsed];
+        } catch {
+          value = [];
+        }
       }
+      registryCache = { at: Date.now(), value };
+      return value;
     }
 
     const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+    const TASKLIST_NO_WINDOW = /^(|n\/a|n\/v|nicht zutreffend|not applicable|olemainthreadwndname)$/i;
+
+    /** Zerlegt eine CSV-Zeile von tasklist (Anführungszeichen, doppelte Anführungszeichen). */
+    function parseTasklistCsv(out) {
+      const rows = [];
+      for (const line of String(out || '').split(/\r?\n/)) {
+        const trimmed = line.trim();
+        if (!trimmed) continue;
+        const fields = [];
+        let cur = '';
+        let quoted = false;
+        for (let i = 0; i < trimmed.length; i++) {
+          const ch = trimmed[i];
+          if (quoted) {
+            if (ch === '"') {
+              if (trimmed[i + 1] === '"') {
+                cur += '"';
+                i += 1;
+              } else {
+                quoted = false;
+              }
+            } else {
+              cur += ch;
+            }
+          } else if (ch === '"') {
+            quoted = true;
+          } else if (ch === ',') {
+            fields.push(cur);
+            cur = '';
+          } else {
+            cur += ch;
+          }
+        }
+        fields.push(cur);
+        rows.push(fields);
+      }
+      return rows;
+    }
 
     /**
      * Liest laufende Nero*-Prozesse. `names` enthält alle Prozessnamen, `windowed` zusätzlich die
      * Namen von Prozessen mit sichtbarem Hauptfenster (z. B. der Electron-Hauptprozess einer
      * portablen App, während der Entpack-Stub selbst kein Fenster hat).
+     * Nutzt tasklist (nativ, schnell) statt PowerShell, damit die Oberfläche nicht stockt.
      */
     function runningProcessInfo() {
+      const now = Date.now();
+      if (processCache.value && now - processCache.at < CACHE_TTL.processes) return processCache.value;
       const names = new Set();
       const windowed = new Set();
-      if (!isWin) return { names, windowed };
-      // PowerShell statt tasklist: funktioniert auch zuverlässig in der verpackten App.
+      if (!isWin) {
+        const empty = { names, windowed };
+        processCache = { at: now, value: empty };
+        return empty;
+      }
+      const list = spawnSync('tasklist', ['/FI', 'IMAGENAME eq Nero*', '/FO', 'CSV', '/NH'], {
+        encoding: 'utf8',
+        windowsHide: true,
+        timeout: 8000,
+      });
+      if (!list.error) {
+        const images = new Map();
+        for (const f of parseTasklistCsv(list.stdout)) {
+          const image = (f[0] || '').trim();
+          if (!/^nero.*\.exe$/i.test(image)) continue;
+          const lower = image.toLowerCase();
+          names.add(lower);
+          if (!images.has(lower)) images.set(lower, image);
+        }
+        for (const [lower, image] of images) {
+          const detail = spawnSync('tasklist', ['/V', '/FI', `IMAGENAME eq ${image}`, '/FO', 'CSV', '/NH'], {
+            encoding: 'utf8',
+            windowsHide: true,
+            timeout: 8000,
+          });
+          if (detail.error) continue;
+          for (const f of parseTasklistCsv(detail.stdout)) {
+            const title = (f[8] || '').trim();
+            if (!TASKLIST_NO_WINDOW.test(title)) {
+              windowed.add(lower);
+              break;
+            }
+          }
+        }
+        const info = { names, windowed };
+        processCache = { at: Date.now(), value: info };
+        return info;
+      }
+      // Fallback, falls tasklist nicht verfügbar ist.
       const out = powershell(
         "Get-Process | Where-Object { $_.ProcessName -like 'Nero*' } | ForEach-Object { $_.ProcessName + '|' + $(if ($_.MainWindowHandle -ne 0) { '1' } else { '0' }) }",
         10000,
@@ -161,7 +274,76 @@ createNeroApp({
         names.add(n);
         if (m[2] === '1') windowed.add(n);
       }
+      const info = { names, windowed };
+      processCache = { at: Date.now(), value: info };
+      return info;
+    }
+
+    let runningInfoAsyncPending = null;
+
+    /** Wie runningProcessInfo(), aber asynchron (tasklist per execFile) – für die regelmäßige Aktualisierung. */
+    async function runningProcessInfoAsync() {
+      const names = new Set();
+      const windowed = new Set();
+      if (!isWin) return { names, windowed };
+      const list = await runFileAsync('tasklist', ['/FI', 'IMAGENAME eq Nero*', '/FO', 'CSV', '/NH'], 8000);
+      if (!list.error) {
+        const images = new Map();
+        for (const f of parseTasklistCsv(list.stdout)) {
+          const image = (f[0] || '').trim();
+          if (!/^nero.*\.exe$/i.test(image)) continue;
+          const lower = image.toLowerCase();
+          names.add(lower);
+          if (!images.has(lower)) images.set(lower, image);
+        }
+        for (const [lower, image] of images) {
+          const detail = await runFileAsync('tasklist', ['/V', '/FI', `IMAGENAME eq ${image}`, '/FO', 'CSV', '/NH'], 8000);
+          if (detail.error) continue;
+          for (const f of parseTasklistCsv(detail.stdout)) {
+            const title = (f[8] || '').trim();
+            if (!TASKLIST_NO_WINDOW.test(title)) {
+              windowed.add(lower);
+              break;
+            }
+          }
+        }
+        return { names, windowed };
+      }
+      const out = await runFileAsync(
+        'powershell.exe',
+        [
+          '-NoProfile',
+          '-ExecutionPolicy',
+          'Bypass',
+          '-Command',
+          "Get-Process | Where-Object { $_.ProcessName -like 'Nero*' } | ForEach-Object { $_.ProcessName + '|' + $(if ($_.MainWindowHandle -ne 0) { '1' } else { '0' }) }",
+        ],
+        10000,
+      );
+      for (const line of out.stdout.split(/\r?\n/)) {
+        const m = /^([^|]+)\|([01])$/.exec(line.trim());
+        if (!m) continue;
+        const n = m[1].trim().toLowerCase() + '.exe';
+        names.add(n);
+        if (m[2] === '1') windowed.add(n);
+      }
       return { names, windowed };
+    }
+
+    /** Stellt sicher, dass die Prozessliste frisch ist, ohne den Hauptprozess zu blockieren. */
+    async function ensureRunningProcessInfo() {
+      if (processCache.value && Date.now() - processCache.at < CACHE_TTL.processes) return processCache.value;
+      if (!runningInfoAsyncPending) {
+        runningInfoAsyncPending = runningProcessInfoAsync()
+          .then((info) => {
+            processCache = { at: Date.now(), value: info };
+            return info;
+          })
+          .finally(() => {
+            runningInfoAsyncPending = null;
+          });
+      }
+      return runningInfoAsyncPending;
     }
 
     /**
@@ -238,17 +420,31 @@ createNeroApp({
     }
 
     function exeVersion(exePath) {
+      let key = exePath;
+      try {
+        const st = fs.statSync(exePath);
+        key = `${exePath}|${st.size}|${st.mtimeMs}`;
+        if (exeVersionCache.has(key)) return exeVersionCache.get(key);
+      } catch {
+        /* Datei nicht lesbar: normale Abfrage versuchen */
+      }
       const out = powershell(
         `$ErrorActionPreference='SilentlyContinue'; (Get-Item -LiteralPath ${psQuote(exePath)}).VersionInfo.ProductVersion`,
         8000,
       );
-      return out ? out.split(/\r?\n/)[0].trim() || null : null;
+      const version = out ? out.split(/\r?\n/)[0].trim() || null : null;
+      if (exeVersionCache.size > 80) exeVersionCache.clear();
+      exeVersionCache.set(key, version);
+      return version;
     }
 
     function dirSize(dir, limit = 40000) {
       let total = 0;
       let count = 0;
       if (!dir) return 0;
+      const now = Date.now();
+      const cached = dirSizeCache.get(dir);
+      if (cached && now - cached.at < DIR_SIZE_TTL) return cached.value;
       const stack = [dir];
       while (stack.length && count < limit) {
         const cur = stack.pop();
@@ -271,6 +467,8 @@ createNeroApp({
           }
         }
       }
+      if (dirSizeCache.size > 80) dirSizeCache.clear();
+      dirSizeCache.set(dir, { at: Date.now(), value: total });
       return total;
     }
 
@@ -426,6 +624,10 @@ createNeroApp({
 
     function invalidate() {
       cache = { at: 0, value: null };
+      registryCache = { at: 0, value: null };
+      processCache = { at: 0, value: null };
+      exeVersionCache.clear();
+      dirSizeCache.clear();
     }
 
     function getStatus(force = false) {
@@ -462,12 +664,13 @@ createNeroApp({
 
     /* ---------------- IPC-Handler ---------------- */
 
-    ipcMain.handle('nero:launcher:list', () => {
-      const status = getStatus(true);
+    ipcMain.handle('nero:launcher:list', async () => {
+      const [, extras] = await Promise.all([ensureRunningProcessInfo(), extrasWithStatusAsync()]);
+      const status = getStatus(false);
       return {
         ...status,
         backups: listBackups(),
-        extras: extrasWithStatus(),
+        extras,
         launcherSettings: launcherSettings(),
         checksumsAvailable: Object.keys(readChecksums()).length > 0,
       };
@@ -1135,21 +1338,27 @@ createNeroApp({
       } catch {
         /* Cache ist optional */
       }
+      cloudCache = { at: 0, url: '', value: null };
     }
 
     function cloudState() {
       const url = cloudSourceUrl();
+      const now = Date.now();
+      if (cloudCache.value && cloudCache.url === url && now - cloudCache.at < CACHE_TTL.cloud) return cloudCache.value;
       const empty = { configured: !!url, url, fetchedAt: null, generatedAt: null, error: null, apps: [] };
-      if (!url) return empty;
-      const cache = readCloudCache();
-      if (!cache || cache.url !== url) return empty;
-      return {
-        ...empty,
-        fetchedAt: typeof cache.fetchedAt === 'number' ? cache.fetchedAt : null,
-        generatedAt: typeof cache.generatedAt === 'number' ? cache.generatedAt : null,
-        error: typeof cache.error === 'string' ? cache.error : null,
-        apps: Array.isArray(cache.apps) ? cache.apps : [],
-      };
+      let value = empty;
+      const cache = url ? readCloudCache() : null;
+      if (cache && cache.url === url) {
+        value = {
+          ...empty,
+          fetchedAt: typeof cache.fetchedAt === 'number' ? cache.fetchedAt : null,
+          generatedAt: typeof cache.generatedAt === 'number' ? cache.generatedAt : null,
+          error: typeof cache.error === 'string' ? cache.error : null,
+          apps: Array.isArray(cache.apps) ? cache.apps : [],
+        };
+      }
+      cloudCache = { at: Date.now(), url, value };
+      return value;
     }
 
     /** Lädt updates.json von der eingetragenen Cloud-Adresse und merkt sich das Ergebnis. */
@@ -1252,17 +1461,24 @@ createNeroApp({
       });
     }
 
-    /** Meldet Download-Fortschritt an das Fenster, das die Aktion gestartet hat. */
+    /** Meldet Download-Fortschritt an das Fenster, das die Aktion gestartet hat (höchstens ~8-mal pro Sekunde). */
     function progressSender(ev, appId) {
+      let lastAt = 0;
+      let lastPhase = '';
+      let lastReceived = -1;
       return (p) => {
         try {
+          const phase = p && p.phase === 'install' ? 'install' : 'download';
+          const received = Number(p && p.received) || 0;
+          const total = p && p.total != null ? Number(p.total) || null : null;
+          const now = Date.now();
+          const finished = total != null && received >= total;
+          if (phase === lastPhase && !finished && lastReceived >= 0 && now - lastAt < 120) return;
+          lastAt = now;
+          lastPhase = phase;
+          lastReceived = received;
           if (ev && ev.sender && !ev.sender.isDestroyed()) {
-            ev.sender.send('nero:launcher:update-progress', {
-              appId,
-              phase: p && p.phase === 'install' ? 'install' : 'download',
-              received: Number(p && p.received) || 0,
-              total: p && p.total != null ? Number(p.total) || null : null,
-            });
+            ev.sender.send('nero:launcher:update-progress', { appId, phase, received, total });
           }
         } catch {
           /* Fortschritt ist optional */
@@ -2158,12 +2374,71 @@ createNeroApp({
       return null;
     }
 
-    function extrasWithStatus() {
-      const items = loadExtras();
-      const exeNames = items.filter((i) => /\.exe$/i.test(i.path)).map((i) => safeProcName(i.path)).filter(Boolean);
-      const running = runningNamesOf(exeNames);
-      const hasSteam = items.some((i) => i.steamAppId && i.installDir);
-      const procs = hasSteam ? processPaths() : [];
+    let extraNamesCache = { at: 0, set: new Set() };
+    let extraNamesPending = null;
+    let extraPathsCache = { at: 0, list: [] };
+    let extraPathsPending = null;
+
+    /** Alle laufenden Prozessnamen (ohne .exe) über tasklist – asynchron und kurz gecacht. */
+    async function allRunningNamesAsync() {
+      if (extraNamesCache.at && Date.now() - extraNamesCache.at < 1500) return extraNamesCache.set;
+      if (!extraNamesPending) {
+        extraNamesPending = runFileAsync('tasklist', ['/FO', 'CSV', '/NH'], 8000)
+          .then((r) => {
+            if (r.error) return extraNamesCache.set;
+            const set = new Set();
+            for (const f of parseTasklistCsv(r.stdout)) {
+              const image = (f[0] || '').trim().toLowerCase();
+              if (!/\.exe$/.test(image)) continue;
+              set.add(image.replace(/\.exe$/, ''));
+            }
+            extraNamesCache = { at: Date.now(), set };
+            return set;
+          })
+          .finally(() => {
+            extraNamesPending = null;
+          });
+      }
+      return extraNamesPending;
+    }
+
+    /** Alle laufenden Prozesse mit Pfad (für Steam-Spiele) – asynchron, 10 s gecacht. */
+    async function processPathsAsync() {
+      if (extraPathsCache.at && Date.now() - extraPathsCache.at < 10000) return extraPathsCache.list;
+      if (!extraPathsPending) {
+        extraPathsPending = runFileAsync(
+          'powershell.exe',
+          [
+            '-NoProfile',
+            '-ExecutionPolicy',
+            'Bypass',
+            '-Command',
+            "Get-Process -ErrorAction SilentlyContinue | ForEach-Object { $p=$null; try { $p=$_.Path } catch {}; if($p){ $_.ProcessName + '|' + $p } }",
+          ],
+          10000,
+        )
+          .then((r) => {
+            if (r.error) return extraPathsCache.list;
+            const list = [];
+            for (const line of r.stdout.split(/\r?\n/)) {
+              const i = line.indexOf('|');
+              if (i <= 0) continue;
+              const name = line.slice(0, i).trim();
+              const exe = normDir(line.slice(i + 1));
+              if (name && exe) list.push({ name, path: exe });
+            }
+            extraPathsCache = { at: Date.now(), list };
+            return list;
+          })
+          .finally(() => {
+            extraPathsPending = null;
+          });
+      }
+      return extraPathsPending;
+    }
+
+    /** Gemeinsame Statusberechnung für Spiele/Programme. */
+    function buildExtrasStatus(items, running, procs) {
       return items
         .map((it) => {
           let exists = false;
@@ -2192,12 +2467,31 @@ createNeroApp({
         );
     }
 
+    function extrasWithStatus() {
+      const items = loadExtras();
+      const exeNames = items.filter((i) => /\.exe$/i.test(i.path)).map((i) => safeProcName(i.path)).filter(Boolean);
+      const running = runningNamesOf(exeNames);
+      const hasSteam = items.some((i) => i.steamAppId && i.installDir);
+      const procs = hasSteam ? processPaths() : [];
+      return buildExtrasStatus(items, running, procs);
+    }
+
+    async function extrasWithStatusAsync() {
+      const items = loadExtras();
+      const hasSteam = items.some((i) => i.steamAppId && i.installDir);
+      const [running, procs] = await Promise.all([
+        allRunningNamesAsync(),
+        hasSteam ? processPathsAsync() : Promise.resolve([]),
+      ]);
+      return buildExtrasStatus(items, running, procs);
+    }
+
     function guessKind(filePath) {
       const p = String(filePath || '').toLowerCase();
       return /steam|epic games|gog|game|spiel|ubisoft|battle\.net|riot/.test(p) ? 'game' : 'program';
     }
 
-    ipcMain.handle('nero:launcher:extras-list', () => ({ items: extrasWithStatus(), file: extrasFile() }));
+    ipcMain.handle('nero:launcher:extras-list', async () => ({ items: await extrasWithStatusAsync(), file: extrasFile() }));
 
     ipcMain.handle('nero:launcher:extras-pick', async () => {
       const res = await dialog.showOpenDialog({

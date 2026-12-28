@@ -243,6 +243,11 @@ export default function App() {
   const splashDone = useRef(false);
   const startPageApplied = useRef(false);
   const autoCheckStarted = useRef(false);
+  const lastStatusSig = useRef('');
+  const lastRecentsSig = useRef('');
+  const lastConfigSig = useRef('');
+  const lastDeviceSig = useRef('');
+  const lastDeviceAt = useRef(0);
 
   const toast = useCallback((message: string, kind: ToastKind = 'ok') => {
     const id = toastSeq.current++;
@@ -255,10 +260,33 @@ export default function App() {
   const refresh = useCallback(async () => {
     try {
       const [st, rc, dev] = await Promise.all([api.loadStatus(), getRecents(), api.loadDeviceInfo()]);
-      setStatus(st);
-      setRecents(rc);
-      if (st.launcherSettings) setConfig(st.launcherSettings);
-      if (dev) setDevice(dev);
+      // Nur neu zeichnen, wenn sich etwas geändert hat – sonst stockt die Oberfläche bei jedem Abruf.
+      const statusSig = JSON.stringify(st);
+      if (statusSig !== lastStatusSig.current) {
+        lastStatusSig.current = statusSig;
+        setStatus(st);
+      }
+      const recentsSig = JSON.stringify(rc);
+      if (recentsSig !== lastRecentsSig.current) {
+        lastRecentsSig.current = recentsSig;
+        setRecents(rc);
+      }
+      if (st.launcherSettings) {
+        const configSig = JSON.stringify(st.launcherSettings);
+        if (configSig !== lastConfigSig.current) {
+          lastConfigSig.current = configSig;
+          setConfig(st.launcherSettings);
+        }
+      }
+      if (dev) {
+        // Freier RAM und Laufzeit ändern sich ständig; die übrigen Werte reichen alle 30 s.
+        const deviceSig = JSON.stringify({ ...dev, freeMem: 0, uptime: 0 });
+        if (deviceSig !== lastDeviceSig.current || Date.now() - lastDeviceAt.current > 30000) {
+          lastDeviceSig.current = deviceSig;
+          lastDeviceAt.current = Date.now();
+          setDevice(dev);
+        }
+      }
     } catch (e) {
       log.error('Status konnte nicht geladen werden', e);
     }
@@ -275,9 +303,17 @@ export default function App() {
     void refresh();
     if (host.isDesktop) void refreshUpdates();
     const timer = setInterval(() => {
-      if (host.isDesktop) void refresh();
-    }, 5000);
-    return () => clearInterval(timer);
+      // Im Hintergrund (z. B. während eines Spiels) nicht ständig nachfragen.
+      if (host.isDesktop && !document.hidden) void refresh();
+    }, 5600);
+    const onVisible = () => {
+      if (host.isDesktop && !document.hidden) void refresh();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
   }, [refresh, refreshUpdates]);
 
   // Dateisuche (nur Desktop) mit kurzer Verzögerung
