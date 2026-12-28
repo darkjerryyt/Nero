@@ -279,7 +279,8 @@ async function publish() {
     const pub = await httpsJson('PATCH', `/repos/${REPO}`, token, { private: false });
     if (pub.status !== 200 || pub.data.private) throw new Error(`Repository konnte nicht öffentlich gestellt werden: HTTP ${pub.status} ${JSON.stringify(pub.data)}`);
   }
-  if (!repoRes.data.size) throw new Error('Repository ist leer – zuerst den Branch main pushen.');
+  const branch = await httpsJson('GET', `/repos/${REPO}/branches/main`, token);
+  if (branch.status !== 200) throw new Error(`Branch main nicht gefunden (HTTP ${branch.status}) – zuerst nach GitHub pushen.`);
 
   let rel = await httpsJson('GET', `/repos/${REPO}/releases/tags/${TAG}`, token);
   if (rel.status === 404) {
