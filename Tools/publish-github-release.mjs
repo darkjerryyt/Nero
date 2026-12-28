@@ -307,24 +307,24 @@ async function publish() {
     const stat = fs.statSync(filePath);
     const sha = await sha256File(filePath);
     const uploadUrl = release.upload_url.replace('{?name,label}', '');
-    for (let attempt = 1; attempt <= 5; attempt++) {
-      // Vor jedem Versuch frisch prüfen: abgebrochene "starter"-Assets oder Reste eines
-      // Verbindungsabbruchs löschen, sonst antwortet GitHub mit 422 already_exists.
-      const assets = await listAssets(token, release.id);
-      const old = assets.find((a) => a.name === name);
-      if (old) {
-        const oldDigest = String(old.digest || '').toLowerCase();
-        const same = old.state === 'uploaded' && old.size === stat.size && (!oldDigest || oldDigest === `sha256:${sha}`);
-        if (same) {
-          console.log(`  = ${name} unverändert`);
-          return;
-        }
-        const del = await httpsJson('DELETE', `/repos/${REPO}/releases/assets/${old.id}`, token);
-        if (del.status !== 204 && del.status !== 404) throw new Error(`Altes Asset ${name} konnte nicht gelöscht werden: HTTP ${del.status}`);
-        await sleep(1500);
-        continue;
-      }
+    for (let attempt = 1; attempt <= 8; attempt++) {
       try {
+        // Vor jedem Versuch frisch prüfen: abgebrochene "starter"-Assets oder Reste eines
+        // Verbindungsabbruchs löschen, sonst antwortet GitHub mit 422 already_exists.
+        const assets = await listAssets(token, release.id);
+        const old = assets.find((a) => a.name === name);
+        if (old) {
+          const oldDigest = String(old.digest || '').toLowerCase();
+          const same = old.state === 'uploaded' && old.size === stat.size && (!oldDigest || oldDigest === `sha256:${sha}`);
+          if (same) {
+            console.log(`  = ${name} unverändert`);
+            return;
+          }
+          const del = await httpsJson('DELETE', `/repos/${REPO}/releases/assets/${old.id}`, token);
+          if (del.status !== 204 && del.status !== 404) throw new Error(`Altes Asset ${name} konnte nicht gelöscht werden: HTTP ${del.status}`);
+          await sleep(1500);
+          continue;
+        }
         const t0 = Date.now();
         const res = await uploadAsset(uploadUrl, filePath, token);
         const secs = ((Date.now() - t0) / 1000).toFixed(1);
@@ -332,11 +332,11 @@ async function publish() {
         uploaded++;
         return;
       } catch (e) {
-        console.warn(`  Upload ${name} fehlgeschlagen (${e.message}); Versuch ${attempt + 1}/5 ...`);
-        await sleep(3000 * attempt);
+        console.warn(`  Upload ${name} fehlgeschlagen (${e.message}); Versuch ${attempt + 1}/8 ...`);
+        await sleep(Math.min(15000, 2500 * attempt));
       }
     }
-    throw new Error(`Upload ${name} fehlgeschlagen nach 5 Versuchen.`);
+    throw new Error(`Upload ${name} fehlgeschlagen nach 8 Versuchen.`);
   }
 
   // Pakete parallel hochladen (GitHub begrenzt pro Verbindung); das Manifest zuletzt.
