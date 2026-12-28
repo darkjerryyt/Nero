@@ -44,7 +44,7 @@ const launcherSelf = { id: 'nerolauncher', name: 'Nero Launcher', productName: '
 const scannableManifest = [launcherSelf, ...manifest];
 const releaseNotes = require('../electron/release-notes.cjs') as Record<string, { version: string; date: string; title: string; notes: string[] }[]>;
 const toolsApps = require('../../../Tools/apps.json') as {
-  apps: { id: string; version: string; versionCode: number; apk: string }[];
+  apps: { id: string; version: string; androidVersion: string; versionCode: number; apk: string }[];
   existing: { id: string; version: string; androidVersion: string; winExe: string; apk: string }[];
 };
 
@@ -338,12 +338,18 @@ describe('Update-Center-Hilfsfunktionen', () => {
 });
 
 describe('Versionsstände 2.0', () => {
-  it('führt die vier Office-Programme als 2.0.0 mit neuen Paketnamen', () => {
+  it('führt die Office-Programme mit passenden Desktop- und Android-Versionen', () => {
+    const desktopVersions: Record<string, string> = {
+      nerotext: '2.0.3',
+      nerotabelle: '2.0.3',
+      neronotizen: '2.0.0',
+      neroslides: '2.0.3',
+    };
     for (const id of ['nerotext', 'nerotabelle', 'neronotizen', 'neroslides']) {
       const app = APPS.find((a) => a.id === id)!;
-      expect(app.version, id).toBe('2.0.0');
+      expect(app.version, id).toBe(desktopVersions[id]);
       expect(app.androidVersion, id).toBe('2.0.0');
-      expect(app.installer, id).toContain('-2.0.0');
+      expect(app.installer, id).toContain(`-${desktopVersions[id]}`);
       expect(app.apk, id).toContain('2.0.0');
     }
     expect(APPS.find((a) => a.id === 'neroedit')!.version).toBe('1.0.0');
@@ -362,6 +368,7 @@ describe('Versionsstände 2.0', () => {
         const entry = toolsApps.apps.find((e) => e.id === app.id)!;
         expect(entry, app.id).toBeTruthy();
         expect(entry.version, app.id).toBe(app.version);
+        expect(entry.androidVersion, app.id).toBe(app.androidVersion);
         expect(entry.apk, app.id).toBe(app.apk);
       }
     }

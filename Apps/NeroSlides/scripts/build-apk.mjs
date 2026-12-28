@@ -136,7 +136,7 @@ const manifest = `<?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="${app.package}"
     android:versionCode="${app.versionCode}"
-    android:versionName="${app.version}">
+    android:versionName="${app.androidVersion ?? app.version}">
   <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="34" />
   <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
   <queries>
@@ -178,7 +178,7 @@ run('APK-Shell verknüpfen (aapt2)', tool('aapt2'), [
   '--min-sdk-version', '26',
   '--target-sdk-version', '34',
   '--version-code', String(app.versionCode),
-  '--version-name', app.version,
+  '--version-name', app.androidVersion ?? app.version,
   '--auto-add-overlay',
   resZip,
 ]);

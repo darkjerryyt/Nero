@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { strFromU8, unzipSync } from 'fflate';
 import { chartToSvg } from '@nero/platform';
 import { cellRef, colRowFromRef } from './address';
 import { createContext, evalCell, SUPPORTED_FUNCTIONS } from './engine';
@@ -864,6 +865,104 @@ describe('Diagramme 2.0', () => {
     expect(back.sheets[0].cells.A2.f?.toUpperCase()).toContain('IFS');
     expect(back.sheets[0].cells.A3.f?.toUpperCase()).toContain('TEXTJOIN');
     expect(num(back, 'A4')).toBe(1);
+  });
+});
+
+describe('XLSX – dynamische Arrays, Namen, Fixierung, Filter, Validierung und Formatierung', () => {
+  it('exportiert dynamische Formeln mit _xlws-Präfix, Metadaten und Spill-Werten', () => {
+    const wb = wbWith({ A1: '3', A2: '1', A3: '2', C1: '=SORTIEREN(A1:A3)', D1: '=SEQUENZ(3)' });
+    const bytes = exportXlsxDirect(wb);
+    const files = unzipSync(bytes);
+    const sheet = strFromU8(files['xl/worksheets/sheet1.xml']);
+    expect(sheet).toContain('_xlfn._xlws.SORT(A1:A3)');
+    expect(sheet).toContain('t="array" ref="C1:C3"');
+    expect(sheet).toContain('t="array" ref="D1:D3"');
+    expect(sheet).toContain('<c r="C1" cm="1"><f');
+    expect(files['xl/metadata.xml']).toBeDefined();
+    expect(strFromU8(files['xl/metadata.xml'])).toContain('XLDAPR');
+    expect(strFromU8(files['[Content_Types].xml'])).toContain('/xl/metadata.xml');
+    expect(strFromU8(files['xl/_rels/workbook.xml.rels'])).toContain('metadata.xml');
+    // Import: Formel und Spill bleiben erhalten; gecachte Spill-Zellen blockieren nicht
+    const back = importXlsx(bytes, 'Dyn.xlsx');
+    expect(back.sheets[0].cells.C1.f?.toUpperCase()).toContain('SORT');
+    expect(back.sheets[0].cells.C1.f).not.toContain('_xlfn');
+    expect(get(back, 'C1')).toEqual({ t: 'number', v: 1 });
+    expect(get(back, 'C2')).toEqual({ t: 'number', v: 2 });
+    expect(get(back, 'C3')).toEqual({ t: 'number', v: 3 });
+    expect(get(back, 'D2')).toEqual({ t: 'number', v: 2 });
+    expect(get(back, 'D3')).toEqual({ t: 'number', v: 3 });
+  });
+
+  it('exportiert und importiert Namen, Fixierung, Filter, Blattfarbe, Validierung und bedingte Formatierung', () => {
+    const wb = createWorkbook('Formate');
+    const s = wb.sheets[0];
+    s.name = 'Daten';
+    s.freezeRows = 1;
+    s.freezeCols = 1;
+    s.tabColor = '#00AA55';
+    const put = (addr: string, input: string) => {
+      const p = colRowFromRef(addr)!;
+      expect(setCellInput(wb, 0, p.col, p.row, input).ok).toBe(true);
+    };
+    put('A1', 'Name');
+    put('B1', 'Wert');
+    put('C1', 'Status');
+    put('A2', 'Apfel');
+    put('B2', '10');
+    put('C2', 'Offen');
+    put('A3', 'Birne');
+    put('B3', '20');
+    put('C3', 'Fertig');
+    s.filter = { range: 'A1:C3', headerRow: true, column: 2, op: 'contains', value: 'ff' };
+    s.validations.push({ id: 'v1', range: 'B2:B3', kind: 'whole', min: 1, max: 100, allowBlank: true, message: '1 bis 100' });
+    s.validations.push({ id: 'v2', range: 'C2:C3', kind: 'list', options: 'Offen, Fertig', allowBlank: false });
+    s.validations.push({ id: 'v3', range: 'D2:D3', kind: 'whole', min: 5 });
+    s.validations.push({ id: 'v4', range: 'E2:E3', kind: 'decimal', max: 12.5 });
+    s.conditionals.push({ id: 'c1', range: 'B2:B3', kind: 'gt', value: '15', bg: '#FFFF00', color: '#000000' });
+    s.conditionals.push({ id: 'c2', range: 'C2:C3', kind: 'contains', value: 'ff', bg: '#00FF00' });
+    s.conditionals.push({ id: 'c3', range: 'A2:A3', kind: 'duplicate', bg: '#FF0000' });
+    upsertNamedRange(wb, { name: 'Werte', ref: "'Daten'!B2:B3" });
+    const bytes = exportXlsxDirect(wb);
+    const files = unzipSync(bytes);
+    const sheetXml = strFromU8(files['xl/worksheets/sheet1.xml']);
+    const wbXml = strFromU8(files['xl/workbook.xml']);
+    const stylesXml = strFromU8(files['xl/styles.xml']);
+    expect(sheetXml).toContain('<sheetPr><tabColor rgb="FF00AA55"/></sheetPr>');
+    expect(sheetXml).toContain('<pane xSplit="1" ySplit="1" topLeftCell="B2" activePane="bottomRight" state="frozen"/>');
+    expect(sheetXml).toContain(
+      '<autoFilter ref="A1:C3"><filterColumn colId="2"><customFilters><customFilter operator="equal" val="*ff*"/></customFilters></filterColumn></autoFilter>',
+    );
+    expect(sheetXml).toContain('<dataValidations count="4">');
+    expect(sheetXml).toContain('type="whole" operator="greaterThanOrEqual" showErrorMessage="1" sqref="D2:D3"><formula1>5</formula1></dataValidation>');
+    expect(sheetXml).toContain('type="decimal" operator="lessThanOrEqual" showErrorMessage="1" sqref="E2:E3"><formula1>12.5</formula1></dataValidation>');
+    expect(sheetXml).toContain('type="whole" operator="between" allowBlank="1" showErrorMessage="1" error="1 bis 100" sqref="B2:B3"');
+    expect(sheetXml).toContain('type="list"');
+    expect(sheetXml).toContain('type="containsText"');
+    expect(sheetXml).toContain('type="duplicateValues"');
+    expect(wbXml).toContain('<definedName name="Werte">&apos;Daten&apos;!B2:B3</definedName>');
+    expect(wbXml).toContain('_xlnm._FilterDatabase');
+    expect(stylesXml).toContain('<dxfs count="3">');
+    // Schema-Reihenfolge im Arbeitsblatt
+    expect(sheetXml.indexOf('<autoFilter')).toBeLessThan(sheetXml.indexOf('<conditionalFormatting'));
+    expect(sheetXml.indexOf('<conditionalFormatting')).toBeLessThan(sheetXml.indexOf('<dataValidations'));
+    const back = importXlsx(bytes, 'Formate.xlsx');
+    const bs = back.sheets[0];
+    expect(bs.tabColor).toBe('#00AA55');
+    expect(bs.freezeRows).toBe(1);
+    expect(bs.freezeCols).toBe(1);
+    expect(bs.filter).toMatchObject({ range: 'A1:C3', column: 2, op: 'contains', value: 'ff' });
+    expect(bs.validations).toHaveLength(4);
+    expect(bs.validations[0]).toMatchObject({ kind: 'whole', min: 1, max: 100, allowBlank: true, message: '1 bis 100' });
+    expect(bs.validations[1]).toMatchObject({ kind: 'list', options: 'Offen,Fertig' });
+    expect(bs.validations[2]).toMatchObject({ kind: 'whole', min: 5 });
+    expect(bs.validations[2].max).toBeUndefined();
+    expect(bs.validations[3]).toMatchObject({ kind: 'decimal', max: 12.5 });
+    expect(bs.validations[3].min).toBeUndefined();
+    expect(bs.conditionals).toHaveLength(3);
+    expect(bs.conditionals[0]).toMatchObject({ kind: 'gt', value: '15', bg: '#FFFF00', color: '#000000' });
+    expect(bs.conditionals[1]).toMatchObject({ kind: 'contains', value: 'ff', bg: '#00FF00' });
+    expect(bs.conditionals[2]).toMatchObject({ kind: 'duplicate', bg: '#FF0000' });
+    expect(back.names?.map((n) => n.name)).toEqual(['Werte']);
   });
 });
 

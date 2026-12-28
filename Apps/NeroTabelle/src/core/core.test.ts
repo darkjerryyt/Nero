@@ -546,6 +546,8 @@ describe('XLSX', () => {
     expect(formulaToXlsx('SUMME(A1:A3)')).toBe('SUM(A1:A3)');
     expect(formulaToXlsx('WENN(A1>5;"a;b";XVERWEIS(1;B1:B3;C1:C3))')).toBe('IF(A1>5,"a;b",_xlfn.XLOOKUP(1,B1:B3,C1:C3))');
     expect(formulaToXlsx('SVERWEIS("x";A:B;2;FALSCH)')).toBe('VLOOKUP("x",A:B,2,FALSE)');
+    expect(formulaToXlsx('SORTIEREN(A1:A3)')).toBe('_xlfn._xlws.SORT(A1:A3)');
+    expect(formulaToXlsx('FILTER(A1:A3;A1:A3>1)')).toBe('_xlfn._xlws.FILTER(A1:A3,A1:A3>1)');
   });
 
   it('exportiert und importiert Werte, Formeln, Formate, Blätter, Verbindungen', () => {

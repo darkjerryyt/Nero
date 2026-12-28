@@ -2,6 +2,41 @@
 
 Format angelehnt an „Keep a Changelog“. Die neuen Anwendungen folgen SemVer.
 
+## [NERO ECOSYSTEM 2.0.3] – 2026-12-28
+
+### Nero Launcher 2.0.3 (Office-Kompatibilität)
+- **Version 2.0.3**, Installer `Releases/Windows/NeroLauncher-Setup-2.0.3.exe` (102.111.816 Bytes, SHA-256 `e35912fba865bec85256c1ea1cecef0bf1ef2ffa1777ff283553e0067cc1bade`; nach den Auditor-Fixes neu gebaut), über die Admin-Schnittstelle des Portals auf Production veröffentlicht (3 Teile, bis 40 MiB; Manifest: 2.0.3 aktuell, 2.0.2 als Vorgängerversion). Download von Production geprüft (200, 102.111.816 Bytes, SHA-256 stimmt). Installer still installiert (Produktversion 2.0.3.0).
+- **Smoke-Test der installierten 2.0.3:** 60/60 Prüfungen bestanden, 0 JavaScript-Fehler; PC-Erkennung 8/8 installierte Programme, 19 Pakete, 0 unbestätigt; Update-Center: Launcher 2.0.3 aktuell, NeroText/NeroTabelle/NeroSlides installiert 2.0.0 → Ziel 2.0.3, `verify-package` für `NeroText-Setup-2.0.3.exe` „Prüfsumme stimmt.“; `update-all` wegen ausstehender Updates übersprungen. Die installierte `app.asar` enthält die neuen Exporter-Marker (`_xlfn._xlws.FILTER`, `w:hyperlink`, `a:buChar`, `numbering.xml`). Die NeroSwitch-Oberfläche wurde in 2.0.3 nicht durchgeklickt.
+- **App-Liste/Update-Center:** NeroText, NeroTabelle und NeroSlides als Desktop-Version 2.0.3 mit Installern `…-Setup-2.0.3.exe` geführt; Android-Version und APK-Namen bleiben 2.0.0 (APKs nicht neu gebaut). NeroNotizen/NeroEdit/NeroCut/NeroPrint unverändert. Änderungsprotokolle (Update-Center) für Launcher und die drei Office-Programme ergänzt; Splash-/Einstellungsversion 2.0.3; Smoke-Erwartungen an 2.0.3 angepasst.
+- **NeroSwitch-Verlusthinweise:** an den neuen Stand angepasst (DOCX mit Listen/Tabellen/Bildern/Hyperlinks; XLSX mit fixierten Bereichen, Filtern, Validierung, bedingter Formatierung und Namen, aber ohne Diagramme/Sparklines/Blattschutz/Pivot; PPTX ohne Freihand/Medien/Animationen, Diagramme als Tabelle).
+
+### NeroText 2.0.3
+- **Version 2.0.3**, Installer `Releases/Windows/NeroText-Setup-2.0.3.exe` (102.008.847 Bytes, SHA-256 `3bb7fca0ec164e9965ce93d903456396780a519476b256d7afc36f7219413b0a`; nach den Auditor-Fixes neu gebaut).
+- **DOCX-Export:** externe Hyperlinks als `w:hyperlink` mit Beziehung (`TargetMode="External"`), Seitenumbrüche als `w:br w:type="page"`, echte Word-Listen über `word/numbering.xml` (`w:numPr`, bullet/decimal, verschachtelt, je Liste eigene `w:num`), Tabellenkopfzellen (`th`) fett, `docProps/core.xml` (Titel, Autor).
+- **DOCX-Import:** erkennt Hyperlinks, echte Listen (bullet/decimal über `numbering.xml`), verschachtelte Ebenen (`w:ilvl`) und Seitenumbruch-Absätze; `numId="0"` gilt nicht als Liste.
+- **Tests:** `docx.test.ts` um Hyperlinks/Seitenumbruch/Listen/Tabellenkopf/docProps/Import erweitert; Regressionstest zur `w:rPr`-Reihenfolge bleibt; NeroText gesamt 65 Tests grün.
+- **Weiter offen:** Tabellenbreiten/-verbünde/-hintergründe, Wasserzeichen, Seitenhintergrund/-rahmen, Abschnitts-/Spaltenlayout, Kommentare, Inhaltsverzeichnis als Word-Feld, erste Seite anders.
+
+### NeroTabelle 2.0.3
+- **Version 2.0.3**, Installer `Releases/Windows/NeroTabelle-Setup-2.0.3.exe` (102.028.671 Bytes, SHA-256 `4c50549e618290425b9660219f8dd194e8e7c77e0e4af72c3e11351a13000aac`; nach den Auditor-Fixes neu gebaut).
+- **XLSX-Export:** korrekte Präfixe `_xlfn._xlws.FILTER` und `_xlfn._xlws.SORT`; dynamische Formeln mit `cm="1"`, `<f t="array" ref="…">` (Spill-Bereich aus der Engine) und `xl/metadata.xml` (XLDAPR, Content Type, Beziehung); gecachte Spill-Werte als Zellen; `definedNames` (inkl. `_xlnm._FilterDatabase`, lokale Sheet-Namen werden nicht dupliziert); fixierte Zeilen/Spalten (`pane`); AutoFilter inkl. Kriterium; Datenüberprüfung (Liste, ganze Zahl, Dezimal, Textlänge; einseitige Regeln nur min oder nur max); bedingte Formatierung (`cellIs`/`between`/`containsText`/`duplicateValues` mit `dxfs`); Blattfarbe (`sheetPr/tabColor`).
+- **XLSX-Import:** liest Fixierung, Blattfarbe, AutoFilter-Kriterium, Datenüberprüfung (einseitige Regeln korrekt als min bzw. max), bedingte Formatierung, definierte Namen; überspringt gecachte Spill-Zellen, damit dynamische Arrays nicht als blockiert gelten; entfernt `_xlfn._xlws.`/`_xlfn.`-Präfixe aus Formeln.
+- **Tests:** neue Tests zu dynamischen Formeln/Metadaten/Spill und zum Roundtrip von Namen, Fixierung, Filter, Blattfarbe, Validierung und bedingter Formatierung; NeroTabelle gesamt 78 Tests grün.
+- **Weiter offen:** Diagramme, Sparklines, Blattschutz, Pivot-Tabellen, Hyperlinks und `docProps` im XLSX.
+
+### NeroSlides 2.0.3
+- **Version 2.0.3**, Installer `Releases/Windows/NeroSlides-Setup-2.0.3.exe` (102.009.954 Bytes, SHA-256 `fcfc2994ec50fb2471a1ad8c7b55c223a9396d68503656f27c3144fd851c0e2d`).
+- **PPTX-Export:** `fontFamily` als `a:latin typeface`; Aufzählungen als echte Bullets (`a:buFont`/`a:buChar`, `marL`/`indent`) statt `• `-Textpräfix.
+- **PPTX-Import:** erkennt `a:latin` und `a:buChar`/`a:buAutoNum` und stellt Schriftart bzw. `bullets` wieder her.
+- **Tests:** `pptx.test.ts` um Schriftart-/Bullet-Export und -Import erweitert (7 Tests); NeroSlides gesamt 86 Tests grün.
+- **Weiter offen:** Animationen, Freihand, Video/Audio, echte Diagramme (werden ohne Vorrenderbild als Tabelle exportiert), Folienlayouts, Notizformatierung.
+
+### Prüfung und Release 2.0.3
+- **Open XML SDK 3.1.1 (`OpenXmlValidator`, Office 2019):** fünf neue Proben mit den Exportern erzeugt (`docx-features.docx` mit Hyperlinks, Seitenumbruch, verschachtelten Listen, Kopf/Fuß, Fußnote, Bild, Tabelle; `docx-simple.docx`; `xlsx-features.xlsx` mit zwei Blättern, SORTIEREN/FILTER/EINDEUTIG/SEQUENZ, definierten Namen, Fixierung, Filter, 5 Validierungen, 6 bedingten Formaten, Blattfarbe, Verbund und Formaten; `xlsx-simple.xlsx`; `pptx-features.pptx` mit zwei Folien, Notizen, Schriftarten, Bullets, 8 Formen, Bild, Tabelle, Diagramm als Tabelle, Übergang) → **alle 5: 0 Fehler.** Echtes Word/Excel/PowerPoint bleibt ungeprüft (nicht installiert).
+- **Tests/Typprüfung:** NeroText 65, NeroTabelle 78, NeroNotizen 72, NeroSlides 86, NeroLauncher 57, NeroEdit 67 = **425 Tests in 31 Dateien grün**; Typprüfung für die vier geänderten Programme grün. Die APK-Builder nutzen `androidVersion` aus `Tools/apps.json` getrennt von der Desktop-Version, damit ein späterer APK-Build weiterhin VersionName 2.0.0 erhält.
+- **Weitere Pakete:** `Releases/Windows` enthält die vier 2.0.3-Installer; `Releases/SHA256SUMS.txt` um vier Einträge ergänzt (32 Einträge). Android-APKs bleiben auf 2.0.0 und wurden nicht neu gebaut. Quelldatei-Backup vor den Änderungen: `Backups/NeroEcosystem-source-backup-2026-12-28-pre-2.0.3.tar.gz`.
+- **Nicht in dieser Runde umgesetzt (offen):** vollständige Office-Funktionsparität (siehe Funktionsmatrix), umfassendes Launcher-Premium-Redesign, echte Windows-UI-Tests von NeroSwitch mit Screenshots, Android-Realtests und Release-Signaturstrategie, weitere PC-Discovery-Verbesserungen (automatische Wiedererkennung nach Launcher-Update) sowie echte Word-/Excel-/PowerPoint-Tests.
+
 ## [NERO ECOSYSTEM 2.0.2] – 2026-12-27
 
 ### Nero Launcher 2.0.2

@@ -531,7 +531,7 @@ export default function SettingsPage({ ctx }: { ctx: LauncherCtx }) {
               </div>
               <div>
                 <span className="meta-label">Launcher</span>
-                <span>Version {shortVersion(ctx.apps.find((a) => a.id === 'nerolauncher')?.version || '2.0.2')}</span>
+                <span>Version {shortVersion(ctx.apps.find((a) => a.id === 'nerolauncher')?.version || '2.0.3')}</span>
               </div>
             </div>
           ) : (

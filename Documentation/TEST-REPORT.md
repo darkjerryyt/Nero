@@ -5,17 +5,71 @@ Dieser Bericht trennt klar zwischen **automatisiert geprüft**, **gebaut**, **ni
 26.13.1, npm 11.20.0, Java 25, Android SDK 35). Der Bericht ersetzt den 1.0-Bericht; die
 1.0-Funktionen (u. a. NeroEdit) bleiben unverändert enthalten.
 
+## Nachtrag 2.0.3 (28.12.2026)
+
+**Geprüft und bestanden:**
+- **Vitest:** 425 Tests in 31 Dateien (NeroText 65, NeroTabelle 78, NeroNotizen 72, NeroSlides 86,
+  NeroLauncher 57, NeroEdit 67), alle bestanden. Typprüfung (`npm run typecheck`) für NeroText,
+  NeroTabelle, NeroSlides und NeroLauncher grün. Die Tabelle oben ist auf diesen Stand aktualisiert.
+- **Neue Tests:** NeroText (`docx.test.ts`): Hyperlinks mit Beziehung, Seitenumbruch, echte Listen, verschachtelte Listenebenen
+  (`numbering.xml`, bullet/decimal, verschachtelt), fette Tabellenköpfe, `docProps/core.xml`,
+  Import von Hyperlinks/Listen/Seitenumbruch; bestehender `w:rPr`-Reihenfolgetest bleibt.
+  NeroTabelle (`v2.test.ts`, `core.test.ts`): `_xlfn._xlws.FILTER`/`SORT`, dynamische Formeln mit
+  `cm="1"`/`t="array" ref=…`, `xl/metadata.xml`, gecachte Spill-Werte, Import ohne
+  Spill-Blockade; Roundtrip von definierten Namen, Fixierung, AutoFilter, Blattfarbe,
+  Datenüberprüfung (ganze Zahl/Liste sowie einseitige Regeln nur min bzw. nur max), bedingter
+  Formatierung (gt/between/contains/duplicate).
+  NeroSlides (`pptx.test.ts`): `a:latin`, `a:buChar`, Import von Schriftart und `bullets`.
+  NeroLauncher (`convert.test.ts`): Verlusthinweise an den neuen Stand angepasst (11 Tests grün).
+- **Open XML SDK 3.1.1 (`OpenXmlValidator`, Office 2019):** fünf mit den Exportern erzeugte Proben
+  (`docx-features.docx`, `docx-simple.docx`, `xlsx-features.xlsx`, `xlsx-simple.xlsx`,
+  `pptx-features.pptx`) → **alle 0 Fehler**. Inhalte: DOCX mit
+  Hyperlinks (https/mailto), Seitenumbruch, verschachtelten Listen, Tabellenkopf, Kopf/Fuß, Fußnote,
+  Bild, kombinierten Formaten; XLSX mit zwei Blättern, SORTIEREN/FILTER/EINDEUTIG/SEQUENZ, Namen,
+  Fixierung, Filter, 5 Validierungen, 6 bedingten Formaten, Blattfarbe, Verbund, Formaten; PPTX mit
+  zwei Folien, Notizen, Schriftarten, Bullets, 8 Formen, Bild, Tabelle, Diagramm (als Tabelle),
+  Übergang. **Echtes Word/Excel/PowerPoint wurde nicht geprüft (nicht installiert).**
+- **Builds (Windows, NSIS, x64, unsigniert):**
+
+| Datei | Größe (Bytes) | SHA-256 |
+| --- | --- | --- |
+| `NeroLauncher-Setup-2.0.3.exe` | 102.111.816 | `e35912fba865bec85256c1ea1cecef0bf1ef2ffa1777ff283553e0067cc1bade` |
+| `NeroText-Setup-2.0.3.exe` | 102.008.847 | `3bb7fca0ec164e9965ce93d903456396780a519476b256d7afc36f7219413b0a` |
+| `NeroTabelle-Setup-2.0.3.exe` | 102.028.671 | `4c50549e618290425b9660219f8dd194e8e7c77e0e4af72c3e11351a13000aac` |
+| `NeroSlides-Setup-2.0.3.exe` | 102.009.954 | `fcfc2994ec50fb2471a1ad8c7b55c223a9396d68503656f27c3144fd851c0e2d` |
+
+  Dateiversion der vier Installer: `ProductVersion 2.0.3`, `CompanyName Nero Ecosystem`. Nach der
+  Auditor-Prüfung wurden NeroText, NeroTabelle und Launcher mit den Fixes (einseitige
+  XLSX-Gültigkeitsregeln, verschachtelte DOCX-Listen, Preload-Bereinigung, getrennte Android-Version)
+  neu gebaut; Größen/Hashes oben sind der finale Stand. Android-APKs bleiben auf 2.0.0 und wurden
+  nicht neu gebaut; die APK-Builder nutzen `androidVersion` aus `Tools/apps.json` getrennt von der
+  Desktop-Version. `Releases/SHA256SUMS.txt` hat 32 Einträge.
+- **Portal (Production):** `NeroLauncher-Setup-2.0.3.exe` in 3 Teilen (bis 40 MiB) hochgeladen;
+  Manifest: `nerolauncher` 2.0.3 aktuell, Vorgänger 2.0.2; Download geprüft (200, 102.111.816 Bytes,
+  SHA-256 stimmt).
+- **Installation und Smoke:** Installer still installiert, `ProductVersion 2.0.3.0`; Smoke-Test der
+  installierten 2.0.3: **60/60 Prüfungen**, 0 JavaScript-Fehler; PC-Erkennung 8/8 installierte
+  Programme, 19 Pakete, 0 unbestätigt; Update-Center: Launcher 2.0.3 aktuell, NeroText/NeroTabelle/
+  NeroSlides 2.0.0 → 2.0.3, `verify-package` für `NeroText-Setup-2.0.3.exe`: „Prüfsumme stimmt.“;
+  `update-all` wegen ausstehender Updates übersprungen. Die installierte `app.asar` enthält die
+  neuen Marker `_xlfn._xlws.FILTER`, `w:hyperlink`, `a:buChar`, `numbering.xml`.
+- **Backup vor den Änderungen:** `Backups/NeroEcosystem-source-backup-2026-12-28-pre-2.0.3.tar.gz`.
+
+**Nicht geprüft / offen:** echtes Word/Excel/PowerPoint; visuelle Oberfläche; NeroSwitch-Klickstrecke
+in der installierten 2.0.3 (nur Exporter-Tests, SDK-Validierung, Bundle-Marker und Launcher-Smoke);
+Android auf Gerät/Emulator; End-to-End-Launcher-Suite für 2.0.3 (letzter Lauf: 2.0.0, 98 Prüfungen).
+
 ## 1. Automatisierte Tests (Vitest)
 
 | Anwendung | Testdateien | Tests | Ergebnis |
 | --- | --- | --- | --- |
-| NeroText | 7 | 63 | bestanden |
-| NeroTabelle | 2 | 76 | bestanden |
+| NeroText | 7 | 64 | bestanden |
+| NeroTabelle | 2 | 78 | bestanden |
 | NeroNotizen | 3 | 72 | bestanden |
 | NeroSlides | 9 | 86 | bestanden |
-| NeroLauncher | 4 | 30 | bestanden |
+| NeroLauncher | 7 | 57 | bestanden |
 | NeroEdit (1.0, unverändert) | 3 | 67 | bestanden |
-| **Summe** | **28** | **394** | **alle bestanden** |
+| **Summe** | **31** | **425** | **alle bestanden** |
 
 Typprüfung (`npm run typecheck`): für NeroText, NeroTabelle, NeroNotizen, NeroSlides, NeroLauncher
 und NeroEdit fehlerfrei (nach allen Änderungen erneut ausgeführt).

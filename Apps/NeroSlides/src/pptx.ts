@@ -119,22 +119,30 @@ function groupPropsXml(): string {
 /* PPTX-Export                                                         */
 /* ------------------------------------------------------------------ */
 
+function firstFontFamily(value: string | undefined): string {
+  return (value || '').split(',')[0].replace(/["']/g, '').trim();
+}
+
 function textBodyXml(el: TextElement): string {
   const align = el.align === 'center' ? 'ctr' : el.align === 'right' ? 'r' : 'l';
   const anchor = el.valign === 'middle' ? 'ctr' : el.valign === 'bottom' ? 'b' : 't';
   const color = pptxHex(el.color, '000000') ?? '000000';
   const sz = Math.max(100, Math.round(el.fontSize * 75));
   const opacity = el.opacity != null && el.opacity < 1 ? `<a:alpha val="${Math.round(el.opacity * 100000)}"/>` : '';
+  const face = firstFontFamily(el.fontFamily);
   const rPr =
     `<a:rPr lang="de-DE" sz="${sz}" b="${el.bold ? 1 : 0}" i="${el.italic ? 1 : 0}"` +
-    `${el.underline ? ' u="sng"' : ''} dirty="0"><a:solidFill><a:srgbClr val="${color}">${opacity}</a:srgbClr></a:solidFill></a:rPr>`;
+    `${el.underline ? ' u="sng"' : ''} dirty="0"><a:solidFill><a:srgbClr val="${color}">${opacity}</a:srgbClr></a:solidFill>` +
+    `${face ? `<a:latin typeface="${esc(face)}"/>` : ''}</a:rPr>`;
   const lines = (el.text || '').split('\n');
   const paras = lines
     .map((line) => {
-      const txt = el.bullets && line.trim() ? `• ${line}` : line;
-      const pPr = `<a:pPr algn="${align}"/>`;
-      if (!txt) return `<a:p>${pPr}<a:endParaRPr lang="de-DE" sz="${sz}"/></a:p>`;
-      return `<a:p>${pPr}<a:r>${rPr}<a:t>${esc(txt)}</a:t></a:r></a:p>`;
+      const bullet = el.bullets && line.trim().length > 0;
+      const pPr = bullet
+        ? `<a:pPr algn="${align}" marL="285750" indent="-285750"><a:buFont typeface="Arial"/><a:buChar char="•"/></a:pPr>`
+        : `<a:pPr algn="${align}"/>`;
+      if (!line) return `<a:p>${pPr}<a:endParaRPr lang="de-DE" sz="${sz}"/></a:p>`;
+      return `<a:p>${pPr}<a:r>${rPr}<a:t>${esc(line)}</a:t></a:r></a:p>`;
     })
     .join('');
   const bodyPr =
@@ -724,7 +732,18 @@ function xfrmBox(el: Element, sx: number, sy: number): { x: number; y: number; w
   };
 }
 
-function textFromTxBody(txBody: Element): { text: string; fontSize: number; bold: boolean; italic: boolean; underline: boolean; color: string | null; align: 'left' | 'center' | 'right'; valign: 'top' | 'middle' | 'bottom' } {
+function textFromTxBody(txBody: Element): {
+  text: string;
+  fontSize: number;
+  bold: boolean;
+  italic: boolean;
+  underline: boolean;
+  color: string | null;
+  align: 'left' | 'center' | 'right';
+  valign: 'top' | 'middle' | 'bottom';
+  fontFamily: string | null;
+  bullets: boolean;
+} {
   const paragraphs = children(txBody, 'p');
   const lines: string[] = [];
   let fontSize = 0;
@@ -734,6 +753,8 @@ function textFromTxBody(txBody: Element): { text: string; fontSize: number; bold
   let color: string | null = null;
   let align: 'left' | 'center' | 'right' = 'left';
   let valign: 'top' | 'middle' | 'bottom' = 'top';
+  let fontFamily: string | null = null;
+  let bullets = false;
 
   for (const p of paragraphs) {
     let line = '';
@@ -750,6 +771,9 @@ function textFromTxBody(txBody: Element): { text: string; fontSize: number; bold
           const u = rPr.getAttribute('u');
           underline = !!u && u !== 'none';
           color = colorFrom(rPr) ?? color;
+          const latin = firstChild(rPr, 'latin');
+          const face = latin?.getAttribute('typeface');
+          if (face && !fontFamily) fontFamily = face;
         }
       } else if (child.localName === 'br') {
         line += '\n';
@@ -764,6 +788,7 @@ function textFromTxBody(txBody: Element): { text: string; fontSize: number; bold
       if (algn === 'ctr') align = 'center';
       else if (algn === 'r') align = 'right';
     }
+    if (pPr && (firstChild(pPr, 'buChar') || firstChild(pPr, 'buAutoNum'))) bullets = true;
     lines.push(line);
   }
   // Überflüssige Leerzeilen am Ende entfernen
@@ -785,6 +810,8 @@ function textFromTxBody(txBody: Element): { text: string; fontSize: number; bold
     color,
     align,
     valign,
+    fontFamily,
+    bullets,
   };
 }
 
@@ -984,7 +1011,8 @@ export function importPptx(data: Uint8Array, fallbackTheme?: SlideTheme): DocDat
         color: style.color || defaultColor,
         align: style.align,
         valign: style.valign,
-        bullets,
+        fontFamily: style.fontFamily || undefined,
+        bullets: bullets || style.bullets,
       });
     };
 

@@ -6,6 +6,10 @@ Statusangaben:
 - **Geplant** – nicht umgesetzt, nur als Vorhaben dokumentiert.
 - **Nicht unterstützt** – bewusst nicht umgesetzt (z. B. wegen Plattformgrenzen oder Offline-Prinzip).
 
+> **Stand 2.0.3 (28.12.2026):** Launcher 2.0.3 und die geänderten Office-Programme NeroText,
+> NeroTabelle und NeroSlides 2.0.3 sind veröffentlicht (Update-Portal und `Releases/Windows`);
+> Einzelheiten in `CHANGELOG.md` und `NEROSWITCH-OFFICE-CHECK.md`. Android-APKs bleiben auf 2.0.0.
+>
 > **Für alle Oberflächen gilt:** Es fand keine visuelle Sichtprüfung durch einen Menschen statt.
 > „Vollständig“ bei UI-Funktionen heißt: Code vorhanden, Typprüfung grün, Logik-/DOM-Tests grün,
 > Build und unsichtbarer Starttest bestanden, im Launcher-Smoke geprüft soweit dort abgedeckt.
@@ -58,7 +62,7 @@ Statusangaben:
 | **Update-Center:** automatische Prüfung täglich/wöchentlich, optional Auto-Installation | Teilweise | implementiert, inaktiv bei „manuell“, Launcher wird nie automatisch ersetzt (Unit-Test); nicht über Zeitsprung getestet |
 | **Update-Center:** Cloud-Update-Quelle (`updates.json` per HTTPS) | Vollständig | Gegen die echte Production-Website geprüft: Manifest, Notizen, Vorgängerversion/Rollback-Angebot, Download mit SHA-256-Pflicht und Fortschrittsereignissen, Selbst-Update 2.0.1 (16/16). „Für Cloud vorbereiten“ bleibt für eigene Hosting-Ziele; nur Nero-Programme und Launcher, nicht Android-APKs oder fremde Programme |
 | **Update-Center:** Online-Download mit Wiederaufnahme | Geplant | nicht umgesetzt; Cloud-Pakete werden nur komplett geladen |
-| **NeroSwitch:** Datei-Konverter im Launcher | Teilweise (nicht visuell geprüft) | Konvertierungen für Dokumente (`.nerotext`/DOCX/ODT/RTF/HTML/TXT/MD), Tabellen (`.nerotabelle`/XLSX/ODS/CSV/TSV/JSON/XML → ohne JSON/XML-Ausgabe), Präsentationen (`.neroslides`/PPTX/HTML), Notizen (`.neronotizen` → DOCX/HTML/MD/TXT) und Bilder (PNG/JPG/WebP/BMP/GIF/`.neroedit`-Projekt → PNG/JPG/WebP); Verlusthinweise je Zielformat in der Oberfläche. 11 Vitest-Tests grün, Launcher gesamt 57/57, Typecheck/Build grün (Engines als eigene Chunks). Installierter Smoke-Test 2.0.2 (finaler Build): `.nerotext` → `.docx`, `.csv` → `.xlsx`, `.neroedit` → `.png` in der echten Oberfläche umgewandelt (MIME und Größen korrekt, 3 Hinweise, 0 JS-Fehler); früherer Build `.png` → `.jpg`; ungültige Speicherdaten und fehlende Pfade werden abgelehnt. Bildcodierung nicht in Vitest, nur per Smoke; Native Dialoge/Ordnerauswahl, Öffnen/Im Ordner mit vorhandener Datei, Ziehen und Ablegen nicht geklickt; Oberfläche nicht gesichtet. Nicht unterstützt: Audio/Video, PDF, NeroCut, NeroPrint, unbekannte Endungen. Kleine Dateien: ZIP-Container verlustfrei (279 KB → 11 KB im Test); Level 9 bringt keine Ersparnis, daher Level 6. Office-Prüfung 28.12.2026 (Open XML SDK statt echtem Word/Excel/PowerPoint, da nicht installiert): DOCX- und PPTX-Schemafehler behoben, Nachprüfung aller 8 Proben 0 Fehler; mehrere Funktionen und XLSX-Formelthemen fehlen weiterhin; echtes Word/Excel/PowerPoint nicht geprüft (siehe `Documentation/NEROSWITCH-OFFICE-CHECK.md`) |
+| **NeroSwitch:** Datei-Konverter im Launcher | Teilweise (nicht visuell geprüft) | Konvertierungen für Dokumente (`.nerotext`/DOCX/ODT/RTF/HTML/TXT/MD), Tabellen (`.nerotabelle`/XLSX/ODS/CSV/TSV/JSON/XML → ohne JSON/XML-Ausgabe), Präsentationen (`.neroslides`/PPTX/HTML), Notizen (`.neronotizen` → DOCX/HTML/MD/TXT) und Bilder (PNG/JPG/WebP/BMP/GIF/`.neroedit`-Projekt → PNG/JPG/WebP); Verlusthinweise je Zielformat in der Oberfläche. 11 Vitest-Tests grün, Launcher gesamt 57/57, Typecheck/Build grün (Engines als eigene Chunks). Installierter Smoke-Test 2.0.2 (finaler Build): `.nerotext` → `.docx`, `.csv` → `.xlsx`, `.neroedit` → `.png` in der echten Oberfläche umgewandelt (MIME und Größen korrekt, 3 Hinweise, 0 JS-Fehler); früherer Build `.png` → `.jpg`; ungültige Speicherdaten und fehlende Pfade werden abgelehnt. Bildcodierung nicht in Vitest, nur per Smoke; Native Dialoge/Ordnerauswahl, Öffnen/Im Ordner mit vorhandener Datei, Ziehen und Ablegen nicht geklickt; Oberfläche nicht gesichtet. Nicht unterstützt: Audio/Video, PDF, NeroCut, NeroPrint, unbekannte Endungen. Kleine Dateien: ZIP-Container verlustfrei (279 KB → 11 KB im Test); Level 9 bringt keine Ersparnis, daher Level 6. Office-Prüfung 28.12.2026 (Open XML SDK statt echtem Word/Excel/PowerPoint, da nicht installiert): DOCX-/PPTX-Schemafehler in 2.0.3 behoben; 2.0.3 ergänzt echte DOCX-Hyperlinks, Seitenumbrüche und Listen, XLSX-Dynamik-Metadaten, Fixierung, Filter, Validierung, bedingte Formatierung, Blattfarben und Namen sowie PPTX-Schriftarten und Bullets; 5 neue Proben mit Open XML SDK 0 Fehler; XLSX-Diagramme/Sparklines/Pivot, echte PPTX-Diagramme/Animationen und echtes Office weiterhin offen bzw. ungeprüft (siehe `Documentation/NEROSWITCH-OFFICE-CHECK.md`) |
 | **Update-Website (`UpdatePortal/`):** öffentliche Download-Seite, Admin-Upload (Token), `updates.json`, Teile-Upload/Download, Vorgängerversion & Rollback | Ja (Preview und Production veröffentlicht; Browser-Upload-Formular nicht durchgeklickt) | Freebuff Site `nero-update-portal-64gh6w.freebuff.site` und `nero-update-portal-64gh6w-preview.freebuff.site`; 7 Node-Tests (Worker mit In-Memory-R2, SHA-256-Vektoren, Manifest-Kompatibilität, Vorgängerversion, Rollback-Tausch); Live-Tests Preview: Admin-API/Download 18/18, Launcher ↔ Website 10/10, 41-MB-Upload in 2 Teilen in 20 s; Rollback-Livetest Preview und Production je 14/14; Production: 28/28 (API + Launcher-Hauptprozess), 2.0.1-Release 16/16 (echter Installer, 102 MB in 3 Teilen, Launcher-Download in 7–13 s); Seiten im Browser geladen (keine Konsolenfehler), Admin-Rollback-Knopf nicht im Browser geklickt, Upload-Formular nicht durchgeklickt |
 | Einstellungen: Profil, Theme, Akzent, Startseite, Splash, Updateverhalten, Benachrichtigungen, Speicherorte, Datenschutz, Scan-Ordner, Backup-Plan | Vollständig | Smoke: `settings-set/get` inkl. Wiederherstellung und Ungültig-Prüfung |
 | Autostart mit Windows | Teilweise | `autostart-get/set` implementiert; Status im Smoke gelesen, Setzen nicht getestet (würde Registry ändern) |
@@ -79,7 +83,7 @@ Statusangaben:
 | Erweiterte Listen, mehrstufige Nummerierungen, eigene Nummerierungsformate, Textfelder, Formen, WordArt-ähnliche Gestaltung | Teilweise | Grundfunktionen vorhanden; nicht jede Sonderform im Detail getestet |
 | Tabellen (verbinden/teilen, Vorlagen, automatische Formatierung) | Vollständig | Tests |
 | Bilder (frei positionieren, Zuschnitt, Korrekturen, Transparenz, Rahmen, Effekte), Formen, Diagramme, SVG, Gleichungen, Sonderzeichen, eingebettete Dateien | Teilweise | Vorhandenes aus 1.0 + Erweiterungen; Gleichungen/Gleichungseditor nicht als vollständiger Formeleditor umgesetzt |
-| Hyperlinks, Lesezeichen, Querverweise, Beschriftungen, Index/Stichwortverzeichnis | Teilweise | Hyperlinks, Beschriftungen, Abbildungs-/Tabellenverzeichnis vorhanden; Index und Querverweise nur teilweise/teilweise geplant |
+| Hyperlinks, Lesezeichen, Querverweise, Beschriftungen, Index/Stichwortverzeichnis | Teilweise | Hyperlinks, Beschriftungen, Abbildungs-/Tabellenverzeichnis vorhanden; Index und Querverweise nur teilweise/teilweise geplant; DOCX-Export schreibt externe Links als echte `w:hyperlink` (2.0.3) |
 | Inhaltsverzeichnis, Abbildungs-/Tabellen-/Literaturverzeichnis | Vollständig | Tests |
 | Fuß-/Endnoten (DOCX-Roundtrip), Quellenverwaltung APA/MLA/Chicago | Vollständig | Tests |
 | Gliederungsansicht, Dokumentstruktur | Teilweise | Struktur vorhanden, Gliederungsansicht eingeschränkt |
@@ -95,7 +99,7 @@ Statusangaben:
 | Dokumentwiederherstellung, Versionsverlauf | Vollständig | Autosave/Wiederherstellung vorhanden; Versionsverlauf als Sitzungsfunktion |
 | KI-Funktionen (Erstellung, Zusammenfassung, Umformulierung, Stil, Gliederung, intelligente Formatierung, Vorlagenvorschläge) | Geplant | keine KI-Integration (offline, keine APIs) |
 | PDF analysieren / OCR | Nicht unterstützt | kein PDF-Import in bearbeitbaren Text, keine OCR – bewusst nicht als Attrappe |
-| Formate: `.nerotext`, DOCX (Import/Export), PDF | Vollständig | Roundtrip-Tests, kein Abgleich mit MS Word; Open-XML-SDK-Befund 28.12.2026: `w:rPr`-Reihenfolge behoben und nachgeprüft (0 Fehler), siehe `Documentation/NEROSWITCH-OFFICE-CHECK.md` |
+| Formate: `.nerotext`, DOCX (Import/Export), PDF | Vollständig | Roundtrip-Tests, kein Abgleich mit MS Word; 2.0.3: DOCX mit echten Hyperlinks, Seitenumbrüchen, Word-Listen (`numbering.xml`), fetten Tabellenköpfen und `docProps/core.xml`; Open XML SDK 3.1.1 (Office 2019) für neue Proben 0 Fehler; echtes Word nicht geprüft (siehe `Documentation/NEROSWITCH-OFFICE-CHECK.md`) |
 | Formate: ODT, RTF, HTML, TXT, Markdown | Teilweise | Import/Export mit einfachem Funktionsumfang, Tests |
 | Format: `.doc` | Nicht unterstützt | wird abgelehnt |
 | Windows-Installer, Android-APK | Vollständig (Build) | Starttest Windows ok; Android nicht auf Gerät |
@@ -106,18 +110,18 @@ Statusangaben:
 | --- | --- | --- |
 | Arbeitsmappen, mehrere Blätter, umbenennen, verschieben, einfügen/löschen, verbinden, formatieren, Rahmen, Farben, Schrift | Vollständig | Tests; Oberfläche nicht visuell geprüft |
 | Zahlen-/Währungs-/Datums-/Prozentformate, benutzerdefinierte Zahlenformate | Vollständig | Tests |
-| Bedingte Formatierung, Zellstile, Zellschutz, Blattschutz, Passwortschutz | Vollständig | Tests |
-| Fixierte Zeilen/Spalten, geteilte Fenster, Gruppierung/Gliederung | Vollständig | Tests zu Fixierung; Gliederung implementiert |
+| Bedingte Formatierung, Zellstile, Zellschutz, Blattschutz, Passwortschutz | Vollständig | Tests; XLSX-Export/Import übernimmt bedingte Formatierung (Zellregeln, zwischen, enthält, Duplikate) und Blattfarbe (2.0.3); Blattschutz nicht als XLSX |
+| Fixierte Zeilen/Spalten, geteilte Fenster, Gruppierung/Gliederung | Vollständig | Tests zu Fixierung; Gliederung implementiert; XLSX-Export/Import übernimmt fixierte Zeilen/Spalten (2.0.3) |
 | AutoAusfüllen, Blitzvorschau, intelligente Tabellen | Vollständig | Tests |
 | Formel-Engine: relative/absolute/gemischte Bezüge, Blattbezüge, verschachtelte Formeln, Fehlerwerte, Zykluserkennung, `;`/`,` | Vollständig | Tests |
 | Funktionen: Mathe, Statistik, Logik, Suche, Text, Datum/Zeit, Finanz-, Info-, technische Funktionen (100+ DE/EN) | Vollständig | 76 Tests |
-| Dynamische Arrays (FILTER, SORTIEREN, EINDEUTIG, SEQUENZ) mit Spill | Vollständig | Tests |
-| Namensmanager, Formelassistent, Formelvorschläge | Teilweise | Namensmanager + Vorschläge implementiert; Assistent nicht separat geprüft |
+| Dynamische Arrays (FILTER, SORTIEREN, EINDEUTIG, SEQUENZ) mit Spill | Vollständig | Tests; XLSX-Export nutzt `_xlfn._xlws.FILTER`/`SORT`, `cm="1"`, `xl/metadata.xml` und gecachte Spill-Werte; Import überspringt Cache-Spill-Zellen (2.0.3) |
+| Namensmanager, Formelassistent, Formelvorschläge | Teilweise | Namensmanager + Vorschläge implementiert; Assistent nicht separat geprüft; benannte Bereiche werden als `definedNames` exportiert/importiert (2.0.3) |
 | Arbeitsmappenübergreifende Bezüge | Teilweise | eingeschränkt/nicht vollständig getestet |
 | Zielwertsuche, Szenarien, Prognose, Datenanalyse, Text-zu-Formel, Bereinigung, Anomalieerkennung | Vollständig | Tests |
 | Pivot-Tabellen (Zeile/Spalte/Wert, Aggregationen) | Vollständig | Tests; Pivot-Diagramme nicht umgesetzt (Geplant) |
 | Datenmodell, Beziehungen, Power Query, Daten aus Datenbanken, Datenschnitte, Zeitachsen | Geplant | nicht umgesetzt |
-| Filter, erweiterte Sortierung, Duplikate erkennen | Vollständig | Tests |
+| Filter, erweiterte Sortierung, Duplikate erkennen | Vollständig | Tests; AutoFilter inkl. Kriterium wird nach XLSX exportiert und daraus importiert (2.0.3) |
 | Import: CSV, JSON, TSV, XML, ODS, XLSX | Teilweise | CSV/XLSX/JSON/TSV/XML/ODS-Import mit Tests; XLSX-Import ohne geteilte Formeln/Diagramme/Pivots/Validierung |
 | Import: `.xls` | Nicht unterstützt | nicht umgesetzt |
 | Import: Datenbanken | Geplant | nicht umgesetzt |
@@ -125,7 +129,7 @@ Statusangaben:
 | Sparklines, Datenbeschriftungen, Trendlinien, Fehlerindikatoren, mehrere Reihen | Teilweise | Sparklines/Datenbeschriftungen/Trendlinien vorhanden; Fehlerindikatoren und interaktive Dashboards eingeschränkt/geplant |
 | Makros/VBA, Skripting, Solver | Geplant | nicht umgesetzt |
 | KI-Formelgenerator, natürliche Sprache zu Formeln/Pivot, automatische Diagrammempfehlung, Berichte aus Tabellen | Teilweise | Text-zu-Formel, Datenanalyse, Diagramm-/Berichtsempfehlungen als lokale Heuristiken; keine KI, kein NLP |
-| Formate: `.nerotabelle`, XLSX, ODS, CSV, TSV, JSON | Vollständig | Roundtrip-Tests; kein Abgleich mit MS Excel/LibreOffice; Open-XML-SDK-Befund 28.12.2026: schema-gültig, aber Funktionen fehlen und dynamische Formeln weichen ab, siehe `Documentation/NEROSWITCH-OFFICE-CHECK.md` |
+| Formate: `.nerotabelle`, XLSX, ODS, CSV, TSV, JSON | Vollständig | Roundtrip-Tests; kein Abgleich mit MS Excel/LibreOffice; 2.0.3: dynamische Formeln mit korrekten Präfixen und Metadaten, definierte Namen, Fixierung, Filter, Datenüberprüfung, bedingte Formatierung und Blattfarbe im XLSX-Export/Import; Open XML SDK 3.1.1 für neue Proben 0 Fehler; Diagramme, Sparklines, Blattschutz, Pivot und `docProps` fehlen weiterhin im XLSX (siehe `Documentation/NEROSWITCH-OFFICE-CHECK.md`) |
 | Windows-Installer, Android-APK | Vollständig (Build) | Starttest Windows ok; Android nicht auf Gerät |
 
 ## NeroNotizen 2.0
@@ -174,7 +178,7 @@ Statusangaben:
 | KI-Präsentationserstellung, automatische Foliengestaltung, Layoutvorschläge, Sprechernotizen generieren | Teilweise | lokale Heuristiken (Coach, Layoutvorschläge, Textverteilung); keine KI |
 | Import aus NeroText (`.nerotext`), aus Diagrammen/`.nerochart.json` | Vollständig | Tests |
 | Import aus NeroTabelle-Daten | Teilweise | über Diagramm-/CSV-Werte nutzbar; kein direkter XLSX-Import |
-| Formate: `.neroslides`, PPTX, PDF | Vollständig | Roundtrip-Tests; kein Abgleich mit MS PowerPoint; Open-XML-SDK-Befund 28.12.2026: Paketfehler bei Notizen behoben und nachgeprüft (0 Fehler); Funktionen fehlen; siehe `Documentation/NEROSWITCH-OFFICE-CHECK.md` |
+| Formate: `.neroslides`, PPTX, PDF | Vollständig | Roundtrip-Tests; kein Abgleich mit MS PowerPoint; 2.0.3: Schriftarten (`a:latin`) und echte Aufzählungen (`a:buChar`) im Export/Import, Notizen korrekt an der Folie; Open XML SDK 3.1.1 für neue Proben 0 Fehler; Animationen, Freihand, Medien, echte Diagramme und Folienlayouts fehlen weiterhin (siehe `Documentation/NEROSWITCH-OFFICE-CHECK.md`) |
 | Formate: ODP, `.ppt` | Nicht unterstützt | nicht umgesetzt |
 | Windows-Installer, Android-APK | Vollständig (Build) | Starttest Windows ok; Android nicht auf Gerät |
 

@@ -1,7 +1,7 @@
 {
   "name": "nerotabelle",
   "productName": "NeroTabelle",
-  "version": "2.0.0",
+  "version": "2.0.3",
   "description": "NeroTabelle – Tabellenkalkulation mit Formeln, Diagrammen, XLSX/CSV und PDF-Export.",
   "author": {
     "name": "Nero Ecosystem"

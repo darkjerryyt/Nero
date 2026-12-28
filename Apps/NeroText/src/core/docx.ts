@@ -87,6 +87,8 @@ interface ExporterState {
   footnotes: { id: string; text: string }[];
   footnoteMap: Map<string, string>;
   footnoteIds: Set<string>;
+  hyperlinks: { relId: string; url: string }[];
+  nums: { numId: number; ordered: boolean }[];
 }
 
 function runXml(text: string, ctx: RunCtx): string {
@@ -210,6 +212,23 @@ function inlineToXml(node: Node, ctx: RunCtx, out: string[], state: ExporterStat
     return;
   }
 
+  // Externe Hyperlinks als echte Word-Hyperlinks mit Beziehung
+  if (tag === 'a') {
+    const href = (el.getAttribute('href') || '').trim();
+    if (/^(https?:|mailto:|tel:)/i.test(href)) {
+      const relId = `rId${++state.relCounter}`;
+      state.hyperlinks.push({ relId, url: href });
+      const runs: string[] = [];
+      const linkCtx: RunCtx = { ...ctx, underline: true };
+      for (const child of Array.from(el.childNodes)) inlineToXml(child, linkCtx, runs, state, maxWidthPx);
+      if (runs.length) {
+        out.push(`<w:hyperlink r:id="${relId}" w:history="1">${runs.join('')}</w:hyperlink>`);
+        return;
+      }
+      state.hyperlinks.pop();
+    }
+  }
+
   const next: RunCtx = { ...ctx };
   const cls = el.getAttribute('class') || '';
   if (tag === 'b' || tag === 'strong') next.bold = true;
@@ -266,9 +285,10 @@ function alignmentOf(el: Element): string | null {
   return null;
 }
 
-function paraXml(runs: string, opts: { style?: string; indLeft?: number; jc?: string | null } = {}): string {
+function paraXml(runs: string, opts: { style?: string; indLeft?: number; jc?: string | null; numPr?: string } = {}): string {
   let pPr = '';
   if (opts.style) pPr += `<w:pStyle w:val="${opts.style}"/>`;
+  if (opts.numPr) pPr += opts.numPr;
   if (opts.indLeft) pPr += `<w:ind w:left="${opts.indLeft}"/>`;
   if (opts.jc) pPr += `<w:jc w:val="${opts.jc}"/>`;
   return `<w:p>${pPr ? `<w:pPr>${pPr}</w:pPr>` : ''}${runs}</w:p>`;
@@ -278,7 +298,7 @@ function isBlockElement(el: Element): boolean {
   return BLOCK_TAGS.has(el.tagName.toLowerCase());
 }
 
-function cellParagraphsXml(td: Element, state: ExporterState, maxWidthPx: number): string {
+function cellParagraphsXml(td: Element, state: ExporterState, maxWidthPx: number, baseCtx: RunCtx = {}): string {
   const paras: string[] = [];
   let current: string[] = [];
   const flush = () => {
@@ -288,7 +308,7 @@ function cellParagraphsXml(td: Element, state: ExporterState, maxWidthPx: number
   const visit = (node: Node) => {
     if (node.nodeType === 3) {
       const t = (node.textContent || '').replace(/\u00a0/g, ' ');
-      if (t) current.push(runXml(t, {}));
+      if (t) current.push(runXml(t, baseCtx));
       return;
     }
     if (node.nodeType !== 1) return;
@@ -304,7 +324,7 @@ function cellParagraphsXml(td: Element, state: ExporterState, maxWidthPx: number
       flush();
       return;
     }
-    inlineToXml(el, {}, current, state, maxWidthPx);
+    inlineToXml(el, baseCtx, current, state, maxWidthPx);
   };
   for (const c of Array.from(td.childNodes)) visit(c);
   if (current.length || paras.length === 0) flush();
@@ -324,7 +344,8 @@ function tableXml(table: Element, state: ExporterState, maxWidthPx: number): str
     let row = '<w:tr>';
     const cells = Array.from(tr.children).filter((c) => /^(TD|TH)$/i.test(c.tagName));
     for (const cell of cells) {
-      row += `<w:tc><w:tcPr><w:tcW w:w="0" w:type="auto"/></w:tcPr>${cellParagraphsXml(cell, state, maxWidthPx)}</w:tc>`;
+      const header = cell.tagName.toUpperCase() === 'TH';
+      row += `<w:tc><w:tcPr><w:tcW w:w="0" w:type="auto"/></w:tcPr>${cellParagraphsXml(cell, state, maxWidthPx, header ? { bold: true } : {})}</w:tc>`;
     }
     row += '</w:tr>';
     body += row;
@@ -338,11 +359,11 @@ function tableXml(table: Element, state: ExporterState, maxWidthPx: number): str
   return `<w:tbl><w:tblPr><w:tblW w:w="0" w:type="auto"/>${borders}</w:tblPr><w:tblGrid>${grid}</w:tblGrid>${body}</w:tbl>`;
 }
 
-function blockToXml(el: Element, state: ExporterState, maxWidthPx: number): string {
+function blockToXml(el: Element, state: ExporterState, maxWidthPx: number, listLevel = 0): string {
   const tag = el.tagName.toLowerCase();
   const maxW = Math.max(120, maxWidthPx);
 
-  if (el.classList.contains('nero-page-break')) return '';
+  if (el.classList.contains('nero-page-break')) return '<w:p><w:r><w:br w:type="page"/></w:r></w:p>';
 
   if (el.hasAttribute('data-nero-toc')) {
     const items = Array.from(el.querySelectorAll('.toc-item'));
@@ -392,12 +413,16 @@ function blockToXml(el: Element, state: ExporterState, maxWidthPx: number): stri
   }
 
   if (tag === 'ul' || tag === 'ol') {
+    const ordered = tag === 'ol';
+    const numId = state.nums.length + 1;
+    state.nums.push({ numId, ordered });
+    const level = Math.min(8, Math.max(0, listLevel));
+    const numPr = `<w:numPr><w:ilvl w:val="${level}"/><w:numId w:val="${numId}"/></w:numPr>`;
     const parts: string[] = [];
     const items = Array.from(el.children).filter((c) => c.tagName.toLowerCase() === 'li');
-    items.forEach((li, idx) => {
-      const prefix = tag === 'ol' ? `${idx + 1}. ` : '• ';
+    for (const li of items) {
       const nested: Element[] = [];
-      const runs: string[] = [runXml(prefix, {})];
+      const runs: string[] = [];
       for (const c of Array.from(li.childNodes)) {
         if (c.nodeType === 1 && /^(UL|OL)$/i.test((c as Element).tagName)) {
           nested.push(c as Element);
@@ -409,9 +434,9 @@ function blockToXml(el: Element, state: ExporterState, maxWidthPx: number): stri
           inlineToXml(c, {}, runs, state, maxW);
         }
       }
-      parts.push(paraXml(runs.join(''), { indLeft: 720 }));
-      for (const n of nested) parts.push(blockToXml(n, state, maxW));
-    });
+      parts.push(paraXml(runs.join(''), { numPr }));
+      for (const n of nested) parts.push(blockToXml(n, state, maxW, level + 1));
+    }
     return parts.join('');
   }
 
@@ -457,6 +482,8 @@ export function htmlToDocxBody(
     footnotes: [],
     footnoteMap: new Map(footnotes.map((f) => [f.id, f.text])),
     footnoteIds: new Set(),
+    hyperlinks: [],
+    nums: [],
   };
   const doc = new DOMParser().parseFromString(`<div id="docx-root">${html || ''}</div>`, 'text/html');
   const root = doc.getElementById('docx-root');
@@ -503,6 +530,22 @@ function headerFooterXml(kind: 'hdr' | 'ftr', text: string): string {
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<w:${kind} xmlns:w="${W_NS}" xmlns:r="${REL_NS}"><w:p>${runs}</w:p></w:${kind}>`;
 }
 
+function numberingXml(state: ExporterState): string {
+  const bulletLevels = Array.from({ length: 9 }, (_, lvl) =>
+    `<w:lvl w:ilvl="${lvl}"><w:start w:val="1"/><w:numFmt w:val="bullet"/><w:lvlText w:val="•"/><w:lvlJc w:val="left"/><w:pPr><w:ind w:left="${720 * (lvl + 1)}" w:hanging="360"/></w:pPr><w:rPr><w:rFonts w:ascii="Symbol" w:hAnsi="Symbol" w:hint="default"/></w:rPr></w:lvl>`,
+  ).join('');
+  const decimalLevels = Array.from({ length: 9 }, (_, lvl) =>
+    `<w:lvl w:ilvl="${lvl}"><w:start w:val="1"/><w:numFmt w:val="decimal"/><w:lvlText w:val="%${lvl + 1}."/><w:lvlJc w:val="left"/><w:pPr><w:ind w:left="${720 * (lvl + 1)}" w:hanging="360"/></w:pPr></w:lvl>`,
+  ).join('');
+  const abstracts =
+    `<w:abstractNum w:abstractNumId="0"><w:multiLevelType w:val="hybridMultilevel"/>${bulletLevels}</w:abstractNum>` +
+    `<w:abstractNum w:abstractNumId="1"><w:multiLevelType w:val="hybridMultilevel"/>${decimalLevels}</w:abstractNum>`;
+  const nums = state.nums
+    .map((n) => `<w:num w:numId="${n.numId}"><w:abstractNumId w:val="${n.ordered ? 1 : 0}"/></w:num>`)
+    .join('');
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<w:numbering xmlns:w="${W_NS}">${abstracts}${nums}</w:numbering>`;
+}
+
 export function buildDocx(content: DocumentContent): Uint8Array {
   const layout = content.page ?? defaultPageLayout();
   const { bodyXml, state } = htmlToDocxBody(content.html || '', layout, content.footnotes ?? []);
@@ -517,11 +560,14 @@ export function buildDocx(content: DocumentContent): Uint8Array {
 
   const hasHeader = !!(content.header || '').trim();
   const hasFooter = !!(content.footer || '').trim();
+  const hasNumbering = state.nums.length > 0;
 
   let headerRel = '';
   let footerRel = '';
+  let numberingRel = '';
   if (hasHeader) headerRel = `rId${++state.relCounter}`;
   if (hasFooter) footerRel = `rId${++state.relCounter}`;
+  if (hasNumbering) numberingRel = `rId${++state.relCounter}`;
 
   const sectPr = `<w:sectPr>${hasHeader ? `<w:headerReference w:type="default" r:id="${headerRel}"/>` : ''}${hasFooter ? `<w:footerReference w:type="default" r:id="${footerRel}"/>` : ''}<w:pgSz w:w="${pageW}" w:h="${pageH}"${landscape ? ' w:orient="landscape"' : ''}/><w:pgMar w:top="${margin(m.top)}" w:right="${margin(m.right)}" w:bottom="${margin(m.bottom)}" w:left="${margin(m.left)}" w:header="720" w:footer="720" w:gutter="0"/></w:sectPr>`;
 
@@ -553,18 +599,31 @@ export function buildDocx(content: DocumentContent): Uint8Array {
       `<Relationship Id="${footerRel}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer1.xml"/>`,
     );
   }
+  for (const link of state.hyperlinks) {
+    relItems.push(
+      `<Relationship Id="${link.relId}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="${escapeXml(link.url)}" TargetMode="External"/>`,
+    );
+  }
+  if (hasNumbering) {
+    relItems.push(
+      `<Relationship Id="${numberingRel}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/numbering" Target="numbering.xml"/>`,
+    );
+  }
   const documentRels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${relItems.join('')}</Relationships>`;
 
   const contentTypes = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Default Extension="jpeg" ContentType="image/jpeg"/><Default Extension="jpg" ContentType="image/jpeg"/><Default Extension="gif" ContentType="image/gif"/><Default Extension="bmp" ContentType="image/bmp"/><Default Extension="webp" ContentType="image/webp"/><Default Extension="svg" ContentType="image/svg+xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>${hasFootnotes ? '<Override PartName="/word/footnotes.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footnotes+xml"/>' : ''}${hasHeader ? '<Override PartName="/word/header1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/>' : ''}${hasFooter ? '<Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/>' : ''}</Types>`;
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Default Extension="jpeg" ContentType="image/jpeg"/><Default Extension="jpg" ContentType="image/jpeg"/><Default Extension="gif" ContentType="image/gif"/><Default Extension="bmp" ContentType="image/bmp"/><Default Extension="webp" ContentType="image/webp"/><Default Extension="svg" ContentType="image/svg+xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>${hasFootnotes ? '<Override PartName="/word/footnotes.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footnotes+xml"/>' : ''}${hasHeader ? '<Override PartName="/word/header1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/>' : ''}${hasFooter ? '<Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/>' : ''}${hasNumbering ? '<Override PartName="/word/numbering.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml"/>' : ''}<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>`;
 
   const rootRels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>`;
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/></Relationships>`;
+
+  const coreXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>${escapeXml(content.title || '')}</dc:title><dc:creator>NeroText</dc:creator><cp:lastModifiedBy>NeroText</cp:lastModifiedBy></cp:coreProperties>`;
 
   const files: Record<string, Uint8Array> = {
     '[Content_Types].xml': strToU8(contentTypes),
     '_rels/.rels': strToU8(rootRels),
+    'docProps/core.xml': strToU8(coreXml),
     'word/document.xml': strToU8(documentXml),
     'word/styles.xml': strToU8(stylesXml()),
     'word/_rels/document.xml.rels': strToU8(documentRels),
@@ -572,6 +631,7 @@ export function buildDocx(content: DocumentContent): Uint8Array {
   for (const img of state.media) files[`word/media/${img.name}`] = img.bytes;
   if (hasHeader) files['word/header1.xml'] = strToU8(headerFooterXml('hdr', content.header));
   if (hasFooter) files['word/footer1.xml'] = strToU8(headerFooterXml('ftr', content.footer));
+  if (hasNumbering) files['word/numbering.xml'] = strToU8(numberingXml(state));
   if (hasFootnotes) {
     const fnBody = state.footnotes
       .map(
@@ -624,6 +684,46 @@ function parseRels(xml: string | undefined): Record<string, string> {
     /* ignore */
   }
   return map;
+}
+
+type ListFormat = 'bullet' | 'decimal' | 'other';
+
+function parseNumbering(xml: string | undefined): Map<number, Map<number, ListFormat>> {
+  const out = new Map<number, Map<number, ListFormat>>();
+  if (!xml) return out;
+  try {
+    const doc = new DOMParser().parseFromString(xml, 'application/xml');
+    const absMap = new Map<number, Map<number, ListFormat>>();
+    for (const el of Array.from(doc.getElementsByTagName('*'))) {
+      if (el.localName !== 'abstractNum') continue;
+      const idRaw = wAttr(el, 'abstractNumId');
+      const id = idRaw != null ? Number(idRaw) : NaN;
+      if (!Number.isFinite(id)) continue;
+      const levels = new Map<number, ListFormat>();
+      for (const lvl of Array.from(el.children)) {
+        if (lvl.localName !== 'lvl') continue;
+        const ilvl = Number(wAttr(lvl, 'ilvl') ?? 0) || 0;
+        const fmt = childByName(lvl, 'numFmt');
+        const val = fmt ? wAttr(fmt, 'val') || '' : '';
+        levels.set(ilvl, val === 'bullet' ? 'bullet' : val === 'decimal' ? 'decimal' : 'other');
+      }
+      absMap.set(id, levels);
+    }
+    for (const el of Array.from(doc.getElementsByTagName('*'))) {
+      if (el.localName !== 'num') continue;
+      const numRaw = wAttr(el, 'numId');
+      const numId = numRaw != null ? Number(numRaw) : NaN;
+      if (!Number.isFinite(numId)) continue;
+      const abs = childByName(el, 'abstractNumId');
+      const absRaw = abs ? wAttr(abs, 'val') : null;
+      const absId = absRaw != null ? Number(absRaw) : NaN;
+      const levels = absMap.get(absId);
+      if (levels) out.set(numId, levels);
+    }
+  } catch {
+    /* Nummerierung ist optional */
+  }
+  return out;
 }
 
 function parseRun(r: Element, media: Map<string, string>, rels: Record<string, string>, files: Record<string, Uint8Array>): string {
@@ -699,12 +799,19 @@ function parseRun(r: Element, media: Map<string, string>, rels: Record<string, s
   return `${openTag}${wrapped}${closeTag}`;
 }
 
-function parseParagraph(p: Element, media: Map<string, string>, rels: Record<string, string>, files: Record<string, Uint8Array>): { tag: string; inner: string; style: string } {
+function parseParagraph(
+  p: Element,
+  media: Map<string, string>,
+  rels: Record<string, string>,
+  files: Record<string, Uint8Array>,
+  numbering: Map<number, Map<number, ListFormat>> = new Map(),
+): { tag: string; inner: string; style: string; list?: { level: number; ordered: boolean } } {
   const pPr = childByName(p, 'pPr');
   let headingLevel = 0;
   let jc = '';
   let indLeft: number | null = null;
   let listPrefix = '';
+  let listInfo: { level: number; ordered: boolean } | undefined;
   if (pPr) {
     const pStyle = childByName(pPr, 'pStyle');
     const styleId = pStyle ? wAttr(pStyle, 'val') || '' : '';
@@ -728,14 +835,34 @@ function parseParagraph(p: Element, media: Map<string, string>, rels: Record<str
       if (left > 0) indLeft = left;
     }
     const numPr = childByName(pPr, 'numPr');
-    if (numPr) listPrefix = '• ';
+    if (numPr) {
+      const ilvlEl = childByName(numPr, 'ilvl');
+      const numIdEl = childByName(numPr, 'numId');
+      const levelRaw = ilvlEl ? Number(wAttr(ilvlEl, 'val') ?? 0) : 0;
+      const level = Number.isFinite(levelRaw) ? Math.max(0, Math.min(8, Math.round(levelRaw))) : 0;
+      const numIdRaw = numIdEl ? Number(wAttr(numIdEl, 'val') ?? 0) : 0;
+      const numId = Number.isFinite(numIdRaw) ? Math.round(numIdRaw) : 0;
+      if (numId > 0) {
+        const fmt = numbering.get(numId)?.get(level);
+        listInfo = { level, ordered: fmt === 'decimal' };
+        listPrefix = listInfo.ordered ? '' : '• ';
+      }
+    }
   }
 
   const innerParts: string[] = [];
   const visit = (el: Element) => {
     for (const c of Array.from(el.children)) {
       if (c.localName === 'r') innerParts.push(parseRun(c, media, rels, files));
-      else if (c.localName === 'hyperlink' || c.localName === 'ins' || c.localName === 'smartTag' || c.localName === 'sdt' || c.localName === 'sdtContent') visit(c);
+      else if (c.localName === 'hyperlink') {
+        const rid = c.getAttributeNS(REL_NS, 'id') ?? c.getAttribute('r:id') ?? c.getAttribute('id');
+        const target = rid ? rels[rid] : undefined;
+        const before = innerParts.length;
+        visit(c);
+        const linked = innerParts.splice(before);
+        if (target && linked.length) innerParts.push(`<a href="${escapeXml(target)}">${linked.join('')}</a>`);
+        else innerParts.push(...linked);
+      } else if (c.localName === 'ins' || c.localName === 'smartTag' || c.localName === 'sdt' || c.localName === 'sdtContent') visit(c);
       // w:del (gelöschter Text) wird nicht übernommen
     }
   };
@@ -746,17 +873,30 @@ function parseParagraph(p: Element, media: Map<string, string>, rels: Record<str
   const styles: string[] = [];
   if (jc) styles.push(`text-align:${jc}`);
   if (indLeft) styles.push(`margin-left:${Math.round((indLeft / 1440) * 96)}px`);
-  return { tag: headingLevel ? `h${headingLevel}` : 'p', inner, style: styles.join(';') };
+  return { tag: headingLevel ? `h${headingLevel}` : 'p', inner, style: styles.join(';'), list: listInfo };
 }
 
-function parseTable(tbl: Element, media: Map<string, string>, rels: Record<string, string>, files: Record<string, Uint8Array>): string {
+function isPageBreakParagraph(p: Element): boolean {
+  const runs = childrenByName(p, 'r');
+  if (runs.length !== 1) return false;
+  const kids = Array.from(runs[0].children).filter((c) => c.localName !== 'rPr');
+  return kids.length === 1 && kids[0].localName === 'br' && wAttr(kids[0], 'type') === 'page';
+}
+
+function parseTable(
+  tbl: Element,
+  media: Map<string, string>,
+  rels: Record<string, string>,
+  files: Record<string, Uint8Array>,
+  numbering: Map<number, Map<number, ListFormat>> = new Map(),
+): string {
   const rows = childrenByName(tbl, 'tr');
   let html = '<table class="nero-table"><tbody>';
   for (const tr of rows) {
     html += '<tr>';
     for (const tc of childrenByName(tr, 'tc')) {
       const cellParas = childrenByName(tc, 'p')
-        .map((p) => parseParagraph(p, media, rels, files))
+        .map((p) => parseParagraph(p, media, rels, files, numbering))
         .map((x) => x.inner)
         .join('<br>');
       html += `<td>${cellParas || '<br>'}</td>`;
@@ -792,51 +932,77 @@ export function importDocx(data: Uint8Array): DocumentContent {
   if (!body) throw new Error('DOCX-Datei enthält keinen Dokumentinhalt.');
 
   const rels = parseRels(files['word/_rels/document.xml.rels'] ? strFromU8(files['word/_rels/document.xml.rels']) : undefined);
+  const numbering = parseNumbering(files['word/numbering.xml'] ? strFromU8(files['word/numbering.xml']) : undefined);
   const media = new Map<string, string>();
   const blocks: string[] = [];
-  let inList = false;
-  let listTag = 'ul';
+  const listItems: { level: number; tag: 'ul' | 'ol'; inner: string }[] = [];
 
-  const closeList = () => {
-    if (inList) {
-      blocks.push(`</${listTag}>`);
-      inList = false;
+  // Verschachtelte Listen aus den Ebenen der Word-Nummerierung (w:ilvl) aufbauen.
+  const flushList = () => {
+    if (!listItems.length) return;
+    const out: string[] = [];
+    const stack: { tag: 'ul' | 'ol' }[] = [];
+    for (const item of listItems) {
+      const level = Math.min(item.level, stack.length);
+      while (stack.length > level + 1) {
+        const top = stack.pop()!;
+        out.push(`</li></${top.tag}>`);
+      }
+      if (stack.length === level + 1 && stack[stack.length - 1].tag !== item.tag) {
+        const top = stack.pop()!;
+        out.push(`</li></${top.tag}>`);
+      }
+      if (stack.length === level) {
+        stack.push({ tag: item.tag });
+        out.push(`<${item.tag}><li>${item.inner}`);
+      } else {
+        out.push(`</li><li>${item.inner}`);
+      }
     }
+    while (stack.length) {
+      const top = stack.pop()!;
+      out.push(`</li></${top.tag}>`);
+    }
+    blocks.push(out.join(''));
+    listItems.length = 0;
   };
 
   for (const child of Array.from(body.children)) {
     if (child.localName === 'p') {
-      const { tag, inner, style } = parseParagraph(child, media, rels, files);
-      // Listen-Erkennung: Aufzählungszeichen am Anfang
-      if (tag === 'p' && /^•\s/.test(inner)) {
-        if (!inList) {
-          inList = true;
-          listTag = 'ul';
-          blocks.push('<ul>');
-        }
-        blocks.push(`<li>${inner.replace(/^•\s/, '')}</li>`);
+      if (isPageBreakParagraph(child)) {
+        flushList();
+        blocks.push('<div class="nero-page-break" contenteditable="false"></div>');
         continue;
       }
-      closeList();
+      const { tag, inner, style, list } = parseParagraph(child, media, rels, files, numbering);
+      // Listen: echte Word-Nummerierung (w:numPr inkl. Ebene) oder Aufzählungszeichen am Anfang
+      const bulletText = /^•\s/.test(inner);
+      if (tag === 'p' && (list || bulletText)) {
+        const listTagName: 'ul' | 'ol' = list?.ordered ? 'ol' : 'ul';
+        const itemText = listTagName === 'ul' && bulletText ? inner.replace(/^•\s/, '') : inner;
+        listItems.push({ level: list?.level ?? 0, tag: listTagName, inner: itemText });
+        continue;
+      }
+      flushList();
       const styleAttr = style ? ` style="${style}"` : '';
       if (tag === 'p') blocks.push(`<p${styleAttr}>${inner}</p>`);
       else blocks.push(`<${tag}${styleAttr}>${inner}</${tag}>`);
     } else if (child.localName === 'tbl') {
-      closeList();
-      blocks.push(parseTable(child, media, rels, files));
+      flushList();
+      blocks.push(parseTable(child, media, rels, files, numbering));
     } else if (child.localName === 'sdt') {
       const content = childByName(child, 'sdtContent');
       if (content) {
         for (const p of childrenByName(content, 'p')) {
-          const { tag, inner, style } = parseParagraph(p, media, rels, files);
-          closeList();
+          const { tag, inner, style } = parseParagraph(p, media, rels, files, numbering);
+          flushList();
           const styleAttr = style ? ` style="${style}"` : '';
           blocks.push(`<${tag}${styleAttr}>${inner}</${tag}>`);
         }
       }
     }
   }
-  closeList();
+  flushList();
 
   // Fußnoten aus word/footnotes.xml übernehmen
   const footnotes: Footnote[] = [];

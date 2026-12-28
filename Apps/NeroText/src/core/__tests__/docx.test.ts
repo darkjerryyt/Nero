@@ -50,7 +50,9 @@ describe('DOCX-Export', () => {
     expect(xml).toContain('w:val="FF0000"');
     expect(xml).toContain('<w:tbl>');
     expect(xml).toContain('<w:drawing>');
-    expect(xml).toContain('• ');
+    expect(xml).toContain('<w:numPr>');
+    expect(strFromU8(files['word/numbering.xml'])).toContain('w:numFmt w:val="bullet"');
+    expect(strFromU8(files['word/numbering.xml'])).toContain('w:lvlText w:val="•"');
     expect(xml).toContain('Bericht 2026');
 
     // XML muss wohlgeformt sein
@@ -110,6 +112,38 @@ describe('DOCX-Export', () => {
     expect(xml).toMatch(/<w:rPr><w:rFonts[^>]*\/><w:sz w:val="20"\/><w:szCs w:val="20"\/><\/w:rPr>/);
   });
 
+  it('exportiert Hyperlinks, Seitenumbrüche und echte Listen und importiert sie wieder', () => {
+    const doc = createEmptyDocument();
+    doc.title = 'Struktur & Links';
+    doc.html =
+      '<p>Siehe <a href="https://example.com/a?x=1&amp;y=2">Beispiel</a>.</p>' +
+      '<div class="nero-page-break" contenteditable="false"></div>' +
+      '<ol><li>Erster</li><li>Zweiter</li></ol>' +
+      '<table class="nero-table"><thead><tr><th>Kopf</th></tr></thead><tbody><tr><td>Wert</td></tr></tbody></table>';
+    const files = unzipSync(buildDocx(doc));
+    const xml = strFromU8(files['word/document.xml']);
+    expect(xml).toMatch(/<w:hyperlink r:id="rId\d+" w:history="1">/);
+    expect(xml).toContain('<w:br w:type="page"/>');
+    expect(xml).toContain('<w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr>');
+    expect(xml).toContain('<w:b/><w:bCs/>');
+    const numbering = files['word/numbering.xml'];
+    expect(numbering).toBeDefined();
+    expect(strFromU8(numbering)).toContain('w:numFmt w:val="decimal"');
+    expect(strFromU8(numbering)).toContain('<w:num w:numId="1"><w:abstractNumId w:val="1"/></w:num>');
+    expect(strFromU8(files['word/_rels/document.xml.rels'])).toContain(
+      'Target="https://example.com/a?x=1&amp;y=2" TargetMode="External"',
+    );
+    expect(strFromU8(files['[Content_Types].xml'])).toContain('/word/numbering.xml');
+    expect(strFromU8(files['docProps/core.xml'])).toContain('Struktur &amp; Links');
+    const imported = importDocx(buildDocx(doc));
+    expect(imported.html).toContain('<a href="https://example.com/a?x=1&amp;y=2">');
+    expect(imported.html).toContain('Beispiel');
+    expect(imported.html).toContain('class="nero-page-break"');
+    expect(imported.html).toContain('<ol><li>Erster</li><li>Zweiter</li></ol>');
+    expect(imported.html).toContain('Kopf');
+    expect(imported.html).toContain('Wert');
+  });
+
   it('normalisiert CSS-Farben für Word', () => {
     expect(cssColorToHex('#abc')).toBe('AABBCC');
     expect(cssColorToHex('rgb(255, 0, 128)')).toBe('FF0080');
@@ -141,6 +175,16 @@ describe('DOCX-Import', () => {
     const second = importDocx(buildDocx(imported));
     expect(second.html).toContain('Bericht 2026');
     expect(second.html).toContain('A2');
+  });
+
+  it('erhält verschachtelte Listenebenen beim DOCX-Import', () => {
+    const doc = createEmptyDocument();
+    doc.html = '<ul><li>Ebene 0<ul><li>Ebene 1</li></ul></li><li>Ebene 0b</li></ul>';
+    const files = unzipSync(buildDocx(doc));
+    const xml = strFromU8(files['word/document.xml']);
+    expect(xml).toContain('<w:numPr><w:ilvl w:val="1"/><w:numId w:val="2"/></w:numPr>');
+    const imported = importDocx(buildDocx(doc));
+    expect(imported.html).toContain('<ul><li>Ebene 0<ul><li>Ebene 1</li></ul></li><li>Ebene 0b</li></ul>');
   });
 
   it('weist ungültige und beschädigte Dateien klar zurück', () => {

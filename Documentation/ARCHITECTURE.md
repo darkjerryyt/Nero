@@ -190,6 +190,7 @@ Hauptprozess (`Apps/NeroLauncher/electron/main.cjs`):
 - **NeroNotizen:** `model/tasks.ts`, `model/flashcards.ts`, `model/links.ts`, `model/security.ts`, `model/versions.ts`, `model/markdown.ts`; Aufgaben, Papierkorb, Favoriten, Unterseiten, Lernkarten/Leitner, Wiki-Links/Backlinks, Sitzungssperre, Versionen, Formen/Raster, Vorlagen.
 - **NeroSlides:** `animations.ts` (Animationen, Startmodi, Zeitachsen), `coach.ts` (Design-/Lesbarkeits-/Inhaltsanalyse), erweiterte Master/Felder, Vorlagen, SmartArt, Medien, Präsentationswerkzeuge, PPTX/PDF.
 - **Gemeinsam:** Dokumentenschutz über `Shared/src/secure.ts`; Diagramme über `Shared/src/interop.ts`.
+- **2.0.3 (Office-Kompatibilität):** DOCX mit echten Hyperlinks, Seitenumbrüchen, Word-Listen (`numbering.xml`), fetten Tabellenköpfen und `docProps/core.xml`; XLSX mit `_xlfn._xlws.`-Präfixen, dynamischen Array-Metadaten (`xl/metadata.xml`), definierten Namen, Fixierung, AutoFilter, Datenüberprüfung, bedingter Formatierung und Blattfarbe; PPTX mit `a:latin` und `a:buChar`; Importe entsprechend erweitert. Einzelheiten: `CHANGELOG.md`, `NEROSWITCH-OFFICE-CHECK.md`.
 
 ## 7. Build-Pipeline
 

@@ -25,6 +25,44 @@ früheren Fehlern einen Reparaturdialog gezeigt hätten und wie die Dateien real
 werden, ist **nicht geprüft** – die Aussagen dazu stammen aus dem Validator bzw. der
 Spezifikation, nicht aus Office.
 
+## Nachtrag 2 – Release 2.0.3 (28.12.2026)
+
+Mit Release 2.0.3 (Launcher, NeroText, NeroTabelle, NeroSlides) wurden weitere Lücken geschlossen
+und erneut mit dem Open XML SDK 3.1.1 (`OpenXmlValidator`, Office 2019) geprüft. **Echtes
+Word/Excel/PowerPoint bleibt ungeprüft** (nicht installiert).
+
+- **DOCX (NeroText 2.0.3):** externe Hyperlinks als `w:hyperlink` mit Beziehung
+  (`TargetMode="External"`), Seitenumbrüche als `w:br w:type="page"`, echte Word-Listen über
+  `word/numbering.xml` (`w:numPr`, bullet/decimal, verschachtelt, je Liste eigene `w:num`),
+  Tabellenkopfzellen (`th`) fett, `docProps/core.xml` (Titel, Autor). Der Import erkennt
+  Hyperlinks, echte Listen (bullet/decimal) und Seitenumbrüche.
+- **XLSX (NeroTabelle 2.0.3):** korrekte Präfixe `_xlfn._xlws.FILTER` und `_xlfn._xlws.SORT`;
+  dynamische Formeln mit `cm="1"`, `<f t="array" ref="…">` (Spill-Bereich aus der Engine) und
+  `xl/metadata.xml` (XLDAPR, Content Type, Beziehung); gecachte Spill-Werte als Zellen;
+  definierte Namen (`definedNames`, inkl. `_xlnm._FilterDatabase`); fixierte Zeilen/Spalten
+  (`pane`); AutoFilter mit Kriterium; Datenüberprüfung (Liste, ganze Zahl, Dezimal, Textlänge);
+  bedingte Formatierung (`cellIs`/`between`/`containsText`/`duplicateValues` mit `dxfs`);
+  Blattfarbe (`sheetPr/tabColor`). Der Import liest diese Angaben (Filter nur mit Kriterium) und
+  überspringt gecachte Spill-Zellen, damit dynamische Arrays nicht als blockiert gelten.
+- **PPTX (NeroSlides 2.0.3):** `a:latin typeface` aus `fontFamily`; echte Aufzählungen
+  (`a:buFont`/`a:buChar`) statt `• `-Präfix; Import erkennt Schriftart und `bullets`.
+- **Nachprüfung:** fünf neue Proben mit den Exportern erzeugt und validiert:
+  `docx-features.docx`, `docx-simple.docx`, `xlsx-features.xlsx`, `xlsx-simple.xlsx`,
+  `pptx-features.pptx` → **alle 0 Fehler**. Die Proben enthielten
+  u. a. Hyperlinks (https/mailto), Seitenumbruch, verschachtelte Listen, Kopf-/Fußzeile, Fußnote,
+  Bild, Tabellenkopf, kombinierte Formate; XLSX mit zwei Blättern, SORTIEREN/FILTER/EINDEUTIG/
+  SEQUENZ, Namen, Fixierung, Filter, 5 Validierungen, 6 bedingten Formaten, Blattfarbe, Verbund;
+  PPTX mit zwei Folien, Notizen, Schriftarten, Bullets, 8 Formen, Bild, Tabelle, Diagramm (als
+  Tabelle), Übergang.
+- **Tests:** NeroText 65, NeroTabelle 78, NeroSlides 86, NeroLauncher 57 (NeroSwitch) u. a. grün;
+  Typprüfung für die vier geänderten Programme grün. Die HTML-Oberfläche wurde nicht visuell
+  geprüft.
+- **Weiterhin offen:** DOCX-Tabellenbreiten/-verbünde/-hintergründe, Wasserzeichen,
+  Seitenhintergrund/-rahmen, Abschnitts-/Spaltenlayout, Kommentare, Inhaltsverzeichnis als Feld,
+  erste Seite anders; XLSX-Diagramme, Sparklines, Blattschutz, Pivot-Tabellen, Hyperlinks,
+  `docProps`; PPTX-Animationen, Freihand, Video/Audio, echte Diagramme, Folienlayouts,
+  Notizformatierung.
+
 ## Nachtrag 28.12.2026: behobene Schemafehler und Nachprüfung
 
 - **DOCX:** `runXml` in `NeroText/src/core/docx.ts` schreibt die Kinder von `w:rPr` jetzt in der
@@ -43,11 +81,10 @@ Spezifikation, nicht aus Office.
 - **Tests/Typprüfung:** NeroText `docx.test.ts` + `v2.test.ts` 33/33, NeroSlides
   `pptx.test.ts` 7/7, NeroLauncher `convert.test.ts` 11/11; Typprüfung NeroText und NeroSlides
   grün.
-- **Offen bleibt:** der Test in echtem Word/Excel/PowerPoint (weiterhin nicht installiert) sowie
-  die unten genannten fehlenden Funktionen und XLSX-Formelthemen. Die Installer/Pakete wurden
-  nicht neu gebaut (keine Versionserhöhung); die veröffentlichte und die installierte 2.0.2
-  enthalten daher weiterhin die alten Exporter, bis die Programme bzw. der Launcher neu gebaut
-  werden.
+- **Offen bleibt:** der Test in echtem Word/Excel/PowerPoint (weiterhin nicht installiert). Die
+  Installer/Pakete wurden für 2.0.2 nicht neu gebaut; die veröffentlichte und die installierte
+  2.0.2 enthielten daher weiterhin die alten Exporter. Mit Release 2.0.3 sind die neuen Exporter
+  in Launcher, NeroText, NeroTabelle und NeroSlides gebaut und veröffentlicht (siehe Nachtrag 2).
 
 ## Prüfumgebung
 
@@ -110,7 +147,7 @@ im Projekt.
 Behoben: `runXml` schreibt `w:rPr` jetzt in der Schema-Reihenfolge (siehe Nachtrag); die
 Nachprüfung meldet 0 Fehler. Word-Verhalten ist weiterhin nicht geprüft.
 
-### Was fehlt oder vereinfacht ist (per XML bestätigt)
+### Was fehlt oder vereinfacht ist (Stand 2.0.2; in 2.0.3 behoben: Hyperlinks, Seitenumbrüche, Listen, Tabellenkopf fett, `docProps`)
 
 - **Hyperlinks:** `<a href>` wird nur unterstrichener Text. Es gibt kein `w:hyperlink`, keine
   Beziehung und kein Link-Ziel; der Link ist in Word nicht klickbar.
@@ -144,7 +181,7 @@ Formeln werden als Excel-Englisch gespeichert, mit zwischengespeichertem Wert. G
 `SUM`, `AVERAGE`, `IF`, `SUMPRODUCT`, Blattbezug `Daten!A2:A5`, `_xlfn.TEXTJOIN`, `_xlfn.IFS`,
 `_xlfn.XLOOKUP` (Präfixe korrekt); `=1/0` als Fehlerzelle (`t="e"`, `#DIV/0!`).
 
-### Fehler / Risiko bei Formeln
+### Fehler / Risiko bei Formeln (Stand 2.0.2; in 2.0.3 behoben)
 
 - **`SORTIEREN` wird als `_xlfn.SORT` gespeichert** (Testzelle F6). Nach [MS-XLSX] muss die
   gespeicherte Form `_xlfn._xlws.SORT` lauten. `FILTER` ist im Exporter ebenso `_xlfn.FILTER`
@@ -155,7 +192,7 @@ Formeln werden als Excel-Englisch gespeichert, mit zwischengespeichertem Wert. G
   sie wie alte Formeln (implizite Schnittmenge, nur erster Wert); das Ergebnisarray erscheint
   nicht. **Nicht in Excel geprüft.**
 
-### Was fehlt (im XML nicht enthalten; Exporter schreibt nur Zellen, Zeilen, Spalten, Verbünde, Blattliste)
+### Was fehlt (Stand 2.0.2; in 2.0.3 behoben: Fixierung, Filter, Validierung, bedingte Formatierung, Blattfarbe, Namen, Dynamik-Metadaten; weiterhin offen: Diagramme, Sparklines, Blattschutz, Hyperlinks, `docProps`)
 
 - Fixierte Bereiche (`freezeRows`/`freezeCols`), Autofilter, Datenüberprüfung, bedingte
   Formatierung, Blattfarbe (`tabColor`), Blattschutz.
@@ -191,7 +228,7 @@ Nachprüfung mit Notizen: 0 Fehler; `vortrag.pptx` enthält weiterhin 3 Folien u
 keine direkten Notizen-Teile am Präsentationsteil. Ob PowerPoint vorher einen Reparaturhinweis
 zeigte, ist **nicht in PowerPoint geprüft**.
 
-### Was fehlt oder vereinfacht ist (per XML/Code bestätigt)
+### Was fehlt oder vereinfacht ist (Stand 2.0.2; in 2.0.3 behoben: Schriftart, echte Aufzählungen; weiterhin offen: Animationen, Freihand, Medien, echte Diagramme, Folienlayouts)
 
 - **Animationen:** kein `p:timing` (Test: 2 Animationen gesetzt).
 - **Freihand (`ink`) und Video/Audio (`media`):** Elemente werden nicht exportiert.
@@ -237,7 +274,9 @@ Drehung, Notizeninhalt in `notesSlide1.xml`, Dokumenttitel und Ersteller `NeroSl
 1. Auf einem PC mit installiertem Microsoft Office (Microsoft 365 oder Office 2021/2024) die
    Testdateien entsprechend der Tabelle neu erzeugen (NeroSwitch `convertFile`) und öffnen;
    Reparaturdialoge sowie Darstellung prüfen. Der Test wurde hier nicht ausgeführt.
-2. Danach lohnende Korrekturen: `_xlfn._xlws.`-Präfixe und dynamische Array-Metadaten in
-   `NeroTabelle/src/core/xlsx.ts`; fehlende XLSX-Funktionen (Fixierung, Filter, Überprüfung,
-   bedingte Formatierung, Namen, Diagramme); fehlende DOCX-/PPTX-Funktionen (Hyperlinks,
-   Seitenumbrüche, Animationen, echte Diagramme, Schriftarten).
+2. Danach lohnende Korrekturen: XLSX-Diagramme, Sparklines, Blattschutz, Pivot-Tabellen und
+   `docProps`; DOCX-Tabellenbreiten/-verbünde/-hintergründe, Wasserzeichen, Abschnitts-/Spaltenlayout,
+   Kommentare, Inhaltsverzeichnis als Feld; PPTX-Animationen, Freihand, Medien, echte Diagramme,
+   Folienlayouts. Die 2.0.3 umgesetzten Punkte (DOCX-Hyperlinks/-Seitenumbrüche/-Listen,
+   `_xlfn._xlws.`-Präfixe, Dynamik-Metadaten, Fixierung, Filter, Validierung, bedingte Formatierung,
+   Blattfarbe, Namen, PPTX-Schriftarten und Bullets) sind erledigt.

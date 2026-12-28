@@ -125,9 +125,9 @@
       chk('discovery: kein Fehler', !last.error, last.error);
       chk('discovery: nicht bestätigte Funde getrennt', Array.isArray(res.unconfirmed) && Array.isArray(res.unknown));
       const launchPkg = res.packages.filter((p) => p.appId === 'nerolauncher');
-      chk('discovery: Launcher-Installer im Release-Ordner gefunden', launchPkg.some((p) => /2\.0\.0/.test(String(p.version))), launchPkg);
+      chk('discovery: Launcher-Installer im Release-Ordner gefunden', launchPkg.some((p) => /2\.0\.3/.test(String(p.version))), launchPkg);
       const textPkg = res.packages.filter((p) => p.appId === 'nerotext');
-      chk('discovery: NeroText-Installer im Release-Ordner gefunden', textPkg.some((p) => String(p.version) === '2.0.0'), textPkg);
+      chk('discovery: NeroText-Installer im Release-Ordner gefunden', textPkg.some((p) => String(p.version) === '2.0.3'), textPkg);
       const textEntry = res.apps.find((a) => a.appId === 'nerotext');
       chk(
         'discovery: NeroText-Eintrag konsistent (installiert oder Paket vorhanden)',
@@ -168,19 +168,28 @@
       chk('update-center: Prüfsummen verfügbar', uc.checksumsAvailable === true);
       chk('update-center: 8 Einträge (Launcher + 7 Programme)', uc.apps.length === 8, uc.apps.length);
       const self = uc.apps.find((a) => a.appId === 'nerolauncher');
-      chk('update-center: Launcher-Eintrag mit Selbstupdate', !!(self && self.selfUpdate === true && self.latestVersion === '2.0.0'), self);
-      for (const id of ['nerotext', 'nerotabelle', 'neronotizen', 'neroslides']) {
+      chk('update-center: Launcher-Eintrag mit Selbstupdate', !!(self && self.selfUpdate === true && self.latestVersion === '2.0.3'), self);
+      const expectedOfficeVersions = { nerotext: '2.0.3', nerotabelle: '2.0.3', neronotizen: '2.0.0', neroslides: '2.0.3' };
+      for (const [id, expectedVersion] of Object.entries(expectedOfficeVersions)) {
         const a = uc.apps.find((x) => x.appId === id);
         chk(
-          `update-center: ${id} 2.0.0 + Prüfsumme + Rollback`,
-          !!(a && a.latestVersion === '2.0.0' && a.installerFile && /2\.0\.0/.test(a.installerFile) && a.checksumAvailable === true && a.rollback.length >= 1 && a.history.length >= 1),
+          `update-center: ${id} ${expectedVersion} + Prüfsumme + Rollback`,
+          !!(
+            a &&
+            a.latestVersion === expectedVersion &&
+            a.installerFile &&
+            a.installerFile.includes(`-${expectedVersion}.exe`) &&
+            a.checksumAvailable === true &&
+            a.rollback.length >= 1 &&
+            a.history.length >= 1
+          ),
           a && { latest: a.latestVersion, file: a.installerFile, checksum: a.checksumAvailable, rollback: a.rollback, history: a.history.length },
         );
       }
 
       const ver = await invoke('nero:launcher:verify-package', { appId: 'nerotext', kind: 'installer' });
       out.verifyNeroText = ver ? { ok: ver.ok, verified: ver.verified, file: ver.file, message: ver.message } : null;
-      chk('verify-package NeroText: Prüfsumme korrekt', !!(ver && ver.ok && ver.verified && ver.file === 'NeroText-Setup-2.0.0.exe'), ver);
+      chk('verify-package NeroText: Prüfsumme korrekt', !!(ver && ver.ok && ver.verified && ver.file === 'NeroText-Setup-2.0.3.exe'), ver);
       const verMissing = await invoke('nero:launcher:verify-package', { appId: 'gibtsnicht', kind: 'installer' });
       chk('verify-package: unbekannte App abgelehnt', !!(verMissing && verMissing.ok === false && verMissing.error), verMissing);
 
@@ -199,7 +208,7 @@
       chk('update-check: keine Auto-Installation bei force', !!(check && check.updated.length === 0), check && check.updated);
 
       const selfUp = await invoke('nero:launcher:run-self-update');
-      chk('run-self-update: 2.0.0 ist aktuell (kein Installer geöffnet)', !!(selfUp && selfUp.ok && selfUp.upToDate === true), selfUp);
+      chk('run-self-update: 2.0.3 ist aktuell (kein Installer geöffnet)', !!(selfUp && selfUp.ok && selfUp.upToDate === true), selfUp);
 
       const textApp = uc.apps.find((a) => a.appId === 'nerotext');
       if (textApp && !textApp.installed) {

@@ -39,7 +39,7 @@ function buildDeck(): { pres: Presentation; assets: AssetMap } {
   );
   s1 = addElementToSlide(
     s1,
-    newTextElement(theme, { x: 100, y: 200, w: 800, h: 200, text: 'Punkt 1\nPunkt 2', fontSize: 24, bullets: true, color: '#eafff2' }),
+    newTextElement(theme, { x: 100, y: 200, w: 800, h: 200, text: 'Punkt 1\nPunkt 2', fontSize: 24, bullets: true, color: '#eafff2', fontFamily: 'Georgia' }),
   );
   s1 = addElementToSlide(s1, newShapeElement(theme, 'rect', { x: 40, y: 40, w: 120, h: 80, fill: '#00ff00' }));
   s1 = addElementToSlide(s1, newShapeElement(theme, 'ellipse', { x: 200, y: 40, w: 120, h: 80, fill: '#ff0000', stroke: '#0000ff', strokeWidth: 3 }));
@@ -102,6 +102,11 @@ describe('PPTX-Export', () => {
     expect(slide1).toContain('prst="rightArrow"');
     expect(slide1).toContain('<p:pic>');
     expect(slide1).toContain('val="123456"');
+    // Echte Aufzählung und Schriftart statt Text-Präfix
+    expect(slide1).toContain('<a:buChar char="•"/>');
+    expect(slide1).toContain('<a:latin typeface="Georgia"/>');
+    expect(slide1).toContain('Punkt 1');
+    expect(slide1).not.toContain('>• Punkt 1<');
     // Diagramm ohne Vorrender-Bild → als Tabelle exportiert
     expect(slide1).toContain('Kategorie 1');
 
@@ -178,8 +183,11 @@ describe('PPTX-Import', () => {
     expect(texts[0].bold).toBe(true);
     expect(texts[0].align).toBe('center');
     expect(texts[0].fontSize).toBeGreaterThan(30);
-    // Aufzählung: Bullets werden als • exportiert und beim Import als Text übernommen
-    expect(texts.some((t) => t.text.includes('• Punkt 1'))).toBe(true);
+    // Aufzählung und Schriftart bleiben beim Import erhalten
+    const bulletText = texts.find((t) => t.text.includes('Punkt 1'));
+    expect(bulletText?.text).toBe('Punkt 1\nPunkt 2');
+    expect(bulletText?.bullets).toBe(true);
+    expect(bulletText?.fontFamily).toBe('Georgia');
 
     const shapes = s1.elements.filter((e): e is ShapeElement => e.kind === 'shape');
     const shapeKinds = shapes.map((s) => s.shape);

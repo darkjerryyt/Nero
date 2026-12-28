@@ -5,12 +5,12 @@
   "title": "Nero Launcher",
   "hasApp": true,
   "hasRootChild": true,
-  "text": "NERO CREATIVE & PRODUCTIVITY ECOSYSTEM ÜBERSICHT Dashboard ÖKOSYSTEM Programme 7 PC-Erkennung Update-Center Projekte Spiele & Programme Backup SYSTEM Einstellungen N Lokales Profil Alle Einstellungen · offline Nero Launcher 2.0.0 · Windows Übersicht Programme, Projekte, Dateien oder Befehle suchen … K N NERO ECOSYSTEM 2.0 Hallo. Deine Suite für Dokumente, Tabellen, Notizen, Präsentationen, Bildbea",
+  "text": "NERO CREATIVE & PRODUCTIVITY ECOSYSTEM ÜBERSICHT Dashboard ÖKOSYSTEM Programme 7 PC-Erkennung Update-Center 3 NeroSwitch Projekte 1 Spiele & Programme 105 Backup SYSTEM Einstellungen J Jerry Alle Einstellungen Nero Launcher 2.0.3 · Windows Übersicht Programme, Projekte, Dateien oder Befehle suchen … K J NERO ECOSYSTEM 2.0 Hallo, Jerry. Deine Suite für Dokumente, Tabellen, Notizen, Präsentationen, ",
   "errors": [],
   "evalResult": {
     "ok": true,
-    "total": 63,
-    "passed": 63,
+    "total": 60,
+    "passed": 60,
     "failures": [],
     "checks": [
       {
@@ -214,11 +214,11 @@
         "ok": true
       },
       {
-        "name": "update-center: nerotext 2.0.0 + Prüfsumme + Rollback",
+        "name": "update-center: nerotext 2.0.3 + Prüfsumme + Rollback",
         "ok": true
       },
       {
-        "name": "update-center: nerotabelle 2.0.0 + Prüfsumme + Rollback",
+        "name": "update-center: nerotabelle 2.0.3 + Prüfsumme + Rollback",
         "ok": true
       },
       {
@@ -226,7 +226,7 @@
         "ok": true
       },
       {
-        "name": "update-center: neroslides 2.0.0 + Prüfsumme + Rollback",
+        "name": "update-center: neroslides 2.0.3 + Prüfsumme + Rollback",
         "ok": true
       },
       {
@@ -238,18 +238,6 @@
         "ok": true
       },
       {
-        "name": "update-all: kein Fehler",
-        "ok": true
-      },
-      {
-        "name": "update-all: alle Ergebnisse ok",
-        "ok": true
-      },
-      {
-        "name": "update-all: nichts zu tun, keine Installation ausgelöst",
-        "ok": true
-      },
-      {
         "name": "update-check: fällig und ok",
         "ok": true
       },
@@ -258,7 +246,7 @@
         "ok": true
       },
       {
-        "name": "run-self-update: 2.0.0 ist aktuell (kein Installer geöffnet)",
+        "name": "run-self-update: 2.0.3 ist aktuell (kein Installer geöffnet)",
         "ok": true
       },
       {
@@ -273,11 +261,12 @@
         "splash": true,
         "startPage": "home",
         "updateCheck": "manual",
+        "updateSource": "https://nero-update-portal-64gh6w.freebuff.site/updates.json",
         "autoInstall": false,
-        "lastCheckedAt": 1798371218450,
+        "lastCheckedAt": 1798459495846,
         "autoBackup": false,
         "backupDays": 7,
-        "scanExtended": false,
+        "scanExtended": true,
         "discoveryFolders": []
       },
       "device": {
@@ -285,12 +274,12 @@
         "platformLabel": "Windows",
         "cpuCount": 12,
         "disk": {
-          "free": 42320244736,
+          "free": 38974803968,
           "total": 999080062976
         }
       },
       "discovery": {
-        "durationMs": 4886,
+        "durationMs": 4333,
         "scanned": {
           "dirs": 0,
           "files": 0,
@@ -303,7 +292,7 @@
           "duplicates": 0,
           "damaged": 0,
           "projects": 0,
-          "packages": 13,
+          "packages": 19,
           "unconfirmed": 0,
           "unknown": 0
         },
@@ -312,7 +301,7 @@
             "appId": "nerolauncher",
             "found": true,
             "installed": true,
-            "version": "1.0.0",
+            "version": "2.0.3",
             "sources": [
               "Registry",
               "Installationsordner",
@@ -403,45 +392,45 @@
             ]
           }
         ],
-        "packages": 13,
+        "packages": 19,
         "unconfirmed": 0
       },
       "updateCenter": {
         "releaseDir": "C:\\Users\\darkj\\.config\\freebuff-desktop\\local-projects\\70d3ac5f-10b3-446b-817f-8d6c9d87ead5\\NeroEcosystem\\Releases\\Windows",
         "releaseDirExists": true,
         "checksumsAvailable": true,
-        "pendingUpdates": 0,
+        "pendingUpdates": 3,
         "installableCount": 1,
         "schedule": {
           "check": "manual",
           "autoInstall": false,
-          "lastCheckedAt": 1798371218450
+          "lastCheckedAt": 1798459495846
         },
         "apps": [
           {
             "appId": "nerolauncher",
             "state": "current",
-            "installedVersion": "2.0.0",
-            "latestVersion": "2.0.0",
-            "installerFile": "NeroLauncher-Setup-2.0.0.exe",
+            "installedVersion": "2.0.3",
+            "latestVersion": "2.0.3",
+            "installerFile": "NeroLauncher-Setup-2.0.3.exe",
             "checksumAvailable": true,
             "rollback": 0
           },
           {
             "appId": "nerotext",
-            "state": "current",
+            "state": "update",
             "installedVersion": "2.0.0",
-            "latestVersion": "2.0.0",
-            "installerFile": "NeroText-Setup-2.0.0.exe",
+            "latestVersion": "2.0.3",
+            "installerFile": "NeroText-Setup-2.0.3.exe",
             "checksumAvailable": true,
             "rollback": 1
           },
           {
             "appId": "nerotabelle",
-            "state": "current",
+            "state": "update",
             "installedVersion": "2.0.0",
-            "latestVersion": "2.0.0",
-            "installerFile": "NeroTabelle-Setup-2.0.0.exe",
+            "latestVersion": "2.0.3",
+            "installerFile": "NeroTabelle-Setup-2.0.3.exe",
             "checksumAvailable": true,
             "rollback": 1
           },
@@ -456,10 +445,10 @@
           },
           {
             "appId": "neroslides",
-            "state": "current",
+            "state": "update",
             "installedVersion": "2.0.0",
-            "latestVersion": "2.0.0",
-            "installerFile": "NeroSlides-Setup-2.0.0.exe",
+            "latestVersion": "2.0.3",
+            "installerFile": "NeroSlides-Setup-2.0.3.exe",
             "checksumAvailable": true,
             "rollback": 1
           },
@@ -495,8 +484,12 @@
       "verifyNeroText": {
         "ok": true,
         "verified": true,
-        "file": "NeroText-Setup-2.0.0.exe",
+        "file": "NeroText-Setup-2.0.3.exe",
         "message": "Prüfsumme stimmt."
+      },
+      "updateAll": {
+        "skipped": true,
+        "reason": "3 Update(s) ausstehend"
       }
     }
   }

@@ -132,14 +132,14 @@ export function lossNoteFor(srcExt: string, targetExt: string): string {
   switch (info.family) {
     case 'document':
       if (t === 'txt' || t === 'md') return 'Layout, Formatierungen und Bilder gehen verloren.';
-      if (s === 'nerotext') return 'Formatierung wird weitgehend übernommen; einzelne Nero-Funktionen (z. B. Wasserzeichen, Abschnittslayout) können fehlen.';
-      return 'Formatierung wird weitgehend übernommen; Spezialfunktionen (z. B. Wasserzeichen) können fehlen.';
+      return 'Formatierung, Listen, Tabellen, Bilder und Hyperlinks werden übernommen; Wasserzeichen, Abschnittslayout und einzelne Spezialfunktionen können fehlen.';
     case 'table':
       if (t === 'csv' || t === 'tsv' || t === 'txt') return 'Nur das aktive Blatt; Formeln werden als Werte gespeichert, Formatierung und weitere Blätter gehen verloren.';
       if (t === 'html') return 'Druckansicht ohne Bearbeitung; Formeln erscheinen als Werte.';
+      if (t === 'xlsx') return 'Formeln, Formatierung, Fixierung, Filter, Validierung, bedingte Formatierung und benannte Bereiche werden übernommen; Diagramme, Sparklines, Blattschutz und Pivot-Tabellen fehlen.';
       return 'Formeln und Formatierung werden weitgehend übernommen.';
     case 'slides':
-      if (t === 'pptx') return 'Freihandzeichnungen, Video/Audio und Animationen werden nicht übernommen.';
+      if (t === 'pptx') return 'Freihandzeichnungen, Video/Audio, Animationen und echte Diagramme (als Tabelle) werden nicht übernommen.';
       if (t === 'html') return 'Nur Anzeige-/Druckansicht; Animationen und Bearbeitung entfallen.';
       return '';
     case 'notes':

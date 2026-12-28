@@ -6,11 +6,11 @@ keine Abos, keine API-Schlüssel, keine Telemetrie.
 
 | Bestandteil | Version | Windows | Android | Art |
 | --- | --- | --- | --- | --- |
-| **Nero Launcher** | 2.0.0 | `NeroLauncher-Setup-2.0.0.exe` | `NeroLauncher-2.0.0-android.apk` | Zentrale Plattform: Dashboard, Programmseiten, PC-Erkennung, Update-Center, Backup, Spiele & Programme |
-| **NeroText** | 2.0.0 | `NeroText-Setup-2.0.0.exe` | `NeroText-2.0.0-android.apk` | Textverarbeitung: Abschnitte, wissenschaftliche Dokumente, Serienbrief, DOCX/ODT/RTF/PDF |
-| **NeroTabelle** | 2.0.0 | `NeroTabelle-Setup-2.0.0.exe` | `NeroTabelle-2.0.0-android.apk` | Tabellenkalkulation: 100+ Funktionen, dynamische Arrays, Analyse, Diagramme, XLSX/ODS |
+| **Nero Launcher** | 2.0.3 (Android 2.0.0) | `NeroLauncher-Setup-2.0.3.exe` | `NeroLauncher-2.0.0-android.apk` | Zentrale Plattform: Dashboard, Programmseiten, PC-Erkennung, Update-Center, Backup, Spiele & Programme, NeroSwitch |
+| **NeroText** | 2.0.3 (Android 2.0.0) | `NeroText-Setup-2.0.3.exe` | `NeroText-2.0.0-android.apk` | Textverarbeitung: Abschnitte, wissenschaftliche Dokumente, Serienbrief, DOCX/ODT/RTF/PDF |
+| **NeroTabelle** | 2.0.3 (Android 2.0.0) | `NeroTabelle-Setup-2.0.3.exe` | `NeroTabelle-2.0.0-android.apk` | Tabellenkalkulation: 100+ Funktionen, dynamische Arrays, Analyse, Diagramme, XLSX/ODS |
 | **NeroNotizen** | 2.0.0 | `NeroNotizen-Setup-2.0.0.exe` | `NeroNotizen-2.0.0-android.apk` | Digitales Notizbuch: Aufgaben, Lernkarten, Wiki-Links, Papierkorb, Schutz, Zeichnen |
-| **NeroSlides** | 2.0.0 | `NeroSlides-Setup-2.0.0.exe` | `NeroSlides-2.0.0-android.apk` | Präsentationen: Master, Vorlagen, Animationen, Präsentationscoach, PPTX/PDF |
+| **NeroSlides** | 2.0.3 (Android 2.0.0) | `NeroSlides-Setup-2.0.3.exe` | `NeroSlides-2.0.0-android.apk` | Präsentationen: Master, Vorlagen, Animationen, Präsentationscoach, PPTX/PDF |
 | **NeroEdit** | 1.0.0 | `NeroEdit-Setup-1.0.0.exe` | `NeroEdit-1.0.0-android.apk` | Bildbearbeitung (Ebenen, Auswahl, Pinsel, Filter) – unverändert aus 1.0 |
 | **NeroCut** | 0.3.1 (Android 0.1.1) | `NeroCut-0.3.1-win-x64.exe` (portabel) | `NeroCut-0.1.1-android.apk` | Bestehendes KI-Videoschnittprogramm (unverändert übernommen) |
 | **NeroPrint** | 1.1.0 | `NeroPrint-Setup-1.1.0.exe` | `NeroPrint-1.1.0-android-debug.apk` | Bestehendes Foto-zu-3D-Programm (unverändert übernommen) |
@@ -23,6 +23,18 @@ Seite werden neue Installer hochgeladen und `updates.json` bereitgestellt; der L
 über die Adresse `<Website>/updates.json` (Update-Center → Cloud-Update-Quelle). Live-Seite:
 `https://nero-update-portal-64gh6w.freebuff.site`, Vorschau: `https://nero-update-portal-64gh6w-preview.freebuff.site`.
 Details in `UpdatePortal/README.md`.
+
+## Was ist neu in 2.0.3
+
+- **Office-Kompatibilität:** DOCX mit echten Hyperlinks, Seitenumbrüchen, Word-Listen, fetten
+  Tabellenköpfen und Dokumenteigenschaften; XLSX mit `_xlfn._xlws.FILTER`/`SORT`,
+  Dynamik-Metadaten (`xl/metadata.xml`), Spill-Werten, definierten Namen, Fixierung, AutoFilter,
+  Datenüberprüfung, bedingter Formatierung und Blattfarbe; PPTX mit echten Schriftarten
+  (`a:latin`) und Aufzählungen (`a:buChar`). Importe entsprechend erweitert.
+- **Release:** Launcher und die drei geänderten Office-Programme in 2.0.3 gebaut (Windows);
+  Launcher 2.0.3 auf dem Update-Portal veröffentlicht (Vorgänger 2.0.2). Android-APKs bleiben 2.0.0.
+- **Prüfung:** Open XML SDK 3.1.1 (Office 2019) meldet für 5 neue Proben 0 Fehler; echtes Office
+  bleibt ungeprüft.
 
 ## Was ist neu in 2.0
 
@@ -51,7 +63,7 @@ Details in `UpdatePortal/README.md`.
 
 ## Schnellstart (Windows)
 
-1. `Releases/Windows/NeroLauncher-Setup-2.0.0.exe` installieren und starten.
+1. `Releases/Windows/NeroLauncher-Setup-2.0.3.exe` installieren und starten.
 2. Beim ersten Start **PC-Erkennung** öffnen und „Scan starten“. Der Schnellscan prüft
    Windows-Installationsinformationen, bekannte Installationsordner, Desktop-/Startmenü-Verknüpfungen
    und den Release-Ordner. Ein erweiterter Laufwerksscan ist optional.
@@ -87,7 +99,7 @@ NeroEcosystem/
 │  ├─ NeroSlides/             Präsentationen 2.0
 │  ├─ NeroEdit/               Bildbearbeitung 1.0 (unverändert)
 ├─ Tools/                     APK-Builder, Icons, gemeinsame Android-Brücke, Manifest (apps.json)
-├─ Releases/                  Fertige Installer/APKs (2.0.0 + 1.0.0-Bestand) + SHA256SUMS.txt
+├─ Releases/                  Fertige Installer/APKs (2.0.3 + 2.0.0/1.0.0-Bestand; Android 2.0.0) + SHA256SUMS.txt
 ├─ Documentation/             Architektur, Installation, Changelog, Testbericht, Funktionsmatrix
 ├─ Tests/smoke/               Starttests, Launcher-2.0-Smoke, Launcher-Integrationstest
 └─ Backups/                   Quelldatei-Backups von NeroCut 0.3.1 und NeroPrint 1.1.0
@@ -104,18 +116,22 @@ ursprünglichen Orten. NeroEdit bleibt auf dem Stand 1.0.0.
 
 ## Ehrlicher Status
 
-- **Automatisierte Tests:** 393 Vitest-Tests in 28 Dateien (NeroText 62, NeroTabelle 76, NeroNotizen 72,
-  NeroSlides 86, NeroLauncher 30, NeroEdit 67), alle bestanden. Typprüfung für alle Apps grün.
-- **Builds:** Windows-Installer (NSIS, x64, unsigniert) und Android-APKs (Debug-signiert, v2/v3) für
-  Launcher und die vier Office-Programme in Version 2.0.0 gebaut; SHA-256-Prüfsummen neu erzeugt.
-- **Starttests:** unsichtbare Starttests aller neuen Windows-Builds bestanden; der Launcher-Smoke
-  prüft zusätzlich Einstellungen, Geräteinfo, PC-Erkennung, Update-Center und Prüfsummen (63/63).
-  Der End-to-End-Launcher-Test (6 Programme, 98 Prüfungen, 608 s) ist bestanden und hat keine Testreste
-  hinterlassen; er stellt zuvor installierte Programme wieder her (Ergebnis in
+- **Automatisierte Tests (28.12.2026, Stand 2.0.3):** 425 Vitest-Tests in 31 Dateien (NeroText 65,
+  NeroTabelle 78, NeroNotizen 72, NeroSlides 86, NeroLauncher 57, NeroEdit 67), alle bestanden.
+  Typprüfung für NeroText, NeroTabelle, NeroSlides und NeroLauncher grün.
+- **Builds:** Windows-Installer (NSIS, x64, unsigniert) für Launcher, NeroText, NeroTabelle und
+  NeroSlides in Version 2.0.3 gebaut (NeroNotizen bleibt 2.0.0); SHA-256-Prüfsummen in
+  `Releases/SHA256SUMS.txt`. Android-APKs bleiben unverändert auf 2.0.0 (nicht neu gebaut).
+- **Starttests:** der Launcher-Smoke der installierten 2.0.3 ist bestanden (60/60 Prüfungen,
+  Produktversion 2.0.3.0; PC-Erkennung 8/8, Update-Center, Prüfsummenprüfung). Der
+  End-to-End-Launcher-Test (6 Programme, 98 Prüfungen, 608 s) wurde für 2.0.0 bestanden und für
+  2.0.3 nicht wiederholt; er hat keine Testreste hinterlassen (Ergebnis in
   `Tests/smoke/launcher-suite-result.json`).
+- **Office-Prüfung:** Open XML SDK 3.1.1 (Office 2019) meldet für fünf neue Proben 0 Fehler;
+  echtes Microsoft Word/Excel/PowerPoint ist nicht installiert und nicht geprüft.
 - **Nicht geprüft:** keine visuelle Sichtprüfung der Oberflächen, Android-APKs nicht auf Gerät/Emulator
   gestartet, kein Abgleich der DOCX/XLSX/PPTX/ODT-Dateien mit Microsoft Office oder LibreOffice,
-  keine Last-/Performance-Messungen.
+  keine Last-/Performance-Messungen; NeroSwitch-Oberfläche in 2.0.3 nicht durchgeklickt.
 - **Bekannte Grenzen:** kein `.doc`/`.xls`/`.ppt`, kein MP4-Export/ODP, keine OCR-, Audio-/Video- oder
   Handschrift-Erkennung, keine Synchronisation/Kollaboration, Launcher-Oberfläche nur auf Deutsch,
   Online-Downloads mit Wiederaufnahme nicht umgesetzt (Updates aus lokalem Release-Ordner).

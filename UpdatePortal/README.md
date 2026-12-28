@@ -36,6 +36,6 @@ Updates für die Produktionsseite dort erneut hochgeladen werden.
 | Environment | Status | URL |
 | --- | --- | --- |
 | Preview | veröffentlicht, R2 `FILES` + Secret `PORTAL_TOKEN` eingerichtet | `https://nero-update-portal-64gh6w-preview.freebuff.site` |
-| Production | veröffentlicht, R2 `FILES` + Secret `PORTAL_TOKEN` eingerichtet; `NeroLauncher 2.0.1` veröffentlicht (Vorgängerversionen je Programm möglich) | `https://nero-update-portal-64gh6w.freebuff.site` |
+| Production | veröffentlicht, R2 `FILES` + Secret `PORTAL_TOKEN` eingerichtet; `NeroLauncher 2.0.3` veröffentlicht, Vorgänger `2.0.2` für Rollback (Vorgängerversionen je Programm möglich) | `https://nero-update-portal-64gh6w.freebuff.site` |
 
 Site-ID: `1c6e45d4-2bfb-47c3-968a-f6ac7d310a31` (siehe `site.json`).
