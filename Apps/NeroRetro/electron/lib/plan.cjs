@@ -264,6 +264,14 @@ function resolveInside(root, rel) {
   return target;
 }
 
+function isRegularFile(p) {
+  try {
+    return !!p && fs.statSync(p).isFile();
+  } catch {
+    return false;
+  }
+}
+
 function isDelimited(text) {
   return /^[A-Za-z0-9_.\-/\\ ]+$/.test(text) && !/["\r\n]/.test(text);
 }
@@ -312,9 +320,10 @@ function buildLaunchPlan({ game, profile, tools, paths, qmpPort, androidPort }) 
 
   if (emulatorId === 'native') {
     if (!['winxp', 'winvista', 'win7', 'win8', 'win10'].includes(platform)) return fail('EMULATOR_UNSUPPORTED', 'Die Windows-Kompatibilität ist nur für Windows-Spiele gedacht.');
-    const exe = resolveInside(workDir, game.executable || profile.executable || '');
-    if (!exe) return fail('EXECUTABLE_MISSING', 'Keine Startdatei im Arbeitsordner gefunden. Bitte im Profil eine Startdatei wählen.');
-    if (!fs.existsSync(exe)) return fail('EXECUTABLE_MISSING', `Startdatei nicht gefunden: ${game.executable || profile.executable}`);
+    const exeRel = game.executable || profile.executable || '';
+    const exe = resolveInside(workDir, exeRel);
+    if (!String(exeRel).trim() || !isRegularFile(exe)) return fail('EXECUTABLE_MISSING', exeRel ? `Startdatei nicht gefunden: ${exeRel}` : 'Keine Startdatei im Arbeitsordner gefunden. Bitte im Profil eine Startdatei wählen.');
+    if (/\.(bat|cmd)$/i.test(exe)) return fail('BATCH_UNSUPPORTED', 'Batchdateien (.bat/.cmd) können nicht direkt über die Windows-Kompatibilität gestartet werden. Bitte eine EXE als Startdatei wählen; für DOS-Batchspiele ein DOSBox-Profil verwenden.');
     const env = { ...process.env };
     const layer = compatLayerFor(platform);
     if (layer) env.__COMPAT_LAYER = layer;
@@ -340,8 +349,12 @@ function buildLaunchPlan({ game, profile, tools, paths, qmpPort, androidPort }) 
     if (!exePath || !fs.existsSync(exePath)) return fail('EMULATOR_MISSING', `${EMULATORS[emulatorId].name} ist nicht installiert oder kein Pfad hinterlegt.`);
     const exeRel = game.executable || profile.executable || '';
     const exe = resolveInside(workDir, exeRel);
-    if (!exe || !fs.existsSync(exe)) return fail('EXECUTABLE_MISSING', 'Startdatei im Arbeitsordner nicht gefunden.');
     const cdImage = profile.cdImage || game.mediaFiles?.[0]?.path || game.cdImage || '';
+    if (!String(exeRel).trim() || !isRegularFile(exe)) {
+      return fail('EXECUTABLE_MISSING', cdImage
+        ? 'Im Arbeitsordner wurde keine Startdatei gefunden. Ein reines Datenträgerabbild (ISO/CUE) wird von DOSBox nur eingebunden, startet das Spiel aber nicht selbst. Bitte im Profil eine Startdatei im Arbeitsordner wählen oder ein QEMU-/86Box-Profil mit eigener VM verwenden.'
+        : 'Startdatei im Arbeitsordner nicht gefunden. Bitte im Profil eine Startdatei wählen.');
+    }
     const confPath = path.join(paths.gameDir, `start-${profile.id}.conf`);
     const content = buildDosboxConfig({
       workDir,
@@ -531,7 +544,10 @@ function buildCompatSuggestions({ result, code, error, exitCode, game, profile, 
   if (c === 'API_MISMATCH') tips.push('Ein AVD mit passender Android-API-Stufe verwenden oder ein Systemabbild für die benötigte Version installieren.');
   if (c === 'ABI_MISMATCH' || /NO_MATCHING_ABIS/i.test(String(error || ''))) tips.push('APK-Architektur passt nicht zum AVD: ein x86_64-ABI-Image oder eine APK für die passende Architektur verwenden.');
   if (c === 'PLATFORM_UNKNOWN' || c === 'NO_PROFILE') tips.push('Im Spiel ein Systemprofil mit bekannter Plattform anlegen.');
-  if (c === 'EXECUTABLE_MISSING') tips.push('Im Profil die Startdatei prüfen (muss im Arbeitsordner des Spiels liegen).');
+  if (c === 'EXECUTABLE_MISSING') tips.push('Im Profil die Startdatei prüfen (muss als Datei im Arbeitsordner des Spiels liegen). Reine ISO/CUE-Abbilder sind kein Startbefehl; dafür QEMU oder 86Box mit eigener VM verwenden.');
+  if (c === 'BATCH_UNSUPPORTED') tips.push('Eine EXE als Startdatei wählen; DOS-Batchspiele in einem DOSBox-Profil starten.');
+  if (c === 'UNSUPPORTED_PLATFORM') tips.push('NeroRetro unterstützt nur DOS-, Windows- und Android-Spiele; für Konsolen- und Heimcomputer-ROMs ist kein Emulator integriert.');
+  if (c === 'SAFETY_BACKUP_FAILED') tips.push('Sicherung vor Wiederherstellung fehlgeschlagen: freien Speicher/Schreibrechte prüfen und erneut versuchen; der alte Stand bleibt unverändert.');
   if (c === 'PROCESS_EXITED') {
     tips.push(`Der Prozess wurde mit Code ${exitCode ?? '?'} beendet. Protokollauszug im Fehlerbericht prüfen.`);
     tips.push('Anderes Systemprofil oder anderen Emulator testen (z. B. Alternative „QEMU“ bei Host-Problemen oder „Windows-Kompatibilität“ bei VM-Problemen).');

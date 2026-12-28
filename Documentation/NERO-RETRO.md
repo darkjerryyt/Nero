@@ -12,12 +12,16 @@ GAMING-Suite in Nero Launcher 2.6.0.
 
 - **Import:** Datei, Ordner, ZIP, ISO/IMG/CUE, Android-APK und Drag-and-drop. Importe
   werden als **verwaltete Arbeitskopie** unter `%APPDATA%\NeroEcosystem\NeroRetro\games\<id>\files`
-  angelegt. Die Originaldateien werden weder verändert noch gelöscht.
+  angelegt; ISO/CUE-Abbilder und ihre Track-Dateien werden in den Unterordner `files\cd`
+  kopiert. Die Originaldateien werden weder verändert noch gelöscht.
 - **Analyse:** Plattform (DOS, Windows 3.x, 95, 98, ME, XP, Vista, 7, 8, 10/11, Android),
-  Architektur, Startdatei, Laufzeit-Hinweise (DirectX, Kopierschutz, CD-Bedarf), ISO- und
+  Architektur,   Startdatei, Laufzeit-Hinweise (DirectX, Kopierschutz, CD-Bedarf), ISO- und
   CUE-Struktur, APK-ABIs und Manifest. Unklare Dateien werden nicht stillschweigend
   zugeordnet, sondern verlangen eine ausdrückliche Bestätigung. Startdateien außerhalb des
-  Arbeitsordners werden abgelehnt.
+  Arbeitsordners sowie leere oder auf einen Ordner zeigende Startdateien werden abgelehnt.
+  Erkannte Konsolen- und Heimcomputer-ROMs (z. B. NES, SNES, N64, Game Boy, Mega Drive,
+  PlayStation Portable, Amiga, C64, Atari ST) werden im Import ausdrücklich als **nicht
+  unterstützte Plattform** angezeigt; ein Import wird abgelehnt.
 - **Bibliothek:** Kachel- und Listenansicht, Suche, Filter (Plattform, Favoriten, Status),
   Cover, Notizen, Tags, Favorit, manuelle Metadaten, Öffnen des Ordners und Entfernen.
   Beim Entfernen werden nur die Kopien in der Bibliothek gelöscht, nie Originale.
@@ -35,25 +39,34 @@ GAMING-Suite in Nero Launcher 2.6.0.
 - **Start und Sitzung:** Start erzeugt eine echte Kommandozeile für den gewählten Emulator
   bzw. die Windows-Kompatibilitätsschicht. NeroRetro prüft nach dem Start, ob Prozess und
   Fenster wirklich vorhanden sind; erst dann gilt der Start als erfolgreich. Schlägt der
-  Start fehl (fehlender Emulator, fehlende VM, Zeitüberschreitung), wird das ehrlich als
-  Fehlschlag mit Empfehlung protokolliert. Die Sitzungsleiste bietet Fokus, randloses
+  Start fehl (fehlender Emulator, fehlende VM, fehlende Startdatei, Zeitüberschreitung),
+  wird das ehrlich als Fehlschlag mit Empfehlung protokolliert. Ein reines ISO/CUE-Abbild
+  ohne Startdatei gilt nicht als startbar: DOSBox bindet es nur ein und startet nichts;
+  dafür ist ein QEMU- oder 86Box-Profil mit eigener VM nötig. Windows-Batchdateien
+  (`.bat`/`.cmd`) werden nicht direkt über die Host-Kompatibilität gestartet (klare
+  Fehlermeldung); in DOSBox sind DOS-Batchdateien innerhalb der Arbeitskopie möglich. Die Sitzungsleiste bietet Fokus, randloses
   Vollbild, Fenstergröße, Screenshot, Zurück zum Hauptfenster, Beenden und harten Stopp.
   Das Emulatorfenster wird über einen PowerShell/C#-Helfer (`win32.ps1`) gesteuert, nicht
   vorgetäuscht eingebettet.
 - **Spielstände und Snapshots:** Dateisicherungen aus dem Arbeits- und Spielstandordner
-  des Spiels, optional inklusive Unterordner; Sicherung vor jeder Wiederherstellung;
-  QEMU-Snapshots über den QMP-Monitor (nur `127.0.0.1`) und Android-AVD-Snapshots über
-  ADB, sofern die Sitzung passend läuft. Screenshots aus der Sitzung werden als PNG
-  gespeichert.
+  des Spiels, optional inklusive Unterordner; Sicherung vor jeder Wiederherstellung ist
+  verpflichtend (schlägt sie fehl, wird nichts zurückgeschrieben bzw. kein Snapshot
+  geladen). QEMU-Snapshots werden offline über `qemu-img snapshot` erstellt und
+  wiederhergestellt (QMP nur auf `127.0.0.1` für Beenden und Screendump); Android-AVD-
+  Snapshots laufen über ADB, sofern die Sitzung passend läuft. Screenshots aus der
+  Sitzung werden als PNG gespeichert.
 - **Kompatibilitätsdatenbank:** lokale Einträge je Spiel mit Plattform, Emulator und
   Version, Ergebnis (`START_VERIFIED`, Fehlercode), Empfehlungen und Alternativvorschlägen;
   Liste, Filter, Export und Zurücksetzen.
 - **Eingabe und Controller:** Übersicht der erkannten Gamepads und der Tastaturbelegung
   (F11 Vollbild, F12 Screenshot, F10 Zurück, Strg+Shift+Q Beenden); Gamepad-Zustand über
   die Gamepad-API, sofern der Emulator ihn nutzt.
-- **Sicherheit und Netzwerk:** QEMU startet standardmäßig mit `-nic none`; Android-VMs
-  starten ohne Netzwerk, sofern nicht ausdrücklich erlaubt; QMP lauscht nur auf
-  `127.0.0.1`. Keine Adminrechte, keine Registry-Eingriffe, keine Telemetrie, keine
+- **Sicherheit und Netzwerk:** QEMU startet standardmäßig mit `-nic none`; der
+  Android-Emulator erhält keine Netzwerk-Freigabe, und nach dem Boot werden Wi-Fi und
+  mobile Daten über ADB deaktiviert (`svc wifi disable`, `svc data disable`). **Grenze:**
+  Während des Boots und falls die ADB-Befehle scheitern, kann die Android-VM Netzwerk
+  haben; eine harte Netzwerkisolation auf Host-Ebene ist nicht enthalten. QMP lauscht nur
+  auf `127.0.0.1`. Keine Adminrechte, keine Registry-Eingriffe, keine Telemetrie, keine
   Pflicht-Cloud.
 - **Ehrliche Grenzen in der Oberfläche:** nicht verfügbare Funktionen (z. B. FPS-Anzeige,
   Shader/Filter, VSync, Lautstärke der Emulatoren) werden als nicht verfügbar markiert.
@@ -70,9 +83,11 @@ GAMING-Suite in Nero Launcher 2.6.0.
 | Android | Android-Emulator (AVD) | – | APK muss x86/x86_64 unterstützen; Systemabbild und AVD stellt der Nutzer bereit |
 
 Nicht unterstützt und in der Oberfläche entsprechend markiert: Konsolen (NES, SNES, N64,
-Game Boy, PlayStation usw.), Amiga, C64, Atari und andere Heimcomputer, macOS-Spiele,
-Linux-Spiele, ARM-APKs ohne x86-Unterstützung, Windows-11-ARM. Für diese gibt es keine
-Emulator-Integration und keine vorgetäuschten Erfolge.
+Game Boy, Mega Drive, PlayStation Portable usw.), Amiga, C64, Atari und andere
+Heimcomputer, macOS-Spiele, Linux-Spiele, ARM-APKs ohne x86-Unterstützung,
+Windows-11-ARM. Für diese gibt es keine Emulator-Integration und keine vorgetäuschten
+Erfolge. PlayStation-1-`.bin/.cue`-Abbilder werden wie andere CUE-Abbilder behandelt und
+nicht als Konsolen-ROM erkannt; ein Start scheitert ohne gültige PC-Startdatei ehrlich.
 
 Mitgeliefert werden **keine** Emulator-Binaries, **keine** Windows-Installationsmedien,
 **keine** Android-Systemabbilder und **keine** Spiele. Die Nutzer installieren Emulatoren
@@ -111,7 +126,7 @@ erhalten und kann danach manuell gelöscht werden.
 ```bash
 cd Apps/NeroRetro
 npm run typecheck
-npx vitest run                 # 49 Tests (40 Kernlogik, 9 IPC/Integration)
+npx vitest run                 # 52 Tests (42 Kernlogik, 10 IPC/Integration)
 npm run build
 node scripts/runtime-check.cjs # echte Fensterprüfung mit WinForms-Testfenster
 MSYS2_ARG_CONV_EXCL='*' npm run dist:win
@@ -136,10 +151,10 @@ Verpackter Smoke-Test: `Tests/smoke/neroretro-1.0-eval.js` (siehe `Tests/smoke/R
 
 ## Nachweisstand
 
-Details und Grenzen stehen im `NERO-RETRO-TEST-REPORT.md`. Kurz: 49/49 Vitest-Tests grün,
+Details und Grenzen stehen im `NERO-RETRO-TEST-REPORT.md`. Kurz: 52/52 Vitest-Tests grün,
 Typprüfung und Build grün, echte Laufzeitprüfung mit einem WinForms-Testfenster bestanden
 (Start, Fensterprüfung, randloses Vollbild, Größe, Screenshot, Zurück, weiches Beenden),
-verpackter Smoke 49/49, Launcher-Smoke 84/84. **Nicht real geprüft:** Starts mit DOSBox
+verpackter Smoke 49/49 Prüfungen, Launcher-Smoke 84/84. **Nicht real geprüft:** Starts mit DOSBox
 Staging, DOSBox-X, 86Box und QEMU (nicht installiert), Start eines echten Android-Spiels
 (kein APK/AVD-Start durchgeführt), echte alte Spiele, Installation der Emulatoren per
 winget. Veröffentlichung im Update-Portal: noch nicht, Freigabe des Nutzers ausstehend.

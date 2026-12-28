@@ -52,6 +52,8 @@ export interface RetroDetection {
   entryCandidates: string[];
   confidence: 'high' | 'medium' | 'low';
   needsConfirmation: boolean;
+  unsupported?: boolean;
+  unsupportedLabel?: string;
   warnings: string[];
   runtime: string[];
   directX: string[];

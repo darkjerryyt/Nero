@@ -606,6 +606,46 @@ describe('Startpläne', () => {
     expect(res2.code).toBe('EMULATOR_UNSUPPORTED');
   });
 
+  it('akzeptiert weder leere noch Verzeichnis-Startdateien und lehnt .bat/.cmd nativ ab', () => {
+    const nativeProfile = plan.normalizeProfile({ platform: 'winxp', emulator: 'native' });
+    for (const executable of ['', '.', './']) {
+      const res = plan.buildLaunchPlan({ game: { id: 'g', name: 'T', executable }, profile: nativeProfile, tools: {}, paths: { workDir: work, gameDir } });
+      expect(res.ok, `native ${JSON.stringify(executable)}`).toBe(false);
+      expect(res.code).toBe('EXECUTABLE_MISSING');
+    }
+    fs.writeFileSync(path.join(work, 'START.BAT'), '@echo off\r\n');
+    const bat = plan.buildLaunchPlan({ game: { id: 'g', name: 'T', executable: 'START.BAT' }, profile: nativeProfile, tools: {}, paths: { workDir: work, gameDir } });
+    expect(bat.ok).toBe(false);
+    expect(bat.code).toBe('BATCH_UNSUPPORTED');
+
+    const dosProfile = plan.normalizeProfile({ platform: 'dos', emulator: 'dosbox-staging' });
+    const iso = path.join(tmp, 'disc.iso');
+    fs.writeFileSync(iso, buildIso());
+    const dosProfileWithIso = plan.normalizeProfile({ ...dosProfile, cdImage: iso });
+    for (const executable of ['', '.', work]) {
+      const res = plan.buildLaunchPlan({ game: { id: 'g', name: 'T', executable, mediaFiles: [] }, profile: dosProfileWithIso, tools: { 'dosbox-staging': fakeExe }, paths: { workDir: work, gameDir } });
+      expect(res.ok, `dosbox ${JSON.stringify(executable)}`).toBe(false);
+      expect(res.code).toBe('EXECUTABLE_MISSING');
+    }
+    // DOSBox darf DOS-Batchdateien innerhalb der Arbeitskopie starten
+    const batRes = plan.buildLaunchPlan({ game: { id: 'g', name: 'T', executable: 'START.BAT', mediaFiles: [] }, profile: dosProfileWithIso, tools: { 'dosbox-staging': fakeExe }, paths: { workDir: work, gameDir } });
+    expect(batRes.ok).toBe(true);
+    expect(batRes.filesToWrite[0].content).toContain('"START.BAT"');
+  });
+
+  it('markiert Konsolen- und Heimcomputer-ROMs als nicht unterstützt', () => {
+    const nes = path.join(tmp, 'mario.nes');
+    fs.writeFileSync(nes, Buffer.from('NES\x1a'));
+    const draft = detect.analyzePath(nes);
+    expect(draft.detection.unsupported).toBe(true);
+    expect(draft.detection.unsupportedLabel).toMatch(/Nintendo/);
+    expect(draft.detection.platform).toBe('unknown');
+    expect(draft.detection.needsConfirmation).toBe(false);
+    const adf = path.join(tmp, 'disk.adf');
+    fs.writeFileSync(adf, Buffer.from('DOS\x00'));
+    expect(detect.analyzePath(adf).detection.unsupported).toBe(true);
+  });
+
   it('erzeugt Android-Emulator-Plan mit ADB-Infos, Netzwerk-Aus und API-Prüfung', () => {
     const sdk = path.join(tmp, 'sdk');
     fs.mkdirSync(path.join(sdk, 'emulator'), { recursive: true });

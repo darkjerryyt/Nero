@@ -10,13 +10,13 @@ und der Installer `Releases/Windows/NeroRetro-Setup-1.0.0.exe`.
 | --- | --- | --- |
 | `tsc --noEmit` | grün | TypeScript-Oberfläche und Typen |
 | `vite build` | grün | Produktions-Bundle |
-| `npx vitest run` | **49/49** | 40 Kernlogik-Tests (`tests/core.test.ts`) + 9 IPC-/Integrationstests (`tests/ipc.test.ts`) |
+| `npx vitest run` | **52/52** | 42 Kernlogik-Tests (`tests/core.test.ts`) + 10 IPC-/Integrationstests (`tests/ipc.test.ts`); nach der Auditor-Prüfung um 3 Regressionstests ergänzt |
 | Verpackter Smoke (`Tests/smoke/neroretro-1.0-eval.js`) | **49/49**, `ok: true` | echte IPC der verpackten EXE: Info, Bibliothek, Analyse, Emulatorliste (Android-Emulator 37.3.10.0, AVD `neroprint_api30`, Systemabbild `system-images;android-30;default;x86_64`), Profile, Sitzungsstatus, Kompatibilität, Diagnose; keine JavaScript-Fehler; kein Import und kein Start |
 | Launcher 2.6.0: `tsc --noEmit`, Vitest | grün, **58/58** | Manifest mit 15 Programmen (7 Office/Bestand + 8 Gaming inkl. NeroRetro), Release-Notizen, Tools/apps.json |
 | Update-Portal: `node --test tests/worker.test.mjs` | **7/7** | Worker-APPS und öffentliche App-Liste enthalten NeroRetro |
 | Verpackter Launcher-Smoke 2.6.0 | **84/84** | 8 Gaming-Karten inkl. NeroRetro, 16 Update-Center-Einträge, PC-Erkennung mit NeroRetro-Eintrag, NeroRetro 1.0.0 mit Installer und Prüfsumme |
 
-### Abgedeckte Kernlogik (40 Tests)
+### Abgedeckte Kernlogik (42 Tests)
 
 - **ZIP:** Entpacken mit Deflate, Zip-Slip-Schutz, Ablehnung verschlüsselter Einträge,
   große Dateien.
@@ -34,24 +34,33 @@ und der Installer `Releases/Windows/NeroRetro-Setup-1.0.0.exe`.
   Netzwerk-Aus und API-Prüfung; Alternativvorschläge je Fehlercode; Versionsparser und
   Werkzeug-Mapping; Auflösungsparser; QMP-Befehle gegen lokalen Testserver; Helfer-Probe
   (PowerShell/C#-Kompilierung).
-- **IPC/Integration (9 Tests, mit temporärem Datenordner):** Ordnerimport als Arbeitskopie
-  mit unverändertem Original; Bestätigungspflicht; ZIP-, APK- und ISO-Import;
-  Pfadausbruch-Schutz; Profil speichern, sichern, duplizieren, zurücksetzen, wiederherstellen,
-  Alternative erzeugen, löschen; neues Profil für andere Plattform; Dateisicherung,
-  Sicherung vor Wiederherstellung, Zurückschreiben; fehlender Emulator/fehlende VM als
-  Fehlschlag ohne Erfolgsmeldung und mit Empfehlung; Entfernen ohne Löschen von Originalen.
+- **Startdatei-Validierung und nicht unterstützte Plattformen (neu):** Native und DOSBox
+  lehnen leere, auf einen Ordner zeigende oder fehlende Startdateien mit
+  `EXECUTABLE_MISSING` ab; native `.bat`/`.cmd` ergeben `BATCH_UNSUPPORTED` (DOSBox startet
+  `.bat` in der Arbeitskopie); `.nes`/`.adf` usw. werden als nicht unterstützte Plattform
+  erkannt.
+- **IPC/Integration (10 Tests, mit temporärem Datenordner):** Ordnerimport als Arbeitskopie
+  mit unverändertem Original; Bestätigungspflicht; ZIP-, APK- und ISO-Import (ISO wird in
+  den verwalteten Unterordner `files/cd` kopiert, `cdImage` zeigt auf die Kopie, nicht auf
+  das Original); Ablehnung nicht unterstützter Konsolen-ROMs (`UNSUPPORTED_PLATFORM`) ohne
+  Bibliothekseintrag; Pfadausbruch-Schutz; Profil speichern, sichern, duplizieren,
+  zurücksetzen, wiederherstellen, Alternative erzeugen, löschen; neues Profil für andere
+  Plattform; Dateisicherung, Sicherung vor Wiederherstellung, Zurückschreiben; fehlender
+  Emulator/fehlende VM als Fehlschlag ohne Erfolgsmeldung und mit Empfehlung; Entfernen
+  ohne Löschen von Originalen.
 
 ## Echte Laufzeitprüfung (`node scripts/runtime-check.cjs`)
 
 Ablauf: Ein harmloses WinForms-Testfenster „NeroRetro Laufzeittest“ wird in `%TEMP%` mit
 dem .NET-Compiler `csc.exe` gebaut, als Windows-Spiel importiert und über die echte
-Sitzungssteuerung gestartet. Beobachtet:
+Sitzungssteuerung gestartet. Beobachtet (Lauf nach den Auditor-Änderungen, Datenordner
+des Laufs in `%TEMP%`, danach gelöscht):
 
 - Start über die Windows-Kompatibilität: Prozess läuft, Fenster „NeroRetro Laufzeittest“
   gefunden → `START_VERIFIED` in der Kompatibilitätsdatenbank.
 - Randloses Vollbild, Wechsel zurück, Fenstergröße 640×480 → Außengröße 656×519.
 - `PrintWindow`-Screenshot als PNG gespeichert (6160 Bytes, PNG-Signatur gültig).
-- Zurück zum Hauptfenster, weiches Beenden in 1088 ms, Spielzeit 8011 ms, `launchCount` 1.
+- Zurück zum Hauptfenster, weiches Beenden in 998 ms, Spielzeit 7427 ms, `launchCount` 1.
 - Gesamtergebnis: `ok: true`.
 
 Diese Prüfung belegt die Fenstererkennung, Fokus-/Größen-/Vollbildsteuerung, Screenshot-
@@ -60,9 +69,10 @@ Erzeugung und die Sitzungsbeendigung mit einem echten Windows-Programm. Sie bele
 
 ## Verpackter Build und Installer
 
-- `NeroRetro-Setup-1.0.0.exe`: 102.044.709 Bytes, SHA-256
-  `02e6a90a9c2f8b49b34714c0246b3bd5313407a8ccb86ee08dab23d07d469e01`, NSIS x64,
-  per Benutzer, unsigniert (kein Zertifikat).
+- `NeroRetro-Setup-1.0.0.exe`: 102.045.991 Bytes, SHA-256
+  `4da27d8c9fadbf8c0b3d7090de721df7b2c80a4fb1470a13ea00556b15fd4311`, NSIS x64,
+  per Benutzer, unsigniert (kein Zertifikat). Nach der Auditor-Prüfung neu gebaut und neu
+  geprüft (Vitest 52/52, Laufzeitprüfung bestanden, verpackter Smoke 49/49).
 - `NeroLauncher-Setup-2.6.0.exe`: 102.133.704 Bytes, SHA-256
   `5e2b8b624d2690cf7f639d8f4581dea0228fda4df70a5c64b60ba623ef70e1d3`, NSIS x64,
   unsigniert.
@@ -72,6 +82,33 @@ Erzeugung und die Sitzungsbeendigung mit einem echten Windows-Programm. Sie bele
   deinstalliert** geprüft. Geprüft wurde die verpackte `win-unpacked`-EXE.
 - Die Update-Portal-Seite und der Worker führen NeroRetro; **veröffentlicht wurde nichts**
   (Freigabe des Nutzers ausstehend).
+
+## Nach der Auditor-Prüfung behoben (28.12.2026)
+
+- **Start ohne echte Startdatei:** `plan.cjs` prüft jetzt, dass die Startdatei eine
+  existierende reguläre Datei im Arbeitsordner ist. Leere Angaben, `.`/Ordnerpfade und ein
+  reines ISO/CUE-Abbild ohne Startdatei führen bei DOSBox zu `EXECUTABLE_MISSING` statt zu
+  einem vermeintlich erfolgreichen Fensterstart.
+- **Batchdateien:** Native `.bat`/`.cmd` werden mit `BATCH_UNSUPPORTED` und Hinweis
+  abgelehnt (vorher `SPAWN_FAILED`/`EINVAL`).
+- **Bildimport:** ISO/CUE (samt referenzierten Track-Dateien, mit Pfadausbruch-Schutz) werden
+  in den verwalteten Spielordner `files/cd` kopiert; `cdImage` zeigt auf die Kopie, das
+  Original bleibt unberührt. Ein reines Abbild bleibt ohne Startdatei ehrlich nicht
+  startbar; dafür sind QEMU/86Box mit eigener VM vorgesehen.
+- **Nicht unterstützte Plattformen:** bekannte Konsolen-/Heimcomputer-Endungen werden bei
+  Analyse und Import als „Nicht unterstützte Plattform“ markiert; der Import wird im
+  Backend (`UNSUPPORTED_PLATFORM`) und in der Oberfläche (Hinweis, deaktivierte Auswahl und
+  Importknopf) abgelehnt.
+- **Sicherung vor Wiederherstellung verpflichtend:** Schlägt die QEMU-Sicherung oder die
+  Dateisicherung vor dem Zurückschreiben fehl, wird nichts wiederhergestellt
+  (`SAFETY_BACKUP_FAILED`).
+- **Weitere Korrekturen:** `profile-reset` ist während einer laufenden Sitzung gesperrt;
+  Fehlschläge vor dem Spawn erzeugen nur noch einen Kompatibilitätseintrag statt zwei.
+- **Dokumentation korrigiert:** Android-Netzwerk wird nach dem Boot über ADB deaktiviert
+  (während des Boots/bei ADB-Fehlern nicht garantiert); QEMU-Snapshots laufen offline über
+  `qemu-img`, QMP nur für Beenden/Screendump.
+- **Bewusst nicht umgesetzt (optional):** Aufteilung von `ipc.cjs`/`GameDetail.tsx` in
+  kleinere Module (reine Struktur, kein Funktionsfehler).
 
 ## Nicht geprüft / Grenzen
 

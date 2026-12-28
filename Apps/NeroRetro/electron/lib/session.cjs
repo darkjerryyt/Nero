@@ -292,7 +292,7 @@ class SessionManager {
     this.reportResult(session, 'failed', code, error);
     try { this.onEnd(session); } catch { /* ignore */ }
     this.emit('session', { session: this.getStatus().session });
-    return { ok: false, code, error, session: this.getStatus().session };
+    return { ok: false, code, error, recorded: true, session: this.getStatus().session };
   }
 
   reportResult(session, result, code, detail) {

@@ -9,6 +9,26 @@ const fs = require('fs');
 const path = require('path');
 const { parseZipBuffer, readZipEntry } = require('./zip.cjs');
 
+// Bekannte Plattformen außerhalb von DOS/Windows/Android: ehrlich als nicht unterstützt markieren.
+const UNSUPPORTED_EXTENSIONS = {
+  '.nes': 'Nintendo Entertainment System (Konsole)', '.fds': 'Famicom Disk System (Konsole)', '.unf': 'Nintendo Entertainment System (Konsole)', '.unif': 'Nintendo Entertainment System (Konsole)',
+  '.sfc': 'Super Nintendo (Konsole)', '.smc': 'Super Nintendo (Konsole)',
+  '.n64': 'Nintendo 64 (Konsole)', '.z64': 'Nintendo 64 (Konsole)', '.v64': 'Nintendo 64 (Konsole)',
+  '.gb': 'Game Boy (Konsole)', '.gbc': 'Game Boy Color (Konsole)', '.gba': 'Game Boy Advance (Konsole)',
+  '.nds': 'Nintendo DS (Konsole)', '.3ds': 'Nintendo 3DS (Konsole)', '.cia': 'Nintendo 3DS (Konsole)',
+  '.md': 'Sega Mega Drive (Konsole)', '.gen': 'Sega Mega Drive (Konsole)', '.smd': 'Sega Mega Drive (Konsole)',
+  '.sms': 'Sega Master System (Konsole)', '.gg': 'Sega Game Gear (Konsole)', '.pce': 'PC Engine (Konsole)',
+  '.vb': 'Virtual Boy (Konsole)', '.ws': 'WonderSwan (Konsole)', '.wsc': 'WonderSwan (Konsole)',
+  '.ngp': 'Neo Geo Pocket (Konsole)', '.ngc': 'Neo Geo Pocket Color (Konsole)',
+  '.a26': 'Atari 2600 (Konsole)', '.a52': 'Atari 5200 (Konsole)', '.a78': 'Atari 7800 (Konsole)', '.lnx': 'Atari Lynx (Konsole)', '.jag': 'Atari Jaguar (Konsole)',
+  '.adf': 'Amiga (Heimcomputer)', '.adz': 'Amiga (Heimcomputer)', '.dms': 'Amiga (Heimcomputer)', '.ipf': 'Amiga (Heimcomputer)',
+  '.d64': 'Commodore 64 (Heimcomputer)', '.t64': 'Commodore 64 (Heimcomputer)', '.prg': 'Commodore 64 (Heimcomputer)', '.tap': 'Commodore 64 (Heimcomputer)',
+  '.st': 'Atari ST (Heimcomputer)', '.msa': 'Atari ST (Heimcomputer)', '.cas': 'MSX (Heimcomputer)',
+  '.xci': 'Nintendo Switch (Konsole)', '.nsp': 'Nintendo Switch (Konsole)', '.wbfs': 'Nintendo Wii (Konsole)',
+  '.pbp': 'PlayStation Portable (Konsole)', '.vpk': 'PlayStation Vita (Konsole)', '.cso': 'PlayStation Portable (Konsole)',
+  '.rom': 'Konsolen-ROM (nicht unterstützt)',
+};
+
 const PLATFORM_LABELS = {
   dos: 'MS-DOS',
   win31: 'Windows 3.x',
@@ -870,6 +890,16 @@ function analyzeFile(filePath) {
   const sizeBytes = (() => { try { return fs.statSync(filePath).size; } catch { return 0; } })();
   const draft = { sourcePath: filePath, sourceType: 'file', suggestedName: cleanName(path.parse(base).name), sizeBytes, detection: null };
 
+  if (UNSUPPORTED_EXTENSIONS[ext]) {
+    const label = UNSUPPORTED_EXTENSIONS[ext];
+    const detection = emptyDetection(`Nicht unterstützte Plattform: ${label}. NeroRetro unterstützt DOS-, Windows- und Android-Spiele; für diese Plattform ist kein Emulator integriert.`);
+    detection.unsupported = true;
+    detection.unsupportedLabel = label;
+    detection.needsConfirmation = false;
+    draft.detection = detection;
+    return draft;
+  }
+
   if (ext === '.apk' || ((ext === '.zip' || ext === '.apk') && false)) {
     const buf = fs.readFileSync(filePath);
     const apk = analyzeApkBuffer(buf);
@@ -1119,6 +1149,16 @@ function analyzeFolder(folderPath) {
   }
   if (exeCands.length > 1 && !detection.needsConfirmation) {
     detection.warnings = [...(detection.warnings || []), `Mehrere Startdateien gefunden; vorgeschlagen: ${topExe ? topExe.rel : ''}.`];
+  }
+  if (!topExe) {
+    const romLabel = files.map((f) => UNSUPPORTED_EXTENSIONS[path.extname(f.name || '').toLowerCase()]).find(Boolean);
+    if (romLabel) {
+      detection.unsupported = true;
+      detection.unsupportedLabel = romLabel;
+      detection.needsConfirmation = false;
+      detection.recommendation = null;
+      detection.warnings = [...(detection.warnings || []), `Nicht unterstützte Plattform: ${romLabel}. NeroRetro unterstützt DOS-, Windows- und Android-Spiele; für diese Plattform ist kein Emulator integriert.`];
+    }
   }
   return detection;
 }

@@ -16,17 +16,20 @@ Format angelehnt an „Keep a Changelog“. Die neuen Anwendungen folgen SemVer.
 - **Dokumentation:** `Documentation/NERO-RETRO.md`, `Documentation/NERO-RETRO-TEST-REPORT.md`.
 
 ### Geprüft
-- NeroRetro: Typprüfung und Build grün; Vitest **49/49** (40 Kernlogik, 9 IPC/Integration); echte Laufzeitprüfung mit WinForms-Testfenster bestanden (Start, Fenstererkennung, randloses Vollbild, Größe 640×480 → 656×519, Screenshot 6160 Bytes, Zurück, weiches Beenden 1088 ms, Spielzeit 8011 ms, `START_VERIFIED`); verpackter Smoke **49/49**.
+- NeroRetro: Typprüfung und Build grün; Vitest **52/52** (42 Kernlogik, 10 IPC/Integration); echte Laufzeitprüfung mit WinForms-Testfenster bestanden (Start, Fenstererkennung, randloses Vollbild, Größe 640×480 → 656×519, Screenshot 6160 Bytes, Zurück, weiches Beenden 998 ms, Spielzeit 7427 ms, `START_VERIFIED`); verpackter Smoke **49/49**.
 - Launcher 2.6.0: Typprüfung grün, Vitest **58/58**, verpackter Smoke **84/84** (8 Programmkarten, 16 Update-Center-Einträge, PC-Erkennung mit NeroRetro); Update-Portal-Tests **7/7**.
 
 ### Installer (unsigniert)
-- `NeroRetro-Setup-1.0.0.exe`: 102.044.709 Bytes, SHA-256 `02e6a90a9c2f8b49b34714c0246b3bd5313407a8ccb86ee08dab23d07d469e01`.
+- `NeroRetro-Setup-1.0.0.exe`: 102.045.991 Bytes, SHA-256 `4da27d8c9fadbf8c0b3d7090de721df7b2c80a4fb1470a13ea00556b15fd4311`.
 - `NeroLauncher-Setup-2.6.0.exe`: 102.133.704 Bytes, SHA-256 `5e2b8b624d2690cf7f639d8f4581dea0228fda4df70a5c64b60ba623ef70e1d3`.
 - Beide in `Releases/Windows/`, Prüfsummen in `Releases/SHA256SUMS.txt` (59 Einträge: 46 Windows-Installer, 13 Android-APKs).
 
 ### Nicht geprüft / offen
 - Kein realer Start mit DOSBox Staging, DOSBox-X, 86Box oder QEMU (nicht installiert), kein echter Android-Spielstart (AVD des Nutzers nur lesend erkannt), keine echten alten Spiele, keine winget-Installation, keine Sichtprüfung aller Oberflächenbereiche, kein realer Controller; NeroRetro-Installer nicht installiert/deinstalliert. Details: `Documentation/NERO-RETRO-TEST-REPORT.md`.
 - **Nicht veröffentlicht:** Launcher 2.6.0, NeroRetro 1.0.0 sowie die zuvor gebauten Pakete warten auf Freigabe durch den Nutzer; Produktion führt weiterhin Launcher 2.2.0 und die bisherigen Versionen (15 Pakete).
+
+### Nach Auditor-Prüfung behoben
+- Startdatei-Validierung (keine leeren/Ordner-Pfade, reine ISO/CUE ohne Startdatei nicht startbar), `.bat`/`.cmd` nativ mit klarer Meldung abgelehnt, ISO/CUE samt Tracks in den verwalteten Spielordner kopiert, Konsolen-/Heimcomputer-ROMs als nicht unterstützte Plattform markiert und im Import abgelehnt, Sicherung vor Wiederherstellung verpflichtend, `profile-reset` während laufender Sitzung gesperrt, doppelte Fehlereinträge beseitigt, Dokumentation zu Android-Netzwerk und QEMU-Snapshots präzisiert. Details: `Documentation/NERO-RETRO-TEST-REPORT.md`.
 
 ## [Design & Hintergrund für alle Programme – Launcher 2.5.0] – 2026-12-28
 

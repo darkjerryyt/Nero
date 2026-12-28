@@ -27,18 +27,18 @@ Vollständige Beschreibung: `NERO-RETRO.md`; Nachweise und Grenzen: `NERO-RETRO-
 
 | Funktion | Status | Hinweis |
 | --- | --- | --- |
-| Import (Datei, Ordner, ZIP, ISO/IMG/CUE, APK, Drag-and-drop) | ja | als verwaltete Arbeitskopie; Originale bleiben unverändert; ZIP-Slip-Schutz, keine verschlüsselten ZIPs |
-| Analyse (Plattform, Architektur, Startdatei, Hinweise, ISO/CUE/APK) | ja | Unit-Tests; unklare Dateien mit Bestätigungspflicht; keine Erkennung von Konsolen-ROMs |
+| Import (Datei, Ordner, ZIP, ISO/IMG/CUE, APK, Drag-and-drop) | ja | als verwaltete Arbeitskopie; Originale bleiben unverändert; ISO/CUE samt Tracks nach `files/cd` kopiert; ZIP-Slip-Schutz, keine verschlüsselten ZIPs |
+| Analyse (Plattform, Architektur, Startdatei, Hinweise, ISO/CUE/APK) | ja | Unit-Tests; unklare Dateien mit Bestätigungspflicht; bekannte Konsolen-/Heimcomputer-ROMs werden als nicht unterstützte Plattform markiert und im Import abgelehnt |
 | Bibliothek (Suche, Filter, Favoriten, Cover, Notizen, Tags, Entfernen) | ja | Entfernen löscht nur Bibliothekskopien, optionale Kopien nur auf Wunsch |
-| Systemprofile je Spiel (Vorschlag, mehrere Profile, Duplizieren, Zurücksetzen, Alternative, Sicherungen) | ja | 49 Tests inkl. IPC; keine Tests mit echten Emulatoren |
+| Systemprofile je Spiel (Vorschlag, mehrere Profile, Duplizieren, Zurücksetzen, Alternative, Sicherungen) | ja | 52 Tests inkl. IPC; Zurücksetzen während laufender Sitzung gesperrt; keine Tests mit echten Emulatoren |
 | Emulatorerkennung und winget-Installation | teilweise | Erkennung/Pfad/Version/Pläne getestet; winget-Installation nicht ausgeführt; Android-Emulator 37.3.10.0 und AVD nur lesend erkannt |
-| DOSBox Staging / DOSBox-X / 86Box / QEMU starten | teilweise | Startpläne und Fehlerfälle per Unit-Test; kein realer Start (Emulatoren nicht installiert); 86Box/QEMU brauchen eigene VM/OS-Medien |
+| DOSBox Staging / DOSBox-X / 86Box / QEMU starten | teilweise | Startpläne und Fehlerfälle per Unit-Test; kein realer Start (Emulatoren nicht installiert); 86Box/QEMU brauchen eigene VM/OS-Medien; reine ISO/CUE ohne Startdatei gelten bei DOSBox ehrlich als nicht startbar; `.bat`/`.cmd` nativ abgelehnt |
 | Windows-Kompatibilität (Host) starten | ja | echte Laufzeitprüfung mit WinForms-Testfenster: Fensterprüfung, Vollbild, Größe, Screenshot, Zurück, weiches Beenden, `START_VERIFIED` |
 | Android-Emulator (AVD-Liste/-Anlage, APK-Start, ADB-Snapshots) | teilweise | AVD-Liste gelesen, Plan-/IPC-Tests; kein AVD-Start, kein APK-Import/Start, keine echte AVD-Anlage oder ADB-Snapshot-Prüfung im Betrieb |
 | Sitzungssteuerung (Fokus, randloses Vollbild, Größe, Screenshot, Zurück, Stopp) | ja | mit echtem Windows-Programm geprüft; Emulatorfenster selbst nicht real geprüft |
-| Spielstände und Snapshots (Dateien, QEMU-QMP, Android-ADB) | teilweise | Dateisicherung/Wiederherstellung per IPC-Test; QMP gegen lokalen Testserver; echte QEMU-/ADB-Snapshots nicht ausgeführt |
+| Spielstände und Snapshots (Dateien, QEMU `qemu-img`, Android-ADB) | teilweise | Dateisicherung/Wiederherstellung per IPC-Test; Sicherung vor Wiederherstellung verpflichtend; QMP gegen lokalen Testserver; echte QEMU-/ADB-Snapshots nicht ausgeführt |
 | Kompatibilitätsdatenbank und Fehlerberichte | ja | lokale Einträge, Empfehlungen, Alternativen, Export |
-| Netzwerkstandard aus (QEMU `-nic none`, Android ohne Netzwerk, QMP nur 127.0.0.1) | ja | in Startplänen und Tests festgelegt |
+| Netzwerkstandard aus (QEMU `-nic none`, QMP nur 127.0.0.1) | teilweise | QEMU/QMP in Startplänen und Tests festgelegt; Android: Wi-Fi/mobile Daten werden erst nach dem Boot per ADB deaktiviert, während des Boots und bei ADB-Fehlern nicht garantiert |
 | FPS-Anzeige, Shader/Filter, VSync, Emulator-Lautstärke | nein | in der Oberfläche als nicht verfügbar markiert; Android-Lautstärke über ADB |
 | Konsolen-Emulatoren (NES/SNES/N64/Game Boy/PlayStation), Amiga, C64, Atari | nein | nicht unterstützt, in der Oberfläche markiert |
 | Emulator-Binaries, Windows-Medien, Android-Systemabbilder, Spiele | nein | werden nicht mitgeliefert; Nutzer stellt sie rechtmäßig selbst bereit |

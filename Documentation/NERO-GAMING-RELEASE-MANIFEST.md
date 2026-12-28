@@ -35,7 +35,7 @@ Alle Dateien liegen in `Releases/Windows/`. Prüfsummen: `Releases/SHA256SUMS.tx
 | `nerostorage` | NeroStorage (Rollback) | 1.0.0 | `NeroStorage-Setup-1.0.0.exe` | 101.974.401 | `b67ac8d63c6d30bf2eba77d3e73425791bb77973114e01355b599a711b603bc5` |
 | `neroreplay` | NeroReplay | 1.1.0 | `NeroReplay-Setup-1.1.0.exe` | 101.991.958 | `793b5f316b1c9a3d3a342cf6567075c8ac176bfdcfd2a33be5ed46b95dce6441` |
 | `neroreplay` | NeroReplay (Rollback) | 1.0.0 | `NeroReplay-Setup-1.0.0.exe` | 101.987.521 | `c05258856ff65aa75e8dc50b3ebef1c5cddbbb9206668cd3a0ed955bd19c0020` |
-| `neroretro` | NeroRetro | 1.0.0 | `NeroRetro-Setup-1.0.0.exe` | 102.044.709 | `02e6a90a9c2f8b49b34714c0246b3bd5313407a8ccb86ee08dab23d07d469e01` |
+| `neroretro` | NeroRetro | 1.0.0 | `NeroRetro-Setup-1.0.0.exe` | 102.045.991 | `4da27d8c9fadbf8c0b3d7090de721df7b2c80a4fb1470a13ea00556b15fd4311` |
 
 `CompanyName`: Nero Ecosystem · Produktversionen: 1.0.0 (NeroRetro) / 1.1.0 / 1.2.0 (NeroControl, NeroMonitor) / 2.1.0 (Office) / 2.6.0 (Launcher).
 NeroControl enthält den Helfer `NeroViGEmBridge.exe` als `extraResources` (`resources/NeroViGEmBridge.exe`) und nutzt den separat installierten ViGEmBus-Treiber (nicht gebündelt).

@@ -329,9 +329,15 @@ export function ImportView({
               </div>
 
               <div className="retro-draft-right">
+                {det.unsupported && (
+                  <Notice tone="warn">
+                    <strong>Nicht unterstützte Plattform{det.unsupportedLabel ? `: ${det.unsupportedLabel}` : ''}.</strong>{' '}
+                    NeroRetro unterstützt nur DOS-, Windows- und Android-Spiele. Für diese Plattform ist kein Emulator integriert; ein Import ist nicht möglich.
+                  </Notice>
+                )}
                 <label className="retro-field">
                   <span>Zielplattform (Pflicht)</span>
-                  <select value={edit.platform} onChange={(e) => updateEdit(edit.draft.draftId, { platform: e.target.value as RetroPlatform | '' })}>
+                  <select value={edit.platform} disabled={!!det.unsupported} onChange={(e) => updateEdit(edit.draft.draftId, { platform: e.target.value as RetroPlatform | '' })}>
                     <option value="">– bitte wählen –</option>
                     {PLATFORMS.map((p) => <option key={p} value={p}>{PLATFORM_LABELS[p]}</option>)}
                   </select>
@@ -381,7 +387,7 @@ export function ImportView({
                   <button
                     type="button"
                     className="retro-btn primary"
-                    disabled={!!busy || !edit.platform || !!edit.draft.duplicateGameId}
+                    disabled={!!busy || !edit.platform || !!edit.draft.duplicateGameId || !!det.unsupported}
                     onClick={() => void confirmOne(edit)}
                   >
                     <PlusCircle size={15} /> {busyThis ? 'Importiere …' : 'Importieren'}

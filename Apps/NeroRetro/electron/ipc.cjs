@@ -161,6 +161,8 @@ function trimDetection(d) {
     entryCandidates: (d.entryCandidates || []).slice(0, 10),
     confidence: d.confidence,
     needsConfirmation: !!d.needsConfirmation,
+    unsupported: !!d.unsupported,
+    unsupportedLabel: d.unsupportedLabel || '',
     warnings: (d.warnings || []).slice(0, 12),
     runtime: (d.runtime || []).slice(0, 12),
     directX: (d.directX || []).slice(0, 12),
@@ -519,6 +521,9 @@ exports.register = function register(ctx) {
     // Immer neu analysieren (nicht dem Renderer vertrauen)
     const fresh = detect.analyzePath(sourcePath);
     let detection = fresh.detection;
+    if (detection.unsupported) {
+      return { ok: false, code: 'UNSUPPORTED_PLATFORM', error: `Nicht unterstützte Plattform: ${detection.unsupportedLabel || 'unbekannt'}. NeroRetro unterstützt nur DOS-, Windows- und Android-Spiele; für diese Plattform ist kein Emulator integriert.` };
+    }
     const overridePlatform = PLATFORMS.includes(input.platform) ? input.platform : '';
     if (detection.needsConfirmation && !overridePlatform) {
       return { ok: false, code: 'CONFIRMATION_REQUIRED', error: 'Die Plattform ist nicht eindeutig erkannt. Bitte die Zielplattform im Import bestätigen.' };
@@ -581,14 +586,27 @@ exports.register = function register(ctx) {
         if (!/\.apk$/i.test(apkPath)) apkPath += '.apk';
         await fsp.copyFile(sourcePath, apkPath);
       } else if (fresh.sourceType === 'image') {
-        mediaFiles = [{ path: sourcePath, name: path.basename(sourcePath), role: 'cd' }];
+        // Datenträgerabbild als Kopie in den verwalteten Spielordner übernehmen; Original bleibt unverändert.
+        const cdDir = path.join(workDir, 'cd');
+        fs.mkdirSync(cdDir, { recursive: true });
+        const copyInto = (src) => {
+          const dest = path.join(cdDir, sanitizeFileName(path.basename(src)));
+          if (path.resolve(src) !== path.resolve(dest)) fs.copyFileSync(src, dest);
+          return dest;
+        };
+        const mainCopy = copyInto(sourcePath);
+        mediaFiles = [{ path: mainCopy, name: path.basename(mainCopy), role: 'cd' }];
         if (ext === '.cue') {
           const cue = detect.parseCue(sourcePath);
           for (const ref of cue.files) {
-            const abs = path.resolve(path.dirname(sourcePath), ref);
-            if (fs.existsSync(abs)) mediaFiles.push({ path: abs, name: path.basename(abs), role: 'cd-track' });
+            const abs = planLib.resolveInside(path.dirname(sourcePath), ref);
+            if (abs && fs.existsSync(abs) && fs.statSync(abs).isFile()) {
+              const trackCopy = copyInto(abs);
+              mediaFiles.push({ path: trackCopy, name: path.basename(trackCopy), role: 'cd-track' });
+            }
           }
         }
+        warnings.push('Datenträgerabbild wurde als Kopie in den Spielordner übernommen; das Original bleibt unverändert.');
       }
     } catch (e) {
       try { fs.rmSync(managedDir, { recursive: true, force: true }); } catch { /* ignore */ }
@@ -851,6 +869,8 @@ exports.register = function register(ctx) {
     if (!game) return { ok: false, error: 'Spiel nicht gefunden.' };
     const idx = game.profiles.findIndex((p) => p.id === (payload && payload.profileId));
     if (idx < 0) return { ok: false, error: 'Systemprofil nicht gefunden.' };
+    const activeSt = session.getStatus();
+    if (activeSt.active && activeSt.session && activeSt.session.gameId === game.id) return { ok: false, code: 'SESSION_ACTIVE', error: 'Bitte die laufende Sitzung zuerst beenden, bevor das Profil zurückgesetzt wird.' };
     const old = game.profiles[idx];
     const suggested = planLib.createSuggestedProfile({ platform: old.platform, detection: game.detection, gameName: game.name, profileName: old.name });
     const fresh = planLib.normalizeProfile({ ...suggested, id: old.id, createdAt: old.createdAt, executable: old.executable || game.executable || suggested.executable, cdImage: old.cdImage, osIso: old.osIso, updatedAt: Date.now() }, old.platform);
@@ -1041,7 +1061,10 @@ exports.register = function register(ctx) {
 
     const res = await session.start({ game, profile, plan });
     if (!res.ok) {
-      const rec = recordStartFailure(game, profile, res.code, res.error);
+      // Fehlschläge vor dem Spawn protokolliert der Sitzungsmanager bereits selbst (onResult).
+      const rec = res.recorded
+        ? { suggestions: planLib.buildCompatSuggestions({ code: res.code, error: res.error, game, profile, emulatorVersions: {} }) }
+        : recordStartFailure(game, profile, res.code, res.error);
       return { ...res, suggestions: rec.suggestions, library: loadLibrary() };
     }
     return { ...res, library: loadLibrary() };
@@ -1260,13 +1283,14 @@ exports.register = function register(ctx) {
       // Sicherung vor Wiederherstellung (immer)
       const safetyTag = `vor-wiederherstellung-${nowStamp()}`;
       const safety = await emuLib.run(qemu.img, ['snapshot', '-c', safetyTag, disk], { timeoutMs: 30000 });
-      if (safety.ok) {
-        game.saves.unshift({ id: planLib.randomId('save'), kind: 'qemu-snapshot', tag: safetyTag, name: `VM-Sicherung vor Wiederherstellung (${safetyTag})`, createdAt: Date.now(), sizeBytes: 0, profileId: entry.profileId, emulator: 'qemu', auto: true, note: 'Automatisch vor Wiederherstellung erstellt', restorable: true, targetPath: disk });
+      if (!safety.ok) {
+        return { ok: false, code: 'SAFETY_BACKUP_FAILED', error: 'Sicherung vor Wiederherstellung fehlgeschlagen; der VM-Snapshot wurde nicht wiederhergestellt: ' + (safety.stderr || safety.stdout || '').slice(0, 200) };
       }
+      game.saves.unshift({ id: planLib.randomId('save'), kind: 'qemu-snapshot', tag: safetyTag, name: `VM-Sicherung vor Wiederherstellung (${safetyTag})`, createdAt: Date.now(), sizeBytes: 0, profileId: entry.profileId, emulator: 'qemu', auto: true, note: 'Automatisch vor Wiederherstellung erstellt', restorable: true, targetPath: disk });
       const res = await emuLib.run(qemu.img, ['snapshot', '-a', entry.tag, disk], { timeoutMs: 30000 });
       if (!res.ok) return { ok: false, error: 'VM-Snapshot konnte nicht wiederhergestellt werden: ' + (res.stderr || res.stdout || '').slice(0, 200) };
       saveLibrary(lib);
-      return { ok: true, safetyCreated: safety.ok, library: lib };
+      return { ok: true, safetyCreated: true, library: lib };
     }
 
     if (entry.kind === 'android-snapshot') {
@@ -1279,15 +1303,17 @@ exports.register = function register(ctx) {
       if (!fs.existsSync(contentDir)) return { ok: false, error: 'Sicherungsdateien fehlen.' };
       const target = entry.targetPath;
       if (!target) return { ok: false, error: 'Ziel der Sicherung unbekannt.' };
-      // Sicherung des aktuellen Zustands vor dem Zurückschreiben
+      // Sicherung des aktuellen Zustands vor dem Zurückschreiben (verpflichtend, sofern ein Ziel existiert)
       let safetyId = '';
-      try {
-        if (fs.existsSync(target)) {
+      if (fs.existsSync(target)) {
+        try {
           const safety = await createFileSave(lib, game, game.profiles.find((p) => p.id === entry.profileId), target, { auto: true, name: `Sicherung vor Wiederherstellung – ${new Date().toLocaleString('de-DE')}`, note: 'Automatisch vor Wiederherstellung erstellt' });
           game.saves.unshift(safety);
           safetyId = safety.id;
+        } catch (e) {
+          return { ok: false, code: 'SAFETY_BACKUP_FAILED', error: 'Sicherung vor Wiederherstellung fehlgeschlagen; der Spielstand wurde nicht zurückgeschrieben: ' + String((e && e.message) || e) };
         }
-      } catch { /* Sicherung optional, Wiederherstellung wird fortgesetzt */ }
+      }
       let copied = 0;
       try {
         if (entry.sourceKind === 'file') {

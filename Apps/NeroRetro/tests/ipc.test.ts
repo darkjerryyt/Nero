@@ -220,8 +220,29 @@ describe('Import, Analyse und Bibliothek (IPC)', () => {
     const isoRes = await importGame(isoPath, { name: 'CD-Spiel', platform: 'dos' });
     expect(isoRes.ok).toBe(true);
     expect(isoRes.game.sourceType).toBe('image');
-    expect(isoRes.game.profiles[0].cdImage).toBe(isoPath);
+    const managedIso = path.join(workDirOf(isoRes.game.id), 'cd', 'disc.iso');
+    expect(isoRes.game.profiles[0].cdImage).toBe(managedIso);
+    expect(fs.existsSync(managedIso)).toBe(true);
     expect(fs.existsSync(isoPath)).toBe(true);
+    expect(isoRes.game.executable).toBe('');
+    expect(isoRes.game.warnings.join(' ')).toMatch(/Kopie/);
+    // Reines Abbild ohne Startdatei darf nicht als startbar gelten
+    expect(isoRes.game.profiles[0].cdImage).not.toBe(isoPath);
+  });
+
+  it('lehnt nicht unterstützte Konsolen-ROMs ehrlich ab', async () => {
+    const rom = path.join(tmp, 'sources', 'console.nes');
+    fs.mkdirSync(path.dirname(rom), { recursive: true });
+    fs.writeFileSync(rom, Buffer.from('NES\x1a'));
+    const analysis = await call('analyze-import', { paths: [rom] });
+    expect(analysis.ok).toBe(true);
+    expect(analysis.drafts[0].detection.unsupported).toBe(true);
+    expect(analysis.drafts[0].detection.unsupportedLabel).toMatch(/Nintendo/);
+    const res = await call('confirm-import', { draft: { sourcePath: rom, platform: 'dos', name: 'Konsole' } });
+    expect(res.ok).toBe(false);
+    expect(res.code).toBe('UNSUPPORTED_PLATFORM');
+    const lib = await call('library-get');
+    expect(lib.library.games.some((g: any) => g.name === 'Konsole')).toBe(false);
   });
 
   it('lehnt Startdatei-Ausbrüche beim Import ab und übernimmt nur Dateien im Arbeitsordner', async () => {
