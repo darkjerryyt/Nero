@@ -17,7 +17,7 @@ Format angelehnt an „Keep a Changelog“. Die neuen Anwendungen folgen SemVer.
 
 ### Geändert
 - **Update-Quelle auf GitHub Releases umgestellt (29.12.2026):** Repository `https://github.com/darkjerryyt/Nero` (öffentlich), Release-Tag `updates`, Manifest `https://github.com/darkjerryyt/Nero/releases/download/updates/updates.json`. Veröffentlicht sind 16 aktuelle Pakete (Launcher 2.6.0, NeroRetro 1.0.0, zwölf aktualisierte Programme, NeroCut 0.3.1, NeroPrint 1.1.0) und 13 Vorgängerversionen für den Cloud-Rollback (Launcher 2.5.0, Office 2.0.3/2.0.0, Edit 1.0.0, Control/Monitor 1.1.0, Ping/Input/GameHub/Storage/Replay 1.0.0) – 29 Assets, 3.178.068.031 Bytes (2,96 GiB). Die SHA-256-Prüfung im Launcher bleibt Pflicht. Das Freebuff-Portal (2 GB Limit, HTTP 429) bleibt ungenutzt und archiviert.
-- **Launcher 2.6.0 neu gebaut:** neue Standardadresse `DEFAULT_UPDATE_URL = https://github.com/darkjerryyt/Nero/releases/download/updates/updates.json` und Hinweis in den Release-Notizen; sonst unverändert. Release-Notizen: „GitHub Releases“-Hinweis ergänzt.
+- **Launcher 2.6.0 neu gebaut:** neue Standardadresse `DEFAULT_UPDATE_URL = https://github.com/darkjerryyt/Nero/releases/download/updates/updates.json`; eine gespeicherte frühere Freebuff-Standardadresse (`https://nero-update-portal-64gh6w.freebuff.site/updates.json`) wird in `launcher.json` automatisch durch die GitHub-Adresse ersetzt, eigene Quellen bleiben unverändert. Release-Notiz zur Umstellung ergänzt; in den Notizen zu 2.5.0 wurde der Pfad `%APPDATA%\\NeroEcosystem` korrigiert (bisher fehlte der Backslash). Launcher 2.2.0–2.5.0 müssen die Quelle einmal manuell umstellen oder 2.6.0 installieren.
 - **Veröffentlichungsskript:** `Tools/publish-github-release.mjs` (`--build` erzeugt `Releases/github/updates.json` aus `apps.cjs`, `release-notes.cjs` und `SHA256SUMS.txt`; `--publish` prüft Größe/SHA-256, stellt das Repository öffentlich, legt den Release-Tag an und lädt fehlende/geänderte Assets hoch).
 
 ### Geprüft
@@ -26,7 +26,7 @@ Format angelehnt an „Keep a Changelog“. Die neuen Anwendungen folgen SemVer.
 
 ### Installer (unsigniert)
 - `NeroRetro-Setup-1.0.0.exe`: 102.045.991 Bytes, SHA-256 `4da27d8c9fadbf8c0b3d7090de721df7b2c80a4fb1470a13ea00556b15fd4311`.
-- `NeroLauncher-Setup-2.6.0.exe`: 102.133.748 Bytes, SHA-256 `c786ab5e4ca5a4b223dd5d2f290323a031c6fcbbf28355ca9f0403b1ee2fed04` (neu gebaut mit GitHub-Update-Adresse; der frühere Build mit Freebuff-Adresse hatte 102.133.704 Bytes).
+- `NeroLauncher-Setup-2.6.0.exe`: 102.133.924 Bytes, SHA-256 `746206e1374ee93e3a801975655eaafcb5a04fb4b1bcb5ccd46193ff083cf660` (neu gebaut mit GitHub-Update-Adresse; der frühere Build mit Freebuff-Adresse hatte 102.133.704 Bytes).
 - Beide in `Releases/Windows/`, Prüfsummen in `Releases/SHA256SUMS.txt` (59 Einträge: 46 Windows-Installer, 13 Android-APKs).
 
 ### Nicht geprüft / offen

@@ -11,7 +11,7 @@ module.exports = {
         'NeroRetro 1.0.0 ist Teil der GAMING-Suite: Retro-Gaming-Emulatorplattform mit Spielebibliothek, Plattform-Erkennung, Systemprofilen, Emulatorverwaltung und Spielstandssicherung.',
         'Gaming-Seite zeigt jetzt acht Programmkarten; NeroRetro erscheint außerdem als Schnellzugriff „Alte Spiele starten“.',
         'NeroRetro wird als Windows-Programm verteilt (kein Android-APK); die Gaming-Seite zählt die Karten dynamisch.',
-        'Update-Quelle umgestellt: Die Updates werden über GitHub Releases bereitgestellt (https://github.com/darkjerryyt/Nero/releases); die Adresse ist im Update-Center voreingestellt und bleibt änderbar.',
+        'Update-Quelle umgestellt: Die Updates werden über GitHub Releases bereitgestellt (https://github.com/darkjerryyt/Nero/releases); die Adresse ist im Update-Center voreingestellt und bleibt änderbar. Eine gespeicherte frühere Freebuff-Standardadresse wird automatisch durch die GitHub-Adresse ersetzt.',
         'Enthält alle Funktionen aus 2.5.0 (Design & Hintergrund für alle Programme) unverändert.',
       ],
     },
@@ -20,7 +20,7 @@ module.exports = {
       date: 'Dezember 2026',
       title: 'Nero Launcher 2.5.0 – Design & Hintergrund für alle Programme',
       notes: [
-        'Farben, Abdunklung und Hintergrundbild werden jetzt zentral in %APPDATA%\NeroEcosystem gespeichert und bleiben nach Updates, nach dem Schließen und in allen Nero-Programmen erhalten.',
+        'Farben, Abdunklung und Hintergrundbild werden jetzt zentral in %APPDATA%\\NeroEcosystem gespeichert und bleiben nach Updates, nach dem Schließen und in allen Nero-Programmen erhalten.',
         'Bestehende Launcher-Farben und das bisherige Hintergrundbild werden beim ersten Start automatisch übernommen.',
         'Enthält die Leistungsverbesserungen aus 2.4.0: Statusabfragen und Update-Fortschritt laufen flüssiger, Scrollen ohne Unschärfe-Ruckler.',
         'Enthält außerdem die Funktionen aus 2.4.0 (eigene Farben, Hintergrundbild, Cloud-Downloads) sowie aktualisierte Versionen aller mitgelieferten Programme.',

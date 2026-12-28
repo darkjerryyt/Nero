@@ -1,4 +1,4 @@
-# NERO ECOSYSTEM 2.1
+# NERO ECOSYSTEM 2.6
 
 Eine vollständig lokale, offline nutzbare Premium-Software-Suite für Windows und Android.
 Gemeinsame Marke, gemeinsamer Kern, persönliche Daten bleiben auf dem Gerät: keine Pflicht-Cloud,
@@ -6,21 +6,21 @@ keine Abos, keine API-Schlüssel, keine Telemetrie.
 
 | Bestandteil | Version | Windows | Android | Art |
 | --- | --- | --- | --- | --- |
-| **Nero Launcher** | 2.6.0 (Android 2.0.0) | `NeroLauncher-Setup-2.6.0.exe` | `NeroLauncher-2.0.0-android.apk` | Zentrale Plattform: Dashboard, Programmseiten, PC-Erkennung, Update-Center (Cloud-Quelle voreingestellt), Backup, Spiele & Programme, NeroSwitch, **GAMING** |
-| **NeroText** | 2.0.3 (Android 2.0.0) | `NeroText-Setup-2.0.3.exe` | `NeroText-2.0.0-android.apk` | Textverarbeitung: Abschnitte, wissenschaftliche Dokumente, Serienbrief, DOCX/ODT/RTF/PDF |
-| **NeroTabelle** | 2.0.3 (Android 2.0.0) | `NeroTabelle-Setup-2.0.3.exe` | `NeroTabelle-2.0.0-android.apk` | Tabellenkalkulation: 100+ Funktionen, dynamische Arrays, Analyse, Diagramme, XLSX/ODS |
-| **NeroNotizen** | 2.0.0 | `NeroNotizen-Setup-2.0.0.exe` | `NeroNotizen-2.0.0-android.apk` | Digitales Notizbuch: Aufgaben, Lernkarten, Wiki-Links, Papierkorb, Schutz, Zeichnen |
-| **NeroSlides** | 2.0.3 (Android 2.0.0) | `NeroSlides-Setup-2.0.3.exe` | `NeroSlides-2.0.0-android.apk` | Präsentationen: Master, Vorlagen, Animationen, Präsentationscoach, PPTX/PDF |
-| **NeroEdit** | 1.0.0 | `NeroEdit-Setup-1.0.0.exe` | `NeroEdit-1.0.0-android.apk` | Bildbearbeitung (Ebenen, Auswahl, Pinsel, Filter) – unverändert aus 1.0 |
+| **Nero Launcher** | 2.6.0 (Android 2.0.0) | `NeroLauncher-Setup-2.6.0.exe` | `NeroLauncher-2.0.0-android.apk` | Zentrale Plattform: Dashboard, Programmseiten, PC-Erkennung, Update-Center (Update-Quelle GitHub Releases voreingestellt), Backup, Spiele & Programme, NeroSwitch, **GAMING** |
+| **NeroText** | 2.1.0 (Android 2.0.0) | `NeroText-Setup-2.1.0.exe` | `NeroText-2.0.0-android.apk` | Textverarbeitung: Abschnitte, wissenschaftliche Dokumente, Serienbrief, Design & Hintergrund, DOCX/ODT/RTF/PDF |
+| **NeroTabelle** | 2.1.0 (Android 2.0.0) | `NeroTabelle-Setup-2.1.0.exe` | `NeroTabelle-2.0.0-android.apk` | Tabellenkalkulation: 100+ Funktionen, dynamische Arrays, Analyse, Diagramme, Design & Hintergrund, XLSX/ODS |
+| **NeroNotizen** | 2.1.0 (Android 2.0.0) | `NeroNotizen-Setup-2.1.0.exe` | `NeroNotizen-2.0.0-android.apk` | Digitales Notizbuch: Aufgaben, Lernkarten, Wiki-Links, Papierkorb, Schutz, Zeichnen, Design & Hintergrund |
+| **NeroSlides** | 2.1.0 (Android 2.0.0) | `NeroSlides-Setup-2.1.0.exe` | `NeroSlides-2.0.0-android.apk` | Präsentationen: Master, Vorlagen, Animationen, Präsentationscoach, Design & Hintergrund, PPTX/PDF |
+| **NeroEdit** | 1.1.0 (Android 1.0.0) | `NeroEdit-Setup-1.1.0.exe` | `NeroEdit-1.0.0-android.apk` | Bildbearbeitung (Ebenen, Auswahl, Pinsel, Filter), Design & Hintergrund |
 | **NeroCut** | 0.3.1 (Android 0.1.1) | `NeroCut-0.3.1-win-x64.exe` (portabel) | `NeroCut-0.1.1-android.apk` | Bestehendes KI-Videoschnittprogramm (unverändert übernommen) |
 | **NeroPrint** | 1.1.0 | `NeroPrint-Setup-1.1.0.exe` | `NeroPrint-1.1.0-android-debug.apk` | Bestehendes Foto-zu-3D-Programm (unverändert übernommen) |
-| **NeroControl** | 1.1.0 | `NeroControl-Setup-1.1.0.exe` | — (keine APK) | Controller-Kalibrierung und systemweite Stick-Drift-Korrektur: virtueller Xbox-360-Controller (ViGEmBus), Ruhe-Kalibrierung, dynamische Deadzone, Live-Diagramme, Spielprofile, Gerätetests |
-| **NeroMonitor** | 1.0.0 | `NeroMonitor-Setup-1.0.0.exe` | — (keine APK) | PC-Monitoring: FPS/Frametime (eigenes Fenster), CPU/GPU/RAM, Temperaturen, Overlay, Benchmarks |
-| **NeroPing** | 1.0.0 | `NeroPing-Setup-1.0.0.exe` | — (keine APK) | Netzwerkdiagnose: Ping, Jitter, Verlust, DNS, TCP, Adapter, Spielprofile, Export |
-| **NeroInput** | 1.0.0 | `NeroInput-Setup-1.0.0.exe` | — (keine APK) | Maus-/Tastaturdiagnose: Tastentest, Klicks, Polling, Ghosting, Reaktionszeit, Berichte |
-| **NeroGameHub** | 1.0.0 | `NeroGameHub-Setup-1.0.0.exe` | — (keine APK) | Spielebibliothek: Steam/Epic/GOG/Ubisoft/EA/Xbox/Battle.net/Riot (read-only), Verwaltung, Suite-Integration |
-| **NeroStorage** | 1.0.0 | `NeroStorage-Setup-1.0.0.exe` | — (keine APK) | Speicheranalyse: Laufwerke, Ordnergrößen, Caches, Schutzpfade, Papierkorb nach Vorschau |
-| **NeroReplay** | 1.0.0 | `NeroReplay-Setup-1.0.0.exe` | — (keine APK) | Gameplay-Aufnahme: Bildschirm/Audio, Instant Replay, Clips, Timeline, Export |
+| **NeroControl** | 1.2.0 | `NeroControl-Setup-1.2.0.exe` | — (keine APK) | Controller-Kalibrierung und systemweite Stick-Drift-Korrektur: virtueller Xbox-360-Controller (ViGEmBus), Ruhe-Kalibrierung, dynamische Deadzone, Live-Diagramme, Spielprofile, Gerätetests, Design & Hintergrund |
+| **NeroMonitor** | 1.2.0 | `NeroMonitor-Setup-1.2.0.exe` | — (keine APK) | PC-Monitoring: FPS/Frametime (eigenes Fenster), CPU/GPU/RAM, Temperaturen, Overlay, Benchmarks, Design & Hintergrund |
+| **NeroPing** | 1.1.0 | `NeroPing-Setup-1.1.0.exe` | — (keine APK) | Netzwerkdiagnose: Ping, Jitter, Verlust, DNS, TCP, Adapter, Spielprofile, Export, Design & Hintergrund |
+| **NeroInput** | 1.1.0 | `NeroInput-Setup-1.1.0.exe` | — (keine APK) | Maus-/Tastaturdiagnose: Tastentest, Klicks, Polling, Ghosting, Reaktionszeit, Berichte, Design & Hintergrund |
+| **NeroGameHub** | 1.1.0 | `NeroGameHub-Setup-1.1.0.exe` | — (keine APK) | Spielebibliothek: Steam/Epic/GOG/Ubisoft/EA/Xbox/Battle.net/Riot (read-only), Verwaltung, Suite-Integration, Design & Hintergrund |
+| **NeroStorage** | 1.1.0 | `NeroStorage-Setup-1.1.0.exe` | — (keine APK) | Speicheranalyse: Laufwerke, Ordnergrößen, Caches, Schutzpfade, Papierkorb nach Vorschau, Design & Hintergrund |
+| **NeroReplay** | 1.1.0 | `NeroReplay-Setup-1.1.0.exe` | — (keine APK) | Gameplay-Aufnahme: Bildschirm/Audio, Instant Replay, Clips, Timeline, Export, Design & Hintergrund |
 | **NeroRetro** | 1.0.0 | `NeroRetro-Setup-1.0.0.exe` | — (keine APK) | Retro-Gaming-Emulatorplattform: Spielebibliothek, Plattform-Erkennung, Systemprofile, DOSBox/86Box/QEMU/Android-Emulator, Spielstände, Kompatibilitätsdatenbank |
 
 Alle fertigen Pakete liegen in `Releases/Windows` und `Releases/Android`, Prüfsummen in
@@ -29,8 +29,9 @@ Alle fertigen Pakete liegen in `Releases/Windows` und `Releases/Android`, Prüfs
 **Update-Quelle (GitHub Releases):** Die Updates werden im öffentlichen Repository
 `https://github.com/darkjerryyt/Nero` veröffentlicht. Release: `https://github.com/darkjerryyt/Nero/releases/tag/updates`,
 Manifest: `https://github.com/darkjerryyt/Nero/releases/download/updates/updates.json` (16 aktuelle Pakete und
-13 Vorgängerversionen für den Cloud-Rollback). Der Nero Launcher 2.6.0 hat diese Adresse voreingestellt; sie ist im
-Update-Center änderbar. Neu veröffentlichen: `node Tools/publish-github-release.mjs --build`, Manifest committen,
+13 Vorgängerversionen für den Cloud-Rollback). Der Nero Launcher 2.6.0 hat diese Adresse voreingestellt (eine gespeicherte frühere Freebuff-Standardadresse
+ersetzt er automatisch); sie ist im Update-Center änderbar. Launcher 2.2.0–2.5.0 müssen die neue Quelle dort
+einmal umstellen oder auf 2.6.0 wechseln. Neu veröffentlichen: `node Tools/publish-github-release.mjs --build`, Manifest committen,
 pushen, dann `node Tools/publish-github-release.mjs --publish`. Die frühere Freebuff-Seite (`UpdatePortal/`, Worker + R2)
 ist seit 28.12.2026 wegen des Freebuff-Speicherlimits pausiert (HTTP 429) und wird nicht mehr für Updates genutzt.
 Details in `UpdatePortal/README.md`.
@@ -38,8 +39,8 @@ Details in `UpdatePortal/README.md`.
 ## NeroRetro 1.0.0 und Nero Launcher 2.6.0 (28.12.2026)
 
 - **NeroRetro 1.0.0** ist das achte Programm der GAMING-Suite: Import als verwaltete Arbeitskopie (Originale bleiben unverändert), Analyse, Bibliothek, Systemprofile, Emulatorverwaltung (DOSBox Staging, DOSBox-X, 86Box, QEMU, Android-Emulator), echte Sitzungssteuerung mit Startprüfung, Spielstände/Snapshots, Kompatibilitätsdatenbank. Keine Emulator-Binaries, Windows-Medien oder Android-Systemabbilder mitgeliefert; nicht unterstützte Plattformen sind markiert. Details: `Documentation/NERO-RETRO.md`.
-- **Nero Launcher 2.6.0:** NeroRetro in der GAMING-Suite (8 Programmkarten, Schnellzugriff, Update-Center 16 Einträge); Update-Portal-Metadaten ergänzt. **Update-Quelle auf GitHub Releases umgestellt** (Adresse `https://github.com/darkjerryyt/Nero/releases/download/updates/updates.json`); der Installer wurde dafür neu gebaut. Das frühere Freebuff-Portal bleibt wegen des Speicherlimits pausiert (siehe `UpdatePortal/README.md`).
-- **Nachweisstand:** NeroRetro Typprüfung/Build grün, 52/52 Vitest, verpackter Smoke 49/49, echte Fenster-Laufzeitprüfung mit WinForms-Testfenster bestanden (nach Auditor-Korrekturen erneut); Launcher 2.6.0 Typprüfung grün, 58/58 Vitest (vor und nach der Umstellung der Update-Quelle), verpackter Smoke 84/84 (Build vor der Umstellung; danach nicht erneut ausgeführt); Portal-Tests 8/8. Der Launcher 2.6.0 wurde auf dem Test-PC still installiert (ProductVersion 2.6.0.0) und die Desktop-Verknüpfung `Nero Launcher.lnk` angelegt (Ziel geprüft). Installer: `NeroRetro-Setup-1.0.0.exe` (102.045.991 Bytes, SHA-256 `4da27d8c9fadbf8c0b3d7090de721df7b2c80a4fb1470a13ea00556b15fd4311`), `NeroLauncher-Setup-2.6.0.exe` (102.133.748 Bytes, SHA-256 `c786ab5e4ca5a4b223dd5d2f290323a031c6fcbbf28355ca9f0403b1ee2fed04`), unsigniert, in `Releases/Windows/`, Prüfsummen in `Releases/SHA256SUMS.txt` (59 Einträge).
+- **Nero Launcher 2.6.0:** NeroRetro in der GAMING-Suite (8 Programmkarten, Schnellzugriff, Update-Center 16 Einträge); Update-Portal-Metadaten ergänzt. **Update-Quelle auf GitHub Releases umgestellt** (Adresse `https://github.com/darkjerryyt/Nero/releases/download/updates/updates.json`); der Installer wurde dafür neu gebaut und ersetzt eine gespeicherte frühere Freebuff-Standardadresse automatisch. Das frühere Freebuff-Portal bleibt wegen des Speicherlimits pausiert (siehe `UpdatePortal/README.md`).
+- **Nachweisstand:** NeroRetro Typprüfung/Build grün, 52/52 Vitest, verpackter Smoke 49/49, echte Fenster-Laufzeitprüfung mit WinForms-Testfenster bestanden (nach Auditor-Korrekturen erneut); Launcher 2.6.0 Typprüfung grün, 58/58 Vitest (vor und nach der Umstellung der Update-Quelle), verpackter Smoke 84/84 (Build vor der Umstellung; danach nicht erneut ausgeführt); Portal-Tests 8/8. Der Launcher 2.6.0 wurde auf dem Test-PC still installiert (ProductVersion 2.6.0.0) und die Desktop-Verknüpfung `Nero Launcher.lnk` angelegt (Ziel geprüft). Installer: `NeroRetro-Setup-1.0.0.exe` (102.045.991 Bytes, SHA-256 `4da27d8c9fadbf8c0b3d7090de721df7b2c80a4fb1470a13ea00556b15fd4311`), `NeroLauncher-Setup-2.6.0.exe` (102.133.924 Bytes, SHA-256 `746206e1374ee93e3a801975655eaafcb5a04fb4b1bcb5ccd46193ff083cf660`), unsigniert, in `Releases/Windows/`, Prüfsummen in `Releases/SHA256SUMS.txt` (59 Einträge).
 - **Nicht real geprüft:** Starts mit DOSBox/86Box/QEMU (nicht installiert), echter Android-Spielstart, echte alte Spiele, winget-Installation, Sichtprüfung aller Oberflächenbereiche; NeroRetro-Installer nicht installiert/deinstalliert. **Veröffentlichung (29.12.2026):** Die 16 aktuellen Pakete und 13 Vorgängerversionen wurden im GitHub-Release `updates` veröffentlicht. Live geprüft: Manifest gelesen (16 Apps, 13 Vorgängerversionen), alle 29 Paket-URLs erreichbar, alle 29 Pakete (2,96 GiB) vollständig geladen und per SHA-256 gegen das Manifest geprüft. Details in `Documentation/NERO-GAMING-RELEASE-MANIFEST.md`. Das Freebuff-Portal bleibt pausiert (HTTP 429, Konto über dem 2-GB-Speicherlimit); seine 15 alten Pakete sind nicht erreichbar. Details: `Documentation/NERO-RETRO-TEST-REPORT.md`, `UpdatePortal/README.md`.
 
 ## Nero Launcher 2.2.0 und Update-Portal (28.12.2026)

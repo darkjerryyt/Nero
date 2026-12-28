@@ -2,8 +2,9 @@
 /**
  * Veröffentlicht die aktuellen Nero-Installer als GitHub-Release (Tag "updates").
  *
- *   node Tools/publish-github-release.mjs --build     Manifest Releases/github/updates.json neu erzeugen
- *   node Tools/publish-github-release.mjs --publish   Manifest + Pakete nach GitHub hochladen
+ *   node Tools/publish-github-release.mjs --build                    Manifest Releases/github/updates.json neu erzeugen
+ *   node Tools/publish-github-release.mjs --publish                  Manifest + Pakete nach GitHub hochladen
+ *   node Tools/publish-github-release.mjs --publish --make-public    dito; stellt ein privates Repository vorher öffentlich
  *
  * Quelle der Paket-Metadaten: Apps/NeroLauncher/electron/apps.cjs, release-notes.cjs,
  * Releases/Windows/ und Releases/SHA256SUMS.txt. Token: Umgebungsvariable GH_TOKEN oder
@@ -24,16 +25,25 @@ const REPO = 'darkjerryyt/Nero';
 const TAG = 'updates';
 const RELEASE_NAME = 'Nero Updates – Update-Quelle';
 const RELEASE_BODY =
-  'Aktuelle Windows-Installer für das Nero Ecosystem (Launcher 2.6.0, NeroRetro 1.0.0 und die aktualisierten Programme) ' +
-  'sowie die Vorgängerversionen für den Rollback. Der Nero Launcher liest `updates.json`; jede Datei wird vor der ' +
-  'Installation per SHA-256 geprüft. Die Installer sind unsigniert (SmartScreen kann nachfragen).';
+  'Aktuelle Windows-Installer für das Nero Ecosystem: 16 Pakete (Nero Launcher 2.6.0, NeroRetro 1.0.0, NeroControl 1.2.0, ' +
+  'NeroMonitor 1.2.0, NeroText/NeroTabelle/NeroNotizen/NeroSlides 2.1.0, NeroEdit 1.1.0, ' +
+  'NeroPing/NeroInput/NeroGameHub/NeroStorage/NeroReplay 1.1.0, NeroCut 0.3.1, NeroPrint 1.1.0) sowie 13 Vorgängerversionen ' +
+  'für den Rollback. Der Nero Launcher liest `updates.json`; jede Datei wird vor der Installation per SHA-256 geprüft. ' +
+  'Launcher 2.2.0–2.5.0 nutzten die frühere Freebuff-Adresse: dort im Update-Center die neue Quelle eintragen oder ' +
+  'Launcher 2.6.0 installieren (eine gespeicherte alte Freebuff-Standardadresse wird automatisch ersetzt). ' +
+  'Die Installer sind unsigniert (SmartScreen kann nachfragen).';
 const DOWNLOAD_BASE = `https://github.com/${REPO}/releases/download/${TAG}/`;
 const MANIFEST_PATH = path.join(ROOT, 'Releases', 'github', 'updates.json');
 const RELEASES_DIR = path.join(ROOT, 'Releases', 'Windows');
 const MODE = process.argv.includes('--publish') ? 'publish' : process.argv.includes('--build') ? 'build' : '';
+const MAKE_PUBLIC = process.argv.includes('--make-public');
 
+const launcherPkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'Apps/NeroLauncher/package.json'), 'utf8'));
+const LAUNCHER_VERSION = String(launcherPkg.version);
+const LAUNCHER_FILE = `NeroLauncher-Setup-${LAUNCHER_VERSION}.exe`;
 const launcherApps = require(path.join(ROOT, 'Apps/NeroLauncher/electron/apps.cjs'));
 const releaseNotes = require(path.join(ROOT, 'Apps/NeroLauncher/electron/release-notes.cjs'));
+const EXPECTED_APPS = 1 + launcherApps.length;
 
 /** Vorgängerversionen für den Cloud-Rollback (müssen in Releases/Windows/ liegen). */
 const PREVIOUS = {
@@ -89,7 +99,7 @@ async function buildManifest() {
   const checksums = readChecksums();
   const entries = [];
   const items = [
-    { appId: 'nerolauncher', name: 'Nero Launcher', version: '2.6.0', file: 'NeroLauncher-Setup-2.6.0.exe' },
+    { appId: 'nerolauncher', name: 'Nero Launcher', version: LAUNCHER_VERSION, file: LAUNCHER_FILE },
     ...launcherApps.map((a) => ({
       appId: a.id,
       name: a.name,
@@ -102,14 +112,16 @@ async function buildManifest() {
     const info = packageInfo(item.appId, item.name, item.version, item.file);
     const sha256 = await sha256File(info.full);
     const listed = checksums.get(info.file);
-    if (listed && listed !== sha256) throw new Error(`SHA-256 weicht von SHA256SUMS.txt ab: ${info.file}`);
+    if (!listed) throw new Error(`Kein Eintrag in SHA256SUMS.txt: ${info.file}`);
+    if (listed !== sha256) throw new Error(`SHA-256 weicht von SHA256SUMS.txt ab: ${info.file}`);
     const prevDef = PREVIOUS[item.appId];
     let previous = null;
     if (prevDef) {
       const prevInfo = packageInfo(item.appId, item.name, prevDef.version, prevDef.file);
       const prevSha = await sha256File(prevInfo.full);
       const prevListed = checksums.get(prevInfo.file);
-      if (prevListed && prevListed !== prevSha) throw new Error(`SHA-256 weicht von SHA256SUMS.txt ab: ${prevInfo.file}`);
+      if (!prevListed) throw new Error(`Kein Eintrag in SHA256SUMS.txt: ${prevInfo.file}`);
+      if (prevListed !== prevSha) throw new Error(`SHA-256 weicht von SHA256SUMS.txt ab: ${prevInfo.file}`);
       previous = {
         version: prevDef.version,
         file: prevDef.file,
@@ -140,9 +152,10 @@ async function buildManifest() {
 }
 
 async function validateManifest(manifest) {
-  if (!manifest || manifest.schema !== 1 || !Array.isArray(manifest.apps) || manifest.apps.length !== 16) {
-    throw new Error('Manifest ungültig (Schema 1 mit 16 Apps erwartet).');
+  if (!manifest || manifest.schema !== 1 || !Array.isArray(manifest.apps) || manifest.apps.length !== EXPECTED_APPS) {
+    throw new Error(`Manifest ungültig (Schema 1 mit ${EXPECTED_APPS} Apps erwartet).`);
   }
+  const checksums = readChecksums();
   const files = new Set();
   const seen = new Set();
   for (const entry of manifest.apps) {
@@ -156,13 +169,18 @@ async function validateManifest(manifest) {
       if (st.size !== pkg.size) throw new Error(`Größe weicht ab: ${pkg.file}`);
       const sha = await sha256File(full);
       if (sha !== pkg.sha256) throw new Error(`SHA-256 weicht ab: ${pkg.file}`);
+      if (checksums.get(pkg.file) !== pkg.sha256) throw new Error(`SHA256SUMS.txt passt nicht zum Manifest: ${pkg.file}`);
       files.add(pkg.file);
     }
   }
   return [...files];
 }
 
-function httpsJson(method, urlPath, token, body) {
+function sleep(ms) {
+  return new Promise((r) => setTimeout(r, ms));
+}
+
+function httpsJsonOnce(method, urlPath, token, body) {
   return new Promise((resolve, reject) => {
     const payload = body ? Buffer.from(JSON.stringify(body)) : null;
     const req = https.request(
@@ -193,10 +211,29 @@ function httpsJson(method, urlPath, token, body) {
         });
       },
     );
+    req.setTimeout(30000, () => req.destroy(new Error('Zeitüberschreitung (30 s)')));
     req.on('error', reject);
     if (payload) req.write(payload);
     req.end();
   });
+}
+
+/** GET wird bei Netzwerkfehlern und 5xx bis zu dreimal wiederholt; andere Methoden einmal. */
+async function httpsJson(method, urlPath, token, body) {
+  const tries = method === 'GET' ? 3 : 1;
+  for (let i = 1; ; i++) {
+    try {
+      const res = await httpsJsonOnce(method, urlPath, token, body);
+      if (method === 'GET' && res.status >= 500 && i < tries) {
+        await sleep(1500 * i);
+        continue;
+      }
+      return res;
+    } catch (e) {
+      if (i >= tries) throw e;
+      await sleep(1500 * i);
+    }
+  }
 }
 
 function getToken() {
@@ -211,9 +248,9 @@ function getToken() {
   return m[1].trim();
 }
 
-function uploadAsset(uploadUrl, filePath, token) {
+function uploadAsset(uploadUrl, filePath, token, assetName) {
   const stat = fs.statSync(filePath);
-  const name = path.basename(filePath);
+  const name = assetName || path.basename(filePath);
   return new Promise((resolve, reject) => {
     const u = new URL(uploadUrl);
     u.searchParams.set('name', name);
@@ -253,10 +290,6 @@ function uploadAsset(uploadUrl, filePath, token) {
   });
 }
 
-function sleep(ms) {
-  return new Promise((r) => setTimeout(r, ms));
-}
-
 async function listAssets(token, releaseId) {
   const res = await httpsJson('GET', `/repos/${REPO}/releases/${releaseId}/assets?per_page=100`, token);
   if (res.status !== 200 || !Array.isArray(res.data)) throw new Error(`Asset-Liste fehlgeschlagen: HTTP ${res.status}`);
@@ -272,7 +305,10 @@ async function publish() {
   const repoRes = await httpsJson('GET', `/repos/${REPO}`, token);
   if (repoRes.status !== 200) throw new Error(`Repository ${REPO} nicht erreichbar: HTTP ${repoRes.status} ${JSON.stringify(repoRes.data)}`);
   if (repoRes.data.private) {
-    console.log(`Repository ${REPO} ist privat und wird für öffentliche Downloads auf öffentlich gestellt ...`);
+    if (!MAKE_PUBLIC) {
+      throw new Error(`Repository ${REPO} ist privat. Für öffentliche Downloads öffentlich stellen: --publish --make-public (oder in GitHub: Settings → Danger Zone → Change visibility).`);
+    }
+    console.log(`Repository ${REPO} ist privat und wird mit --make-public auf öffentlich gestellt ...`);
     const pub = await httpsJson('PATCH', `/repos/${REPO}`, token, { private: false });
     if (pub.status !== 200 || pub.data.private) throw new Error(`Repository konnte nicht öffentlich gestellt werden: HTTP ${pub.status} ${JSON.stringify(pub.data)}`);
   }
@@ -295,37 +331,74 @@ async function publish() {
   } else if (rel.status !== 200) {
     throw new Error(`Release-Abfrage fehlgeschlagen: HTTP ${rel.status} ${JSON.stringify(rel.data)}`);
   }
-  const release = rel.data;
+  let release = rel.data;
+  if (release.name !== RELEASE_NAME || release.body !== RELEASE_BODY) {
+    const upd = await httpsJson('PATCH', `/repos/${REPO}/releases/${release.id}`, token, { name: RELEASE_NAME, body: RELEASE_BODY });
+    if (upd.status !== 200) throw new Error(`Release-Text konnte nicht aktualisiert werden: HTTP ${upd.status}`);
+    release = upd.data;
+    console.log(`Release-Text von "${TAG}" aktualisiert.`);
+  }
 
   const totalBytes = packageFiles.reduce((sum, f) => sum + fs.statSync(path.join(RELEASES_DIR, f)).size, 0) + fs.statSync(MANIFEST_PATH).size;
   console.log(`Ziel: ${allNames.length} Assets (${(totalBytes / 1024 / 1024 / 1024).toFixed(2)} GiB) in Release "${TAG}" (ID ${release.id}).`);
 
+  async function deleteAsset(id) {
+    const del = await httpsJson('DELETE', `/repos/${REPO}/releases/assets/${id}`, token);
+    if (del.status !== 204 && del.status !== 404) throw new Error(`Asset ${id} konnte nicht gelöscht werden: HTTP ${del.status}`);
+    await sleep(700);
+  }
+
   let uploaded = 0;
   async function uploadOne(name) {
-    const isManifest = name === 'updates.json';
-    const filePath = isManifest ? MANIFEST_PATH : path.join(RELEASES_DIR, name);
+    const filePath = name === 'updates.json' ? MANIFEST_PATH : path.join(RELEASES_DIR, name);
     const stat = fs.statSync(filePath);
     const sha = await sha256File(filePath);
     const uploadUrl = release.upload_url.replace('{?name,label}', '');
+    const tempPrefix = `${name}.upload-`;
     for (let attempt = 1; attempt <= 8; attempt++) {
       try {
         // Vor jedem Versuch frisch prüfen: abgebrochene "starter"-Assets oder Reste eines
-        // Verbindungsabbruchs löschen, sonst antwortet GitHub mit 422 already_exists.
+        // Verbindungsabbruchs bereinigen, sonst antwortet GitHub mit 422 already_exists.
         const assets = await listAssets(token, release.id);
         const old = assets.find((a) => a.name === name);
-        if (old) {
-          const oldDigest = String(old.digest || '').toLowerCase();
-          const same = old.state === 'uploaded' && old.size === stat.size && (!oldDigest || oldDigest === `sha256:${sha}`);
-          if (same) {
-            console.log(`  = ${name} unverändert`);
-            return;
-          }
-          const del = await httpsJson('DELETE', `/repos/${REPO}/releases/assets/${old.id}`, token);
-          if (del.status !== 204 && del.status !== 404) throw new Error(`Altes Asset ${name} konnte nicht gelöscht werden: HTTP ${del.status}`);
-          await sleep(1500);
-          continue;
+        const temps = assets.filter((a) => a.name.startsWith(tempPrefix)).sort((a, b) => b.id - a.id);
+        const oldDigest = String((old && old.digest) || '').toLowerCase();
+        const same = !!old && old.state === 'uploaded' && old.size === stat.size && oldDigest === `sha256:${sha}`;
+        if (same) {
+          for (const t of temps) await deleteAsset(t.id);
+          console.log(`  = ${name} unverändert`);
+          return;
         }
         const t0 = Date.now();
+        // Ersatz für ein vorhandenes Asset: erst vollständig unter temporärem Namen hochladen,
+        // dann altes Asset löschen und das neue umbenennen. So fehlt die Datei nie während des Uploads.
+        if (!old) {
+          const ready = temps.find((t) => t.state === 'uploaded');
+          if (ready) {
+            const rename = await httpsJson('PATCH', `/repos/${REPO}/releases/assets/${ready.id}`, token, { name });
+            if (rename.status !== 200 || rename.data.name !== name) {
+              throw new Error(`Umbenennen ${ready.name} → ${name} fehlgeschlagen: HTTP ${rename.status}`);
+            }
+            for (const t of temps.filter((x) => x.id !== ready.id)) await deleteAsset(t.id);
+            console.log(`  ↻ ${name} ersetzt (${(stat.size / 1024 / 1024).toFixed(1)} MB, ID ${ready.id})`);
+            uploaded++;
+            return;
+          }
+        }
+        for (const t of temps) await deleteAsset(t.id);
+        if (old) {
+          const tempName = `${tempPrefix}${Date.now()}`;
+          const tmp = await uploadAsset(uploadUrl, filePath, token, tempName);
+          await deleteAsset(old.id);
+          const rename = await httpsJson('PATCH', `/repos/${REPO}/releases/assets/${tmp.id}`, token, { name });
+          if (rename.status !== 200 || rename.data.name !== name) {
+            throw new Error(`Umbenennen ${tempName} → ${name} fehlgeschlagen: HTTP ${rename.status}`);
+          }
+          const secs = ((Date.now() - t0) / 1000).toFixed(1);
+          console.log(`  ↻ ${name} ersetzt (${(stat.size / 1024 / 1024).toFixed(1)} MB, ${secs}s, ID ${tmp.id})`);
+          uploaded++;
+          return;
+        }
         const res = await uploadAsset(uploadUrl, filePath, token);
         const secs = ((Date.now() - t0) / 1000).toFixed(1);
         console.log(`  ↑ ${name} (${(stat.size / 1024 / 1024).toFixed(1)} MB, ${secs}s, ID ${res && res.id})`);
@@ -353,15 +426,17 @@ async function publish() {
   for (const name of allNames) {
     const asset = assets.get(name);
     const expectedSize = fs.statSync(name === 'updates.json' ? MANIFEST_PATH : path.join(RELEASES_DIR, name)).size;
-    if (!asset || asset.size !== expectedSize) throw new Error(`Abschlussprüfung: Asset ${name} fehlt oder hat falsche Größe.`);
+    if (!asset || asset.state !== 'uploaded' || asset.size !== expectedSize) throw new Error(`Abschlussprüfung: Asset ${name} fehlt, ist unvollständig oder hat falsche Größe.`);
   }
+  const unexpected = [...assets.keys()].filter((n) => !allNames.includes(n));
+  if (unexpected.length) throw new Error(`Unerwartete Assets im Release: ${unexpected.join(', ')}`);
   console.log(`Fertig: ${uploaded} Assets hochgeladen, ${allNames.length} Assets geprüft.`);
   console.log(`Release: ${check.data.html_url}`);
   console.log(`Manifest: ${DOWNLOAD_BASE}updates.json`);
 }
 
 if (!MODE) {
-  console.error('Aufruf: node Tools/publish-github-release.mjs --build | --publish');
+  console.error('Aufruf: node Tools/publish-github-release.mjs --build | --publish [--make-public]');
   process.exit(2);
 }
 try {

@@ -353,7 +353,7 @@
         "splash": true,
         "startPage": "home",
         "updateCheck": "manual",
-        "updateSource": "https://github.com/darkjerryyt/Nero/releases/download/updates/updates.json",
+        "updateSource": "https://nero-update-portal-64gh6w.freebuff.site/updates.json",
         "autoInstall": false,
         "lastCheckedAt": 1798485215528,
         "autoBackup": false,

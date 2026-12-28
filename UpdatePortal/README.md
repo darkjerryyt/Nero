@@ -46,13 +46,19 @@ node NeroEcosystem/Tools/publish-github-release.mjs --build    # erzeugt Release
 # Manifest + Code committen und nach main pushen
 export GH_TOKEN=...   # oder Git-Credential-Manager für github.com; Token wird nie ausgegeben
 node NeroEcosystem/Tools/publish-github-release.mjs --publish  # lädt fehlende/geänderte Assets hoch, Manifest zuletzt
+# nur falls das Repository wieder privat ist: --publish --make-public (stellt es ausdrücklich öffentlich)
 ```
 
 Das Skript liest Versionen und Dateinamen aus `Apps/NeroLauncher/electron/apps.cjs`, Notizen aus
 `release-notes.cjs` und Prüfsummen aus `Releases/SHA256SUMS.txt`; Vorgängerversionen stehen in `PREVIOUS`.
-Es prüft jede Datei vor dem Upload (Größe, SHA-256), stellt das Repository bei Bedarf auf öffentlich, legt
-den Release-Tag `updates` an und vergleicht vorhandene Assets (Digest/Größe). Nach dem Upload wird jedes
-Asset per API auf Name und Größe geprüft.
+Es prüft jede Datei vor dem Upload (Größe, SHA-256, Eintrag in `SHA256SUMS.txt`), legt den Release-Tag
+`updates` an und vergleicht vorhandene Assets (Digest/Größe). Ein privates Repository wird nur mit dem
+ausdrücklichen Schalter `--make-public` öffentlich gestellt; sonst bricht das Skript ab. Ersetzte Assets
+werden zuerst vollständig unter temporärem Namen hochgeladen, dann wird das alte Asset gelöscht und das
+neue umbenannt – die laufende Datei fehlt also nie während des Uploads. Nach dem Upload wird jedes Asset
+per API auf Name, Status `uploaded` und Größe geprüft. Der Launcher 2.6.0 ersetzt eine gespeicherte alte
+Freebuff-Standardadresse automatisch durch die GitHub-Adresse; Launcher 2.2.0–2.5.0 müssen die Quelle im
+Update-Center einmal umstellen.
 
 **Live-Prüfung am 29.12.2026 (alles bestanden):** Manifest anonym per HTTPS abrufbar (HTTP 200, Redirect
 auf `release-assets.githubusercontent.com`, HTTPS); `parseUpdateManifest` liest 16 Apps mit 13

@@ -15,6 +15,13 @@ const APP_SCAN = require('./app-scan.cjs');
 const isWin = process.platform === 'win32';
 /** Voreingestellte öffentliche Update-Quelle; im Update-Center änderbar. */
 const DEFAULT_UPDATE_URL = 'https://github.com/darkjerryyt/Nero/releases/download/updates/updates.json';
+/** Frühere Freebuff-Standardadresse (pausiert); gespeicherte Altwerte gelten wie "keine eigene Quelle". */
+const LEGACY_UPDATE_URLS = new Set(['https://nero-update-portal-64gh6w.freebuff.site/updates.json']);
+function normalizeUpdateSource(value) {
+  const src = typeof value === 'string' ? value.trim() : '';
+  if (!src || LEGACY_UPDATE_URLS.has(src)) return DEFAULT_UPDATE_URL;
+  return src;
+}
 
 function ensureDir(dir) {
   try {
@@ -1167,7 +1174,7 @@ createNeroApp({
         splash: cfg.splash !== false,
         startPage: ['home', 'apps', 'updates', 'discovery', 'projects', 'extras', 'backup'].includes(cfg.startPage) ? cfg.startPage : 'home',
         updateCheck: ['manual', 'daily', 'weekly'].includes(u.check) ? u.check : 'daily',
-        updateSource: typeof u.source === 'string' && u.source.trim() ? u.source.trim() : DEFAULT_UPDATE_URL,
+        updateSource: normalizeUpdateSource(u.source),
         autoInstall: !!u.autoInstall,
         lastCheckedAt: typeof u.lastCheckedAt === 'number' ? u.lastCheckedAt : null,
         autoBackup: !!b.auto,
@@ -1206,7 +1213,7 @@ createNeroApp({
         if (src && !D.isAllowedUpdateUrl(src)) {
           return { ok: false, error: 'Bitte eine vollständige HTTPS-Adresse zu updates.json angeben.' };
         }
-        cfg.update.source = src || DEFAULT_UPDATE_URL;
+        cfg.update.source = normalizeUpdateSource(src);
       }
       if (['manual', 'daily', 'weekly'].includes(p.updateCheck)) cfg.update.check = p.updateCheck;
       if (typeof p.autoInstall === 'boolean') cfg.update.autoInstall = p.autoInstall;
@@ -1318,8 +1325,7 @@ createNeroApp({
 
     function cloudSourceUrl() {
       const cfg = loadConfig();
-      const src = cfg.update && typeof cfg.update.source === 'string' ? cfg.update.source.trim() : '';
-      return src || DEFAULT_UPDATE_URL;
+      return normalizeUpdateSource(cfg.update && cfg.update.source);
     }
 
     function readCloudCache() {

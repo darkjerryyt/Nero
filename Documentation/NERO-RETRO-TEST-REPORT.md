@@ -73,8 +73,8 @@ Erzeugung und die Sitzungsbeendigung mit einem echten Windows-Programm. Sie bele
   `4da27d8c9fadbf8c0b3d7090de721df7b2c80a4fb1470a13ea00556b15fd4311`, NSIS x64,
   per Benutzer, unsigniert (kein Zertifikat). Nach der Auditor-Prüfung neu gebaut und neu
   geprüft (Vitest 52/52, Laufzeitprüfung bestanden, verpackter Smoke 49/49).
-- `NeroLauncher-Setup-2.6.0.exe`: 102.133.748 Bytes, SHA-256
-  `c786ab5e4ca5a4b223dd5d2f290323a031c6fcbbf28355ca9f0403b1ee2fed04`, NSIS x64,
+- `NeroLauncher-Setup-2.6.0.exe`: 102.133.924 Bytes, SHA-256
+  `746206e1374ee93e3a801975655eaafcb5a04fb4b1bcb5ccd46193ff083cf660`, NSIS x64,
   unsigniert.
 - Beide Installer liegen in `Releases/Windows/`; Prüfsummen in
   `Releases/SHA256SUMS.txt` (59 Einträge: 46 Windows-Installer, 13 Android-APKs).
@@ -88,8 +88,8 @@ Erzeugung und die Sitzungsbeendigung mit einem echten Windows-Programm. Sie bele
   Vorgängerversionen) liegen im öffentlichen GitHub-Release `updates`
   (`https://github.com/darkjerryyt/Nero/releases/tag/updates`); Manifest:
   `https://github.com/darkjerryyt/Nero/releases/download/updates/updates.json`. Der Launcher 2.6.0
-  wurde für die neue Standard-Update-Adresse neu gebaut (102.133.748 Bytes, SHA-256
-  `c786ab5e4ca5a4b223dd5d2f290323a031c6fcbbf28355ca9f0403b1ee2fed04`). Das Freebuff-Portal bleibt
+  wurde für die neue Standard-Update-Adresse neu gebaut (102.133.924 Bytes, SHA-256
+  `746206e1374ee93e3a801975655eaafcb5a04fb4b1bcb5ccd46193ff083cf660`). Das Freebuff-Portal bleibt
   wegen des Speicherlimits pausiert (HTTP 429; Details: `UpdatePortal/README.md`).
 
 ## Nach der Auditor-Prüfung behoben (28.12.2026)
