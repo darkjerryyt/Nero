@@ -37,6 +37,7 @@ import {
   getRecents,
   getSettings,
   host,
+  refreshPlatformSettings,
   removeRecent,
   toggleFavoriteApp,
   toggleRecentFavorite,
@@ -198,7 +199,7 @@ function Splash({ leaving, onDismiss }: { leaving: boolean; onDismiss: () => voi
         <div className="splash-bar">
           <span />
         </div>
-        <div className="splash-version">Launcher 2.4.0 · lokal · Cloud-Updates voreingestellt</div>
+        <div className="splash-version">Launcher 2.5.0 · lokal · Cloud-Updates voreingestellt</div>
       </div>
     </div>
   );
@@ -231,7 +232,6 @@ export default function App() {
   const [paletteFilesLoading, setPaletteFilesLoading] = useState(false);
   const [splashVisible, setSplashVisible] = useState(true);
   const [splashLeaving, setSplashLeaving] = useState(false);
-  const [bgImageUrl, setBgImageUrl] = useState<string | null>(null);
 
   const toastSeq = useRef(1);
   const settingsRef = useRef(settings);
@@ -722,29 +722,8 @@ export default function App() {
   /* ------------------------- Erscheinungsbild ------------------------- */
 
   useEffect(() => {
-    if (!host.isDesktop) return;
-    let alive = true;
-    void api.getAppearanceImage().then((res) => {
-      if (alive) setBgImageUrl(res.dataUrl || null);
-    });
-    return () => {
-      alive = false;
-    };
-  }, [config?.bgImage]);
-
-  useEffect(() => {
     applyLauncherAppearance(settings, config);
   }, [settings, config]);
-
-  const bgDim = config?.bgDim ?? 55;
-  const shellStyle = bgImageUrl
-    ? {
-        backgroundImage: `linear-gradient(rgba(0, 0, 0, ${bgDim / 100}), rgba(0, 0, 0, ${bgDim / 100})), url("${bgImageUrl}")`,
-        backgroundSize: 'cover',
-        backgroundPosition: 'center',
-        backgroundRepeat: 'no-repeat',
-      }
-    : undefined;
 
   /* ------------------------- Einstellungen & Verlauf ------------------------- */
 
@@ -763,6 +742,17 @@ export default function App() {
       if (saved) {
         setConfig(saved);
         setStatus((s) => (s ? { ...s, launcherSettings: saved } : s));
+      }
+      // Design & Hintergrund liegen zentral in platform.json – den gemeinsamen Zustand nachziehen.
+      if (
+        'accentColor' in patch ||
+        'bgColor' in patch ||
+        'panelColor' in patch ||
+        'bgDim' in patch ||
+        'bgImage' in patch
+      ) {
+        const synced = await refreshPlatformSettings();
+        setSettings(synced);
       }
       return true;
     } catch (e) {
@@ -1065,7 +1055,7 @@ export default function App() {
   const pendingUpdates = updates?.pendingUpdates ?? 0;
   const platformLabel = host.isDesktop ? 'Windows' : host.isAndroid ? 'Android' : 'Web-Vorschau';
   const initials = (settings.userName.trim().charAt(0) || 'N').toUpperCase();
-  const launcherVersion = apps.find((a) => a.id === 'nerolauncher')?.version || '2.4.0';
+  const launcherVersion = apps.find((a) => a.id === 'nerolauncher')?.version || '2.5.0';
 
   const navGroups: { title: string; items: { id: PageId; label: string; icon: React.ReactNode; badge?: string | number; accent?: boolean }[] }[] = [
     {
@@ -1124,7 +1114,7 @@ export default function App() {
   }
 
   return (
-    <div className={`n-app launcher-shell ${bgImageUrl ? 'has-custom-bg' : ''}`} style={shellStyle}>
+    <div className={`n-app launcher-shell ${config?.bgImage ? 'has-custom-bg' : ''}`}>
       <div className="shell-body">
         <aside className={`sidebar ${navOpen ? 'open' : ''}`}>
           <button type="button" className="brand" onClick={() => navigate('home')} title="Zur Übersicht">

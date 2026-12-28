@@ -75,7 +75,7 @@ import {
 const log = createLogger('neroinput');
 const SETTINGS_KEY = 'neroinput:settings';
 const REPORTS_KEY = 'neroinput:reports';
-const APP_VERSION = '1.0.0';
+const APP_VERSION = '1.1.0';
 
 interface InputSettings {
   profileName: string;

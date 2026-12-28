@@ -3608,6 +3608,10 @@
 
 /* Keine Unschärfe (backdrop-filter) über dem Hintergrundbild: das kostet beim Scrollen
    viele Bilder pro Sekunde. Stattdessen etwas deckendere Flächen. */
+.launcher-shell.has-custom-bg {
+  background: transparent;
+}
+
 .launcher-shell.has-custom-bg .n-panel {
   background: color-mix(in srgb, var(--panel) 92%, transparent);
 }

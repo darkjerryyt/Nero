@@ -69,7 +69,7 @@ import {
 } from './core/ping';
 
 const log = createLogger('neroping');
-const APP_VERSION = '1.0.0';
+const APP_VERSION = '1.1.0';
 const SESSIONS_LIMIT = 40;
 const PRESETS = ['1.1.1.1', '8.8.8.8', 'google.com', 'cloudflare.com'];
 

@@ -523,6 +523,25 @@
   flex: none;
 }
 
+/* Eigenes Hintergrundbild (gemeinsame Einstellung): Flächen leicht durchscheinend, ohne Unschärfe. */
+html[data-nero-bg='1'] .n-app {
+  background-color: transparent;
+}
+html[data-nero-bg='1'] .formula-bar,
+html[data-nero-bg='1'] .sheet-tabs,
+html[data-nero-bg='1'] .n-titlebar {
+  background: color-mix(in srgb, var(--panel) 92%, transparent);
+}
+html[data-nero-bg='1'] .table-area {
+  background: transparent;
+}
+html[data-nero-bg='1'] .grid-scroll {
+  background: color-mix(in srgb, var(--bg2) 92%, transparent);
+}
+html[data-nero-bg='1'] .n-statusbar {
+  background: color-mix(in srgb, var(--panel) 92%, transparent);
+}
+
 .mono-cell {
   font-family: var(--mono);
   font-weight: 600;

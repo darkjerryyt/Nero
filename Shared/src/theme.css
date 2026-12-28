@@ -764,3 +764,216 @@ select,
     padding: 11px 12px;
   }
 }
+
+/* ------------------------------------------------------------------ */
+/* Gemeinsames Design & Hintergrund (alle Nero-Anwendungen)            */
+/* ------------------------------------------------------------------ */
+
+:root {
+  --nero-bg-image: none;
+  --nero-bg-dim: 0;
+}
+
+body {
+  background-color: var(--bg);
+  background-image: linear-gradient(rgba(0, 0, 0, var(--nero-bg-dim, 0)), rgba(0, 0, 0, var(--nero-bg-dim, 0))),
+    var(--nero-bg-image, none);
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-attachment: fixed;
+}
+
+/* Eigenes Hintergrundbild: App-Fläche durchscheinend, Panels leicht transparent, ohne Unschärfe. */
+html[data-nero-bg='1'] .n-app:not(.launcher-shell):not(.g-app) {
+  background-color: transparent !important;
+  background-image: none !important;
+}
+html[data-nero-bg='1'] .n-app:not(.launcher-shell):not(.g-app) .n-titlebar,
+html[data-nero-bg='1'] .n-app:not(.launcher-shell):not(.g-app) .n-toolbar,
+html[data-nero-bg='1'] .n-app:not(.launcher-shell):not(.g-app) .n-sidebar {
+  background: color-mix(in srgb, var(--panel) 92%, transparent);
+}
+html[data-nero-bg='1'] .n-app:not(.launcher-shell):not(.g-app) .n-panel {
+  background: color-mix(in srgb, var(--panel) 92%, transparent);
+}
+
+.nero-appearance-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(0, 0, 0, 0.58);
+}
+.nero-appearance-modal {
+  width: min(620px, 100%);
+  max-height: 88vh;
+  overflow: auto;
+  border-radius: var(--radius, 14px);
+  border: 1px solid var(--line2, #27392f);
+  background: var(--panel, #0f1513);
+  color: var(--text, #e7f0ea);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+}
+.nero-appearance-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 18px 12px;
+  border-bottom: 1px solid var(--line, #1c2a24);
+}
+.nero-appearance-head h2 {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 16px;
+}
+.nero-appearance-head h2 svg {
+  color: var(--accent, #00ff00);
+}
+.nero-appearance-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  border: 1px solid var(--line, #1c2a24);
+  background: transparent;
+  color: var(--muted, #8ba295);
+  cursor: pointer;
+}
+.nero-appearance-icon:hover {
+  color: var(--text, #e7f0ea);
+  background: var(--panel2, #131b18);
+}
+.nero-appearance-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px 18px 20px;
+}
+.nero-appearance-hint {
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted, #8ba295);
+}
+.nero-appearance-label {
+  display: block;
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--muted, #8ba295);
+  margin-bottom: 6px;
+}
+.nero-appearance-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.nero-appearance-row,
+.nero-appearance-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.nero-appearance-swatch {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  box-shadow: 0 0 0 1px var(--line2, #27392f);
+  cursor: pointer;
+  padding: 0;
+}
+.nero-appearance-swatch.active {
+  border-color: var(--text, #e7f0ea);
+  box-shadow: 0 0 0 2px var(--accent, #00ff00);
+}
+.nero-appearance-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 10px;
+}
+.nero-appearance-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--muted, #8ba295);
+}
+.nero-appearance-color {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--line, #1c2a24);
+  background: var(--panel2, #131b18);
+}
+.nero-appearance-color input[type='color'] {
+  width: 32px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+}
+.nero-appearance-color code {
+  font-family: var(--mono, monospace);
+  font-size: 12px;
+  color: var(--text, #e7f0ea);
+}
+.nero-appearance-field input[type='range'] {
+  width: 100%;
+  accent-color: var(--accent, #00ff00);
+}
+.nero-appearance-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--line2, #27392f);
+  background: var(--panel2, #131b18);
+  color: var(--text, #e7f0ea);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.nero-appearance-btn:hover:not(:disabled) {
+  border-color: var(--accent, #00ff00);
+}
+.nero-appearance-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.nero-appearance-btn.danger {
+  color: var(--err, #ff5d5d);
+  border-color: rgba(255, 93, 93, 0.35);
+}
+.nero-appearance-small {
+  font-size: 11.5px;
+  color: var(--muted, #8ba295);
+}
+.nero-appearance-divider {
+  height: 1px;
+  background: var(--line, #1c2a24);
+}
+.nero-appearance-msg {
+  font-size: 12px;
+  padding: 7px 10px;
+  border-radius: 8px;
+}
+.nero-appearance-msg.ok {
+  color: var(--ok, #00e676);
+  background: rgba(0, 230, 118, 0.1);
+}
+.nero-appearance-msg.err {
+  color: var(--err, #ff5d5d);
+  background: rgba(255, 93, 93, 0.12);
+}

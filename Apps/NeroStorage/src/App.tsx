@@ -490,7 +490,7 @@ export default function App() {
         );
         if (!saved.cancelled) flash('ok', t('CSV gespeichert.', 'CSV saved.'));
       } else {
-        const diag = await collectGamingDiagnostics('nerostorage', 'NeroStorage', '1.0.0', lang, {
+        const diag = await collectGamingDiagnostics('nerostorage', 'NeroStorage', '1.1.0', lang, {
           settings,
           lastScan: result
             ? {
@@ -575,7 +575,7 @@ export default function App() {
       appId="nerostorage"
       name="NeroStorage"
       subtitle={t('Speicheranalyse', 'Storage analysis')}
-      version="1.0.0"
+      version="1.1.0"
       lang={lang}
       theme={prefs.theme}
       onLang={setLang}
@@ -1274,7 +1274,7 @@ export default function App() {
           </Panel>
           <Panel title={t('Über NeroStorage', 'About NeroStorage')}>
             <dl className="g-kv">
-              <dt>{t('Version', 'Version')}</dt><dd>1.0.0</dd>
+              <dt>{t('Version', 'Version')}</dt><dd>1.1.0</dd>
               <dt>{t('Analyse', 'Scan')}</dt><dd>{t('Rein lesend, Tiefe 8, max. 200.000 Einträge, 60 s', 'Read-only, depth 8, max. 200,000 entries, 60 s')}</dd>
               <dt>{t('Löschen', 'Delete')}</dt><dd>{t('Nur geprüfte Kandidaten, nur nach Bestätigung, in den Papierkorb', 'Verified candidates only, confirmation required, Recycle Bin only')}</dd>
               <dt>{t('Speicherort', 'Data location')}</dt><dd>{t('Lokale Einstellungen und Historie unter %APPDATA%\\NeroEcosystem', 'Local settings and history under %APPDATA%\\NeroEcosystem')}</dd>

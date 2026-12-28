@@ -36,7 +36,7 @@ createNeroApp({
   windowOptions: { width: 1400, height: 920, minWidth: 1040, minHeight: 700 },
   extensions: [],
   setup: (ctx) => {
-    const { ipcMain, app, dialog, shell, dataDir, docsDir } = ctx;
+    const { ipcMain, app, dialog, shell, dataDir, docsDir, pickAppearanceImage, clearAppearanceImage, getAppearanceImage } = ctx;
     require('./gaming-core.cjs').registerGamingCore(ctx, { appId: 'nerolauncher', productName: 'NeroLauncher' });
     const configFile = () => path.join(dataDir(), 'launcher.json');
     const docsRoot = () => path.join(app.getPath('documents'), 'NeroEcosystem');
@@ -53,6 +53,64 @@ createNeroApp({
       ensureDir(dataDir());
       fs.writeFileSync(configFile(), JSON.stringify(cfg, null, 2), 'utf8');
     }
+
+    /* Design & Hintergrund liegen jetzt zentral in platform.json (%APPDATA%\NeroEcosystem),
+       damit sie nach Updates, nach dem Schließen und in allen Nero-Programmen erhalten bleiben. */
+    function platformFile() {
+      return path.join(dataDir(), 'platform.json');
+    }
+    function readPlatformSettings() {
+      try {
+        const state = JSON.parse(fs.readFileSync(platformFile(), 'utf8')) || {};
+        return state.settings && typeof state.settings === 'object' ? state.settings : {};
+      } catch {
+        return {};
+      }
+    }
+    async function patchPlatformSettings(patch) {
+      let state = {};
+      try {
+        state = JSON.parse(fs.readFileSync(platformFile(), 'utf8')) || {};
+      } catch {
+        state = {};
+      }
+      state.settings = { ...(state.settings && typeof state.settings === 'object' ? state.settings : {}), ...patch };
+      ensureDir(dataDir());
+      const tmp = platformFile() + '.tmp';
+      await fsp.writeFile(tmp, JSON.stringify(state, null, 2), 'utf8');
+      await fsp.rename(tmp, platformFile());
+      return state.settings;
+    }
+
+    /** Einmalige Übernahme der alten Launcher-Farben/-Bilder aus launcher.json in platform.json. */
+    function migrateAppearanceToPlatform() {
+      try {
+        let state = {};
+        try {
+          state = JSON.parse(fs.readFileSync(platformFile(), 'utf8')) || {};
+        } catch {
+          state = {};
+        }
+        if (state.appearanceMigratedFromLauncher) return;
+        const cfg = loadConfig();
+        const has = (k) => Object.prototype.hasOwnProperty.call(cfg, k);
+        const settings = { ...(state.settings && typeof state.settings === 'object' ? state.settings : {}) };
+        if (has('accentColor') && /^#[0-9a-fA-F]{6}$/.test(String(cfg.accentColor || ''))) settings.accent = String(cfg.accentColor).toUpperCase();
+        if (has('bgColor') && /^#[0-9a-fA-F]{6}$/.test(String(cfg.bgColor || ''))) settings.bgColor = String(cfg.bgColor).toUpperCase();
+        if (has('panelColor') && /^#[0-9a-fA-F]{6}$/.test(String(cfg.panelColor || ''))) settings.panelColor = String(cfg.panelColor).toUpperCase();
+        if (has('bgDim') && Number.isFinite(Number(cfg.bgDim))) settings.bgDim = Math.min(90, Math.max(0, Math.round(Number(cfg.bgDim))));
+        if (has('bgImage') && /^background\.(png|jpg|jpeg|webp|bmp|gif)$/i.test(String(cfg.bgImage || '')) && fs.existsSync(path.join(dataDir(), String(cfg.bgImage)))) {
+          settings.bgImage = String(cfg.bgImage);
+        }
+        state.settings = settings;
+        state.appearanceMigratedFromLauncher = true;
+        ensureDir(dataDir());
+        fs.writeFileSync(platformFile(), JSON.stringify(state, null, 2), 'utf8');
+      } catch {
+        /* Migration darf den Start nicht verhindern */
+      }
+    }
+    migrateAppearanceToPlatform();
 
     function bundledDefaultReleaseDir() {
       try {
@@ -1102,6 +1160,8 @@ createNeroApp({
       const cfg = loadConfig();
       const u = cfg.update || {};
       const b = cfg.backup || {};
+      const ps = readPlatformSettings();
+      const psAccent = /^#[0-9a-fA-F]{6}$/.test(String(ps.accent || '')) ? String(ps.accent).toUpperCase() : '';
       return {
         notifications: cfg.notifications !== false,
         splash: cfg.splash !== false,
@@ -1114,11 +1174,11 @@ createNeroApp({
         backupDays: Math.min(30, Math.max(1, Number(b.days) || 7)),
         scanExtended: !!cfg.scanExtended,
         discoveryFolders: Array.isArray(cfg.discoveryFolders) ? cfg.discoveryFolders.filter((p) => typeof p === 'string') : [],
-        accentColor: /^#[0-9a-fA-F]{6}$/.test(String(cfg.accentColor || '')) ? String(cfg.accentColor).toUpperCase() : '',
-        bgColor: /^#[0-9a-fA-F]{6}$/.test(String(cfg.bgColor || '')) ? String(cfg.bgColor).toUpperCase() : '',
-        panelColor: /^#[0-9a-fA-F]{6}$/.test(String(cfg.panelColor || '')) ? String(cfg.panelColor).toUpperCase() : '',
-        bgDim: Math.min(90, Math.max(0, Math.round(Number.isFinite(Number(cfg.bgDim)) ? Number(cfg.bgDim) : 55))),
-        bgImage: typeof cfg.bgImage === 'string' && /^background\.(png|jpg|jpeg|webp|bmp|gif)$/i.test(cfg.bgImage) ? cfg.bgImage : '',
+        accentColor: psAccent && psAccent !== '#00FF00' ? psAccent : '',
+        bgColor: /^#[0-9a-fA-F]{6}$/.test(String(ps.bgColor || '')) ? String(ps.bgColor).toUpperCase() : '',
+        panelColor: /^#[0-9a-fA-F]{6}$/.test(String(ps.panelColor || '')) ? String(ps.panelColor).toUpperCase() : '',
+        bgDim: Math.min(90, Math.max(0, Math.round(Number.isFinite(Number(ps.bgDim)) ? Number(ps.bgDim) : 55))),
+        bgImage: /^background\.(png|jpg|jpeg|webp|bmp|gif)$/i.test(String(ps.bgImage || '')) ? String(ps.bgImage) : '',
       };
     }
 
@@ -1132,7 +1192,7 @@ createNeroApp({
     }
 
     ipcMain.handle('nero:launcher:settings-get', () => ({ ok: true, settings: launcherSettings() }));
-    ipcMain.handle('nero:launcher:settings-set', (_ev, payload) => {
+    ipcMain.handle('nero:launcher:settings-set', async (_ev, payload) => {
       const p = payload || {};
       const cfg = loadConfig();
       if (typeof p.notifications === 'boolean') cfg.notifications = p.notifications;
@@ -1155,92 +1215,35 @@ createNeroApp({
       if (p.backupDays != null) cfg.backup.days = Math.min(30, Math.max(1, Number(p.backupDays) || 7));
       if (typeof p.scanExtended === 'boolean') cfg.scanExtended = p.scanExtended;
       const hexOrEmpty = (v) => (typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v.trim()) ? v.trim().toUpperCase() : '');
+      const appearancePatch = {};
       if (p.accentColor !== undefined) {
         if (p.accentColor && !hexOrEmpty(p.accentColor)) return { ok: false, error: 'Akzentfarbe muss ein Hex-Wert wie #00FF00 sein.' };
-        cfg.accentColor = hexOrEmpty(p.accentColor);
+        appearancePatch.accent = hexOrEmpty(p.accentColor) || '#00FF00';
       }
       if (p.bgColor !== undefined) {
         if (p.bgColor && !hexOrEmpty(p.bgColor)) return { ok: false, error: 'Hintergrundfarbe muss ein Hex-Wert wie #070A09 sein.' };
-        cfg.bgColor = hexOrEmpty(p.bgColor);
+        appearancePatch.bgColor = hexOrEmpty(p.bgColor);
       }
       if (p.panelColor !== undefined) {
         if (p.panelColor && !hexOrEmpty(p.panelColor)) return { ok: false, error: 'Flächenfarbe muss ein Hex-Wert wie #0F1513 sein.' };
-        cfg.panelColor = hexOrEmpty(p.panelColor);
+        appearancePatch.panelColor = hexOrEmpty(p.panelColor);
       }
-      if (p.bgDim != null) cfg.bgDim = Math.min(90, Math.max(0, Math.round(Number(p.bgDim) || 0)));
+      if (p.bgDim != null) appearancePatch.bgDim = Math.min(90, Math.max(0, Math.round(Number(p.bgDim) || 0)));
       if (p.bgImage !== undefined) {
-        if (p.bgImage === '' || (typeof p.bgImage === 'string' && /^background\.(png|jpg|jpeg|webp|bmp|gif)$/i.test(p.bgImage))) cfg.bgImage = p.bgImage;
+        if (p.bgImage === '' || (typeof p.bgImage === 'string' && /^background\.(png|jpg|jpeg|webp|bmp|gif)$/i.test(p.bgImage))) {
+          appearancePatch.bgImage = p.bgImage;
+        }
       }
       saveConfig(cfg);
+      if (Object.keys(appearancePatch).length) await patchPlatformSettings(appearancePatch);
       return { ok: true, settings: launcherSettings() };
     });
 
-    /* ---------------- Erscheinungsbild: eigenes Hintergrundbild ---------------- */
+    /* ---------------- Erscheinungsbild: gemeinsame Speicherung in platform.json ---------------- */
 
-    const BG_MIME = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', bmp: 'image/bmp', gif: 'image/gif' };
-    function backgroundFilePath(name) {
-      return name ? path.join(dataDir(), name) : '';
-    }
-    ipcMain.handle('nero:launcher:appearance-image-pick', async () => {
-      try {
-        const res = await dialog.showOpenDialog({
-          title: 'Hintergrundbild für den Launcher wählen',
-          properties: ['openFile'],
-          filters: [{ name: 'Bilder', extensions: ['png', 'jpg', 'jpeg', 'webp', 'bmp', 'gif'] }],
-        });
-        if (res.canceled || !res.filePaths || !res.filePaths[0]) return { ok: false, cancelled: true };
-        const src = res.filePaths[0];
-        const ext = path.extname(src).slice(1).toLowerCase();
-        if (!BG_MIME[ext]) return { ok: false, error: 'Nur PNG, JPG, WebP, BMP oder GIF werden unterstützt.' };
-        const stat = fs.statSync(src);
-        if (stat.size > 10 * 1024 * 1024) return { ok: false, error: 'Das Bild ist zu groß (maximal 10 MB).' };
-        ensureDir(dataDir());
-        for (const old of fs.readdirSync(dataDir())) {
-          if (/^background\.(png|jpg|jpeg|webp|bmp|gif)$/i.test(old)) {
-            try {
-              fs.rmSync(path.join(dataDir(), old), { force: true });
-            } catch {
-              /* alte Datei darf bleiben */
-            }
-          }
-        }
-        const name = `background.${ext}`;
-        fs.copyFileSync(src, backgroundFilePath(name));
-        return { ok: true, bgImage: name, fileName: path.basename(src) };
-      } catch (e) {
-        return { ok: false, error: String((e && e.message) || e) };
-      }
-    });
-    ipcMain.handle('nero:launcher:appearance-image-clear', () => {
-      try {
-        const cfg = loadConfig();
-        const name = typeof cfg.bgImage === 'string' ? cfg.bgImage : '';
-        if (name && /^background\.(png|jpg|jpeg|webp|bmp|gif)$/i.test(name)) {
-          try {
-            fs.rmSync(backgroundFilePath(name), { force: true });
-          } catch {
-            /* ignore */
-          }
-        }
-        return { ok: true };
-      } catch (e) {
-        return { ok: false, error: String((e && e.message) || e) };
-      }
-    });
-    ipcMain.handle('nero:launcher:appearance-image-get', () => {
-      try {
-        const cfg = loadConfig();
-        const name = typeof cfg.bgImage === 'string' && /^background\.(png|jpg|jpeg|webp|bmp|gif)$/i.test(cfg.bgImage) ? cfg.bgImage : '';
-        if (!name) return { ok: true, bgImage: '', dataUrl: null };
-        const file = backgroundFilePath(name);
-        if (!fs.existsSync(file)) return { ok: true, bgImage: '', dataUrl: null };
-        const ext = name.split('.').pop().toLowerCase();
-        const data = fs.readFileSync(file);
-        return { ok: true, bgImage: name, dataUrl: `data:${BG_MIME[ext] || 'image/png'};base64,${data.toString('base64')}` };
-      } catch (e) {
-        return { ok: false, bgImage: '', dataUrl: null, error: String((e && e.message) || e) };
-      }
-    });
+    ipcMain.handle('nero:launcher:appearance-image-pick', () => pickAppearanceImage());
+    ipcMain.handle('nero:launcher:appearance-image-clear', () => clearAppearanceImage());
+    ipcMain.handle('nero:launcher:appearance-image-get', () => getAppearanceImage());
 
     function updateLogFile() {
       return path.join(dataDir(), 'update-log.json');

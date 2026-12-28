@@ -635,7 +635,7 @@ export default function App() {
 
   const exportDiagnostics = useCallback(async () => {
     try {
-      const diag = await collectGamingDiagnostics('nerogamehub', 'NeroGameHub', '1.0.0', lang, {
+      const diag = await collectGamingDiagnostics('nerogamehub', 'NeroGameHub', '1.1.0', lang, {
         games: gamesRef.current.length,
         launchers: lastScan?.launchers ?? [],
         lastScanAt: lastScan?.scannedAt ?? null,
@@ -681,7 +681,7 @@ export default function App() {
       sections={sections}
       active={section}
       onSection={(id) => setSection(id as Section)}
-      version="1.0.0"
+      version="1.1.0"
       lang={lang}
       theme={prefs.theme}
       onLang={setLang}
@@ -1006,7 +1006,7 @@ export default function App() {
               <dt>{t('Datenordner', 'Data folder')}</dt>
               <dd className="g-mono">{appInfo?.appDataDir || '—'}</dd>
               <dt>{t('Version', 'Version')}</dt>
-              <dd>NeroGameHub 1.0.0</dd>
+              <dd>NeroGameHub 1.1.0</dd>
             </dl>
           </Panel>
         </>

@@ -9,4 +9,12 @@ contextBridge.exposeInMainWorld('neroDesktop', {
     }
     return ipcRenderer.invoke(channel, payload);
   },
+  on: (channel, callback) => {
+    if (typeof channel !== 'string' || !channel.startsWith('nero:') || typeof callback !== 'function') {
+      return () => undefined;
+    }
+    const listener = (_event, data) => callback(data);
+    ipcRenderer.on(channel, listener);
+    return () => ipcRenderer.removeListener(channel, listener);
+  },
 });

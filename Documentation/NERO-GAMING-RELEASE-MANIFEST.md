@@ -1,64 +1,72 @@
 # NERO GAMING SUITE – Release-Manifest
 
-Release: **NERO GAMING SUITE 1.0.0 / NERO ECOSYSTEM 2.1.0 + NeroControl 1.1.0 + Nero Launcher 2.4.0 + NeroMonitor 1.1.0** · Datum: 28.12.2026
+Release: **NERO ECOSYSTEM 2.5.0 – Design & Hintergrund für alle Programme** · Datum: 28.12.2026
 
 ## Windows-Installer (NSIS x64, unsigniert)
 
 Alle Dateien liegen in `Releases/Windows/`. Prüfsummen: `Releases/SHA256SUMS.txt`
-(44 Einträge, Format `<sha256> *Windows/<Datei>` inkl. NeroControl 1.1.0, NeroLauncher 2.4.0 und NeroMonitor 1.1.0).
+(57 Einträge: 44 Windows-Installer und 13 Android-APKs, Format `<sha256> *<Ordner>/<Datei>`; neu: Launcher 2.5.0 und alle zwölf aktualisierten Programme, dazu die Vorgängerversionen für Rollback).
 
 | App-ID | Programm | Version | Installer | Bytes | SHA-256 |
 | --- | --- | --- | --- | ---: | --- |
-| `nerolauncher` | Nero Launcher | 2.4.0 | `NeroLauncher-Setup-2.4.0.exe` | 102.128.170 | `b1d633420f29b707acc93bdfc80db8d9ebcfe9abf681ab72f91e1172c64dc3f8` |
-| `nerolauncher` (Rollback) | Nero Launcher | 2.2.0 | `NeroLauncher-Setup-2.2.0.exe` | 102.125.122 | `3bb1e51c2dc4b732a116411d1be1fae2ae723323bccc32d828524ac46c929cfd` |
-| `nerocontrol` | NeroControl | 1.1.0 | `NeroControl-Setup-1.1.0.exe` | 102.016.101 | `c1f2d216068d1fbd6dd9eab39c937d9a9cbf97af6c7cebc146470ae5ea0e2e0d` |
-| `nerocontrol` (Rollback) | NeroControl | 1.0.0 | `NeroControl-Setup-1.0.0.exe` | 101.993.342 | `82b60099c154a643552478e40dc2f4dd2780c7775828b3b325de97667d9c8fcd` |
-| `neromonitor` | NeroMonitor | 1.1.0 | `NeroMonitor-Setup-1.1.0.exe` | 101.982.169 | `07542224486aad5148fb174892367e00bbe48dd1275d8bb4812aea2b515df60a` |
-| `neromonitor` (Rollback) | NeroMonitor | 1.0.0 | `NeroMonitor-Setup-1.0.0.exe` | 101.980.587 | `a5f7afbae62914a95823452782c7f046d2ed929a85e931efec369b3c6a2dac2e` |
-| `neroping` | NeroPing | 1.0.0 | `NeroPing-Setup-1.0.0.exe` | 101.978.310 | `17b6ddaaad05296a53853656c9c87d38ab4878e07be892de2067c3b77e468a77` |
-| `neroinput` | NeroInput | 1.0.0 | `NeroInput-Setup-1.0.0.exe` | 101.983.029 | `19422e4c860aa02ad0c3158730339a0da0f7b756dbcb12e7c38754ac23a06cbc` |
-| `nerogamehub` | NeroGameHub | 1.0.0 | `NeroGameHub-Setup-1.0.0.exe` | 101.981.883 | `eca7bbd7ecfa74db5da3930ed38c77a961dae2c220b92f5c81e89fe37488cbec` |
-| `nerostorage` | NeroStorage | 1.0.0 | `NeroStorage-Setup-1.0.0.exe` | 101.974.401 | `b67ac8d63c6d30bf2eba77d3e73425791bb77973114e01355b599a711b603bc5` |
-| `neroreplay` | NeroReplay | 1.0.0 | `NeroReplay-Setup-1.0.0.exe` | 101.987.521 | `c05258856ff65aa75e8dc50b3ebef1c5cddbbb9206668cd3a0ed955bd19c0020` |
+| `nerolauncher` | Nero Launcher | 2.5.0 | `NeroLauncher-Setup-2.5.0.exe` | 102.132.717 | `708dc63840d8d3e6a009702f81bca23a4cd563abbccd3b186008dfba2b2bd1c6` |
+| `nerolauncher` | Nero Launcher (Rollback) | 2.2.0 | `NeroLauncher-Setup-2.2.0.exe` | 102.125.122 | `3bb1e51c2dc4b732a116411d1be1fae2ae723323bccc32d828524ac46c929cfd` |
+| `nerotext` | NeroText | 2.1.0 | `NeroText-Setup-2.1.0.exe` | 102.017.238 | `0375939029c22a07185edd48056fcd9e730d7ae442b438e541cafb72709883ff` |
+| `nerotext` | NeroText (Rollback) | 2.0.3 | `NeroText-Setup-2.0.3.exe` | 102.008.847 | `3bb7fca0ec164e9965ce93d903456396780a519476b256d7afc36f7219413b0a` |
+| `nerotabelle` | NeroTabelle | 2.1.0 | `NeroTabelle-Setup-2.1.0.exe` | 102.037.164 | `91531a41fbbc0dc43d3e1dcafc4463a0038bbabe2b0981a558bd8785af8b84de` |
+| `nerotabelle` | NeroTabelle (Rollback) | 2.0.3 | `NeroTabelle-Setup-2.0.3.exe` | 102.028.671 | `4c50549e618290425b9660219f8dd194e8e7c77e0e4af72c3e11351a13000aac` |
+| `neronotizen` | NeroNotizen | 2.1.0 | `NeroNotizen-Setup-2.1.0.exe` | 102.006.601 | `1a22e2b78160d0a169eda8e066325de4668319ed68246a19771c5bee92da7e14` |
+| `neronotizen` | NeroNotizen (Rollback) | 2.0.0 | `NeroNotizen-Setup-2.0.0.exe` | 101.998.295 | `5a457f49ad10eea4356a2927078e1f0ce51df35bad97e74c2895b257fbf8895b` |
+| `neroslides` | NeroSlides | 2.1.0 | `NeroSlides-Setup-2.1.0.exe` | 102.018.419 | `bb3544a4fbcc8406ef29c5feec5f80f13fd391eca5768cff19e13c9ba904bee9` |
+| `neroslides` | NeroSlides (Rollback) | 2.0.3 | `NeroSlides-Setup-2.0.3.exe` | 102.009.954 | `fcfc2994ec50fb2471a1ad8c7b55c223a9396d68503656f27c3144fd851c0e2d` |
+| `neroedit` | NeroEdit | 1.1.0 | `NeroEdit-Setup-1.1.0.exe` | 101.986.325 | `b3e9fc1bb422ff7d675614d4628a801c581b224355e51ccf847f5f47b2d796a9` |
+| `neroedit` | NeroEdit (Rollback) | 1.0.0 | `NeroEdit-Setup-1.0.0.exe` | 101.977.734 | `9461d0c1815bd172fa9d912a92a371eef60b850151e62417b6c403251dc9ad6b` |
+| `nerocontrol` | NeroControl | 1.2.0 | `NeroControl-Setup-1.2.0.exe` | 102.020.687 | `f20a9588e0099de04b3f4a4d055e0298129c6bab02d491e6af6d0268813c9d2d` |
+| `nerocontrol` | NeroControl (Rollback) | 1.1.0 | `NeroControl-Setup-1.1.0.exe` | 102.016.101 | `c1f2d216068d1fbd6dd9eab39c937d9a9cbf97af6c7cebc146470ae5ea0e2e0d` |
+| `neromonitor` | NeroMonitor | 1.2.0 | `NeroMonitor-Setup-1.2.0.exe` | 101.986.831 | `dec0d939daa59b04df732fa10570bbadc3d7e14966e5414fbba6c62d5aa014d4` |
+| `neromonitor` | NeroMonitor (Rollback) | 1.1.0 | `NeroMonitor-Setup-1.1.0.exe` | 101.982.169 | `07542224486aad5148fb174892367e00bbe48dd1275d8bb4812aea2b515df60a` |
+| `neroping` | NeroPing | 1.1.0 | `NeroPing-Setup-1.1.0.exe` | 101.982.877 | `a42fb0ff56ebe51893cad7581fa304ae1f0f43f9e7a2aa07d6292d68ea3fa14b` |
+| `neroping` | NeroPing (Rollback) | 1.0.0 | `NeroPing-Setup-1.0.0.exe` | 101.978.310 | `17b6ddaaad05296a53853656c9c87d38ab4878e07be892de2067c3b77e468a77` |
+| `neroinput` | NeroInput | 1.1.0 | `NeroInput-Setup-1.1.0.exe` | 101.987.675 | `70eee8c458f7ba99649ffb3a2e9d405309dab2610caf995bd666704c9b8845e5` |
+| `neroinput` | NeroInput (Rollback) | 1.0.0 | `NeroInput-Setup-1.0.0.exe` | 101.983.029 | `19422e4c860aa02ad0c3158730339a0da0f7b756dbcb12e7c38754ac23a06cbc` |
+| `nerogamehub` | NeroGameHub | 1.1.0 | `NeroGameHub-Setup-1.1.0.exe` | 101.986.322 | `01bbcf0b53eb80ae847de4bfbfc3ff204766d0b09be517acc4fd63a12f66c4a8` |
+| `nerogamehub` | NeroGameHub (Rollback) | 1.0.0 | `NeroGameHub-Setup-1.0.0.exe` | 101.981.883 | `eca7bbd7ecfa74db5da3930ed38c77a961dae2c220b92f5c81e89fe37488cbec` |
+| `nerostorage` | NeroStorage | 1.1.0 | `NeroStorage-Setup-1.1.0.exe` | 101.978.823 | `0edbbc4cac00cd018c38380302e6bd9a7d658a7765656437268690e1312f5447` |
+| `nerostorage` | NeroStorage (Rollback) | 1.0.0 | `NeroStorage-Setup-1.0.0.exe` | 101.974.401 | `b67ac8d63c6d30bf2eba77d3e73425791bb77973114e01355b599a711b603bc5` |
+| `neroreplay` | NeroReplay | 1.1.0 | `NeroReplay-Setup-1.1.0.exe` | 101.991.958 | `793b5f316b1c9a3d3a342cf6567075c8ac176bfdcfd2a33be5ed46b95dce6441` |
+| `neroreplay` | NeroReplay (Rollback) | 1.0.0 | `NeroReplay-Setup-1.0.0.exe` | 101.987.521 | `c05258856ff65aa75e8dc50b3ebef1c5cddbbb9206668cd3a0ed955bd19c0020` |
 
-`CompanyName`: Nero Ecosystem · Produktversionen: 1.0.0 / 1.1.0 (NeroControl) / 2.1.0.
-NeroControl 1.1.0 enthält den Helfer `NeroViGEmBridge.exe` als `extraResources` (`resources/NeroViGEmBridge.exe`) und nutzt den separat installierten ViGEmBus-Treiber (nicht gebündelt).
+`CompanyName`: Nero Ecosystem · Produktversionen: 1.1.0 / 1.2.0 (NeroControl, NeroMonitor) / 2.1.0 (Office) / 2.5.0 (Launcher).
+NeroControl enthält den Helfer `NeroViGEmBridge.exe` als `extraResources` (`resources/NeroViGEmBridge.exe`) und nutzt den separat installierten ViGEmBus-Treiber (nicht gebündelt).
 
 ## Unveränderte Bestandsprogramme
 
 | Programm | Version | Installer |
 | --- | --- | --- |
-| NeroText | 2.0.3 | `NeroText-Setup-2.0.3.exe` |
-| NeroTabelle | 2.0.3 | `NeroTabelle-Setup-2.0.3.exe` |
-| NeroSlides | 2.0.3 | `NeroSlides-Setup-2.0.3.exe` |
-| NeroNotizen | 2.0.0 | `NeroNotizen-Setup-2.0.0.exe` |
-| NeroEdit | 1.0.0 | `NeroEdit-Setup-1.0.0.exe` |
 | NeroCut | 0.3.1 | `NeroCut-0.3.1-win-x64.exe` (portabel) |
 | NeroPrint | 1.1.0 | `NeroPrint-Setup-1.1.0.exe` |
 
+NeroCut und NeroPrint haben keine Quellen im Repository und wurden deshalb nicht neu gebaut; sie enthalten den gemeinsamen Design-Dialog nicht.
+
 ## Android
 
-Keine Gaming-APKs in diesem Release. Die Gaming-Einträge in `Tools/apps.json` und
+Keine neuen Gaming-APKs in diesem Release. Die Gaming-Einträge in `Tools/apps.json` und
 im Launcher-Manifest führen Paketnamen und Android-Version 1.0.0 für eine spätere
 Erweiterung; gebaut wurden nur Windows-Installer. Bestehende Android-APKs bleiben
 unverändert auf 2.0.0 (NeroCut 0.1.1, NeroPrint 1.1.0).
 
 ## Veröffentlichung / Update-Quelle
 
-- **Lokal:** alle acht neuen Installer in `Releases/Windows/`, Prüfsummen in
+- **Lokal:** alle 13 neuen Installer in `Releases/Windows/`, Prüfsummen in
   `Releases/SHA256SUMS.txt`; der Launcher findet sie im Update-Center.
 - **Portal Production:** `https://nero-update-portal-64gh6w.freebuff.site`
-  - Stand der letzten Veröffentlichung: Launcher **2.2.0** (Vorgänger 2.1.0), NeroControl 1.1.0, übrige Programme wie oben; NeroMonitor **1.0.0**.
-  - **Launcher 2.4.0 und NeroMonitor 1.1.0 sind lokal gebaut und geprüft, aber noch nicht im Portal veröffentlicht** (Freigabe des Nutzers ausstehend). Nach Freigabe wird 2.4.0 mit Vorgänger 2.2.0 und 1.1.0 mit Vorgänger 1.0.0 hochgeladen.
-  - Die sieben Gaming-Programme ab Version 1.0.0 sind im Portal; neue Gaming-Versionen nur nach ausdrücklicher Freigabe.
+  - Stand der letzten Veröffentlichung: Launcher **2.2.0** (Vorgänger 2.1.0), NeroControl 1.1.0, NeroMonitor 1.0.0, übrige Programme in den bisherigen Versionen (15 Pakete).
+  - **Das Update (Launcher 2.5.0, zwölf Programme) ist lokal gebaut und geprüft, aber noch nicht im Portal veröffentlicht** (Freigabe des Nutzers ausstehend). Nach Freigabe werden Launcher 2.5.0 mit Vorgänger 2.2.0 und die zwölf Programme mit ihren Vorgängerversionen hochgeladen.
 - **Installation:** Installer starten (stille Installation `/S` möglich; in Git Bash
   `MSYS2_ARG_CONV_EXCL='*'` setzen). Installationsziel pro Benutzer:
   `%LOCALAPPDATA%\Programs\<Name>\`.
 - **Deinstallation:** Windows-Einstellungen → Apps oder
-  `%LOCALAPPDATA%\Programs\<Name>\Uninstall <Name>.exe /S`.
-- **Rollback:** Launcher 2.0.3 bleibt als Vorgängerversion im Portal und als
-  `NeroLauncher-Setup-2.0.3.exe` in `Releases/Windows/`. Für die Gaming-Programme
-  existiert nur Version 1.0.0; künftige Versionen liefern eine Vorgängerversion mit.
+  `%LOCALAPPDATA%\Programs\<Name>\Uninstall <Name>.exe /S`. Die Design-Einstellungen liegen unter `%APPDATA%\NeroEcosystem` und bleiben bei Updates und Deinstallation erhalten.
 - **Sicherheit:** Installer sind nicht signiert (kein Zertifikat); SHA-256 vor der
   Installation mit `SHA256SUMS.txt` bzw. im Update-Center prüfen.
 

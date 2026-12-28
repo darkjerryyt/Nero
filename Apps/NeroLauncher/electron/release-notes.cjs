@@ -4,6 +4,17 @@
 module.exports = {
   nerolauncher: [
     {
+      version: '2.5.0',
+      date: 'Dezember 2026',
+      title: 'Nero Launcher 2.5.0 – Design & Hintergrund für alle Programme',
+      notes: [
+        'Farben, Abdunklung und Hintergrundbild werden jetzt zentral in %APPDATA%\NeroEcosystem gespeichert und bleiben nach Updates, nach dem Schließen und in allen Nero-Programmen erhalten.',
+        'Bestehende Launcher-Farben und das bisherige Hintergrundbild werden beim ersten Start automatisch übernommen.',
+        'Enthält die Leistungsverbesserungen aus 2.4.0: Statusabfragen und Update-Fortschritt laufen flüssiger, Scrollen ohne Unschärfe-Ruckler.',
+        'Enthält außerdem die Funktionen aus 2.4.0 (eigene Farben, Hintergrundbild, Cloud-Downloads) sowie aktualisierte Versionen aller mitgelieferten Programme.',
+      ],
+    },
+    {
       version: '2.4.0',
       date: 'Dezember 2026',
       title: 'Nero Launcher 2.4.0 – Eigene Farben und Hintergrundbild',
@@ -100,6 +111,15 @@ module.exports = {
   ],
   nerotext: [
     {
+      version: '2.1.0',
+      date: 'Dezember 2026',
+      title: 'NeroText 2.1.0 – Design & Hintergrund',
+      notes: [
+        'Neue Schaltfläche „Design & Hintergrund“ in der Werkzeugleiste: Akzent-, Hintergrund- und Flächenfarbe sowie Hintergrundbild und Abdunklung gelten für alle Nero-Programme.',
+        'Einstellungen werden zentral gespeichert und bleiben nach Updates und nach dem Schließen erhalten.',
+      ],
+    },
+    {
       version: '2.0.3',
       date: 'Dezember 2026',
       title: 'NeroText 2.0.3 – DOCX mit Hyperlinks, Seitenumbrüchen und echten Listen',
@@ -128,6 +148,15 @@ module.exports = {
     },
   ],
   nerotabelle: [
+    {
+      version: '2.1.0',
+      date: 'Dezember 2026',
+      title: 'NeroTabelle 2.1.0 – Design & Hintergrund',
+      notes: [
+        'Neue Schaltfläche „Design & Hintergrund“ in der Titelleiste: Farben, Hintergrundbild und Abdunklung gelten für alle Nero-Programme.',
+        'Einstellungen werden zentral gespeichert und bleiben nach Updates und nach dem Schließen erhalten.',
+      ],
+    },
     {
       version: '2.0.3',
       date: 'Dezember 2026',
@@ -158,6 +187,15 @@ module.exports = {
   ],
   neronotizen: [
     {
+      version: '2.1.0',
+      date: 'Dezember 2026',
+      title: 'NeroNotizen 2.1.0 – Design & Hintergrund',
+      notes: [
+        'Neue Schaltfläche „Design & Hintergrund“ in der Titelleiste: Farben, Hintergrundbild und Abdunklung gelten für alle Nero-Programme.',
+        'Einstellungen werden zentral gespeichert und bleiben nach Updates und nach dem Schließen erhalten.',
+      ],
+    },
+    {
       version: '2.0.0',
       date: 'Dezember 2026',
       title: 'NeroNotizen 2.0 – Aufgaben, Papierkorb, Lernkarten & Schutz',
@@ -176,6 +214,15 @@ module.exports = {
     },
   ],
   neroslides: [
+    {
+      version: '2.1.0',
+      date: 'Dezember 2026',
+      title: 'NeroSlides 2.1.0 – Design & Hintergrund',
+      notes: [
+        'Neue Schaltfläche „Design & Hintergrund“ in der Titelleiste: Farben, Hintergrundbild und Abdunklung gelten für alle Nero-Programme.',
+        'Einstellungen werden zentral gespeichert und bleiben nach Updates und nach dem Schließen erhalten.',
+      ],
+    },
     {
       version: '2.0.3',
       date: 'Dezember 2026',
@@ -206,6 +253,15 @@ module.exports = {
   ],
   neroedit: [
     {
+      version: '1.1.0',
+      date: 'Dezember 2026',
+      title: 'NeroEdit 1.1.0 – Design & Hintergrund',
+      notes: [
+        'Neue Schaltfläche „Design & Hintergrund“ in der Titelleiste: Farben, Hintergrundbild und Abdunklung gelten für alle Nero-Programme.',
+        'Einstellungen werden zentral gespeichert und bleiben nach Updates und nach dem Schließen erhalten.',
+      ],
+    },
+    {
       version: '1.0.0',
       date: 'Dezember 2026',
       title: 'NeroEdit 1.0',
@@ -230,6 +286,15 @@ module.exports = {
   ],
   nerocontrol: [
     {
+      version: '1.2.0',
+      date: 'Dezember 2026',
+      title: 'NeroControl 1.2.0 – Design & Hintergrund',
+      notes: [
+        'Neue Schaltfläche „Design“ in der Seitenleiste: Farben, Hintergrundbild und Abdunklung gelten für alle Nero-Programme.',
+        'Einstellungen werden zentral gespeichert und bleiben nach Updates und nach dem Schließen erhalten.',
+      ],
+    },
+    {
       version: '1.1.0',
       date: 'Dezember 2026',
       title: 'NeroControl 1.1.0 – Systemweite Stick-Drift-Korrektur und erweiterte Kalibrierung',
@@ -251,6 +316,15 @@ module.exports = {
     },
   ],
   neromonitor: [
+    {
+      version: '1.2.0',
+      date: 'Dezember 2026',
+      title: 'NeroMonitor 1.2.0 – Design & Hintergrund',
+      notes: [
+        'Neue Schaltfläche „Design“ in der Seitenleiste: Farben, Hintergrundbild und Abdunklung gelten für alle Nero-Programme.',
+        'Einstellungen werden zentral gespeichert und bleiben nach Updates und nach dem Schließen erhalten.',
+      ],
+    },
     {
       version: '1.1.0',
       date: 'Dezember 2026',
@@ -274,6 +348,15 @@ module.exports = {
   ],
   neroping: [
     {
+      version: '1.1.0',
+      date: 'Dezember 2026',
+      title: 'NeroPing 1.1.0 – Design & Hintergrund',
+      notes: [
+        'Neue Schaltfläche „Design“ in der Seitenleiste: Farben, Hintergrundbild und Abdunklung gelten für alle Nero-Programme.',
+        'Einstellungen werden zentral gespeichert und bleiben nach Updates und nach dem Schließen erhalten.',
+      ],
+    },
+    {
       version: '1.0.0',
       date: 'Dezember 2026',
       title: 'NeroPing 1.0 – Netzwerkdiagnose',
@@ -285,6 +368,15 @@ module.exports = {
     },
   ],
   neroinput: [
+    {
+      version: '1.1.0',
+      date: 'Dezember 2026',
+      title: 'NeroInput 1.1.0 – Design & Hintergrund',
+      notes: [
+        'Neue Schaltfläche „Design“ in der Seitenleiste: Farben, Hintergrundbild und Abdunklung gelten für alle Nero-Programme.',
+        'Einstellungen werden zentral gespeichert und bleiben nach Updates und nach dem Schließen erhalten.',
+      ],
+    },
     {
       version: '1.0.0',
       date: 'Dezember 2026',
@@ -298,6 +390,15 @@ module.exports = {
   ],
   nerogamehub: [
     {
+      version: '1.1.0',
+      date: 'Dezember 2026',
+      title: 'NeroGameHub 1.1.0 – Design & Hintergrund',
+      notes: [
+        'Neue Schaltfläche „Design“ in der Seitenleiste: Farben, Hintergrundbild und Abdunklung gelten für alle Nero-Programme.',
+        'Einstellungen werden zentral gespeichert und bleiben nach Updates und nach dem Schließen erhalten.',
+      ],
+    },
+    {
       version: '1.0.0',
       date: 'Dezember 2026',
       title: 'NeroGameHub 1.0 – Spielebibliothek',
@@ -310,6 +411,15 @@ module.exports = {
   ],
   nerostorage: [
     {
+      version: '1.1.0',
+      date: 'Dezember 2026',
+      title: 'NeroStorage 1.1.0 – Design & Hintergrund',
+      notes: [
+        'Neue Schaltfläche „Design“ in der Seitenleiste: Farben, Hintergrundbild und Abdunklung gelten für alle Nero-Programme.',
+        'Einstellungen werden zentral gespeichert und bleiben nach Updates und nach dem Schließen erhalten.',
+      ],
+    },
+    {
       version: '1.0.0',
       date: 'Dezember 2026',
       title: 'NeroStorage 1.0 – Speicheranalyse',
@@ -321,6 +431,15 @@ module.exports = {
     },
   ],
   neroreplay: [
+    {
+      version: '1.1.0',
+      date: 'Dezember 2026',
+      title: 'NeroReplay 1.1.0 – Design & Hintergrund',
+      notes: [
+        'Neue Schaltfläche „Design“ in der Seitenleiste: Farben, Hintergrundbild und Abdunklung gelten für alle Nero-Programme.',
+        'Einstellungen werden zentral gespeichert und bleiben nach Updates und nach dem Schließen erhalten.',
+      ],
+    },
     {
       version: '1.0.0',
       date: 'Dezember 2026',

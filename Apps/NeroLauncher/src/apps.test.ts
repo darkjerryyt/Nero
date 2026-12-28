@@ -30,7 +30,7 @@ describe('Launcher-Manifest', () => {
     for (const appId of id) {
       const app = APP_BY_ID[appId];
       expect(app, appId).toBeTruthy();
-      const expectedVersion = appId === 'nerocontrol' || appId === 'neromonitor' ? '1.1.0' : '1.0.0';
+      const expectedVersion = appId === 'nerocontrol' || appId === 'neromonitor' ? '1.2.0' : '1.1.0';
       expect(app.version, appId).toBe(expectedVersion);
       expect(app.packageName, appId).toMatch(/^app\.nero\./);
       expect(app.installer, appId).toBe(`Nero${appId === 'nerocontrol' ? 'Control' : app.name.replace(/^Nero/, '')}-Setup-${expectedVersion}.exe`);

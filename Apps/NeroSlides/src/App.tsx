@@ -17,6 +17,7 @@ import {
   LayoutTemplate,
   Minus,
   MonitorPlay,
+  Palette,
   PenTool,
   Play,
   Plus,
@@ -36,6 +37,7 @@ import {
   Upload,
 } from 'lucide-react';
 import {
+  AppearanceDialog,
   applyTheme,
   bytesToText,
   chartToSvg,
@@ -281,6 +283,7 @@ export default function App() {
   const [dialog, setDialog] = useState<DialogState>(null);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const [propsOpen, setPropsOpen] = useState<boolean>(() => (typeof window === 'undefined' ? true : window.innerWidth >= 980));
+  const [appearanceOpen, setAppearanceOpen] = useState(false);
   const [settingsVersion, setSettingsVersion] = useState(0);
   const [histVersion, setHistVersion] = useState(0);
   const [drawMode, setDrawMode] = useState(false);
@@ -1304,6 +1307,14 @@ export default function App() {
           </button>
           <button
             className="n-btn icon sm ghost"
+            onClick={() => setAppearanceOpen(true)}
+            title="Design & Hintergrund"
+            aria-label="Design & Hintergrund"
+          >
+            <Palette size={15} />
+          </button>
+          <button
+            className="n-btn icon sm ghost"
             onClick={() => setDialog({ type: 'settings' })}
             title="Einstellungen"
             aria-label="Einstellungen"
@@ -1583,6 +1594,8 @@ export default function App() {
       {dialog?.type === 'settings' && (
         <SettingsDialog initial={getSettings()} onCancel={() => setDialog(null)} onSave={saveSettings} />
       )}
+
+      <AppearanceDialog open={appearanceOpen} onClose={() => setAppearanceOpen(false)} />
 
       {dialog?.type === 'import' && (
         <ImportDialog

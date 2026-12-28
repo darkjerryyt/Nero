@@ -7,6 +7,22 @@
   overflow: hidden;
 }
 
+/* Eigenes Hintergrundbild: Flächen leicht durchscheinend, ohne Unschärfe. */
+html[data-nero-bg='1'] .slide-app {
+  background: transparent !important;
+}
+html[data-nero-bg='1'] .editor-area {
+  background: transparent !important;
+}
+html[data-nero-bg='1'] .slide-list,
+html[data-nero-bg='1'] .props-panel,
+html[data-nero-bg='1'] .sorter-card {
+  background: color-mix(in srgb, var(--panel) 92%, transparent) !important;
+}
+html[data-nero-bg='1'] .canvas-hint {
+  background: color-mix(in srgb, var(--panel) 92%, transparent);
+}
+
 .n-block {
   display: block;
 }

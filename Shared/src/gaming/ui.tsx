@@ -1,5 +1,6 @@
-import type { ReactNode } from 'react';
-import { Activity, Globe, Moon, Sun } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
+import { Activity, Globe, Moon, Palette, Sun } from 'lucide-react';
+import { AppearanceDialog } from '../appearance';
 import type { GamingLang, GamingTheme } from './core';
 
 export interface ShellSection {
@@ -39,6 +40,7 @@ export function GamingShell({
   children: ReactNode;
 }) {
   const activeSection = sections.find((s) => s.id === active);
+  const [appearanceOpen, setAppearanceOpen] = useState(false);
   return (
     <div className={`n-app g-app g-app-${appId}`}>
       <div className="g-layout">
@@ -97,6 +99,15 @@ export function GamingShell({
               {theme === 'light' ? <Moon size={13} /> : <Sun size={13} />}
               <span>{theme === 'light' ? (lang === 'de' ? 'Dunkel' : 'Dark') : lang === 'de' ? 'Hell' : 'Light'}</span>
             </button>
+            <button
+              type="button"
+              className="g-theme-btn"
+              onClick={() => setAppearanceOpen(true)}
+              title={lang === 'de' ? 'Design & Hintergrund' : 'Design & background'}
+            >
+              <Palette size={13} />
+              <span>{lang === 'de' ? 'Design' : 'Design'}</span>
+            </button>
             <div className="g-version">
               <span className="g-dot" /> {name} v{version}
             </div>
@@ -120,6 +131,7 @@ export function GamingShell({
           <main className="g-content">{children}</main>
         </div>
       </div>
+      <AppearanceDialog open={appearanceOpen} onClose={() => setAppearanceOpen(false)} lang={lang} />
     </div>
   );
 }

@@ -51,7 +51,7 @@ export async function saveGamingPrefs(patch: Partial<GamingPrefs>): Promise<Gami
 export function applyGamingTheme(theme: GamingTheme): void {
   try {
     const base = getSettings();
-    applyTheme({ ...base, theme, accent: '#00FF00' });
+    applyTheme({ ...base, theme });
   } catch {
     if (typeof document !== 'undefined') document.documentElement.dataset.theme = theme === 'light' ? 'light' : 'dark';
   }

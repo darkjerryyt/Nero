@@ -17,6 +17,7 @@ import {
   ZoomOut,
 } from 'lucide-react';
 import {
+  AppearanceDialog,
   applyTheme,
   bytesToDataUrl,
   clearAutosave,
@@ -294,6 +295,7 @@ export default function App() {
   const initialSettings = getSettings();
 
   const [settings, setSettings] = useState<NeroSettings>(initialSettings);
+  const [appearanceOpen, setAppearanceOpen] = useState(false);
   const [meta, setMeta] = useState<DocMeta>(() => metaFromDoc(createEmptyDocument()));
   const [comments, setComments] = useState<CommentItem[]>([]);
   const [filePath, setFilePath] = useState<string | undefined>(undefined);
@@ -1733,6 +1735,7 @@ export default function App() {
         onNew={newDocument}
         onOpen={() => void openDocument()}
         onOpenSettings={() => setDialog('settings')}
+        onOpenAppearance={() => setAppearanceOpen(true)}
       />
 
       {/* Zweite Leiste: Datei, Ansicht, Export */}
@@ -2218,6 +2221,7 @@ export default function App() {
       </footer>
 
       {/* Dialoge */}
+      <AppearanceDialog open={appearanceOpen} onClose={() => setAppearanceOpen(false)} />
       {dialog === 'settings' && (
         <DocumentSettingsDialog
           settings={settings}

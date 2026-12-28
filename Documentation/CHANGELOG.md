@@ -2,6 +2,17 @@
 
 Format angelehnt an „Keep a Changelog“. Die neuen Anwendungen folgen SemVer.
 
+## [Design & Hintergrund für alle Programme – Launcher 2.5.0] – 2026-12-28
+
+### Hinzugefügt
+- **Design & Hintergrund in allen Programmen:** gemeinsamer Dialog (Akzent-, Hintergrund- und Flächenfarbe, Vorlagen, Hintergrundbild bis 10 MB, Abdunklung, Zurücksetzen) in NeroText, NeroTabelle, NeroNotizen, NeroSlides und NeroEdit (Titelleiste/Werkzeugleiste) sowie über die gemeinsame Gaming-Oberfläche in allen sieben Gaming-Programmen (NeroControl, NeroMonitor, NeroPing, NeroInput, NeroGameHub, NeroStorage, NeroReplay; Knopf „Design & Hintergrund“ in der Seitenleiste).
+- **Speicherung über Updates und Schließen hinaus:** Farben, Abdunklung und Hintergrundbild liegen zentral in `%APPDATA%\NeroEcosystem\platform.json` und `background.<ext>`; die Installer löschen diesen Ordner nicht. Der Launcher übernimmt bestehende Werte aus `launcher.json` beim ersten Start einmalig (`appearanceMigratedFromLauncher: true`).
+- **Hintergrundbild als Blob-URL:** 2-MB-Data-URLs überschritten das Chromium-Limit für Inline-CSS; das Bild wird in eine Blob-URL umgewandelt und als `--nero-bg-image` gesetzt (`html[data-nero-bg='1']`, Body-Hintergrund), auch in Gaming-Programmen mit halbtransparenten Flächen. Der Gaming-Akzent ist nicht mehr fest auf Grün vorgegeben.
+- **Versionen:** Nero Launcher 2.5.0, NeroText/NeroTabelle/NeroNotizen/NeroSlides 2.1.0, NeroEdit 1.1.0, NeroControl/NeroMonitor 1.2.0, NeroPing/NeroInput/NeroGameHub/NeroStorage/NeroReplay 1.1.0. NeroCut 0.3.1 und NeroPrint 1.1.0 haben keine Quellen im Repository und bleiben unverändert (ohne Design-Dialog).
+- **Prüfungen:** Typprüfung in allen Apps grün; Vitest: Launcher 58/58, NeroText 65/65, NeroTabelle 78/78, NeroNotizen 72/72, NeroSlides 86/86, NeroEdit 67/67, NeroControl 32/32, NeroMonitor 11/11, NeroPing 22/22, NeroInput 18/18, NeroGameHub 14/14, NeroStorage 13/13, NeroReplay 16/16. Verpackter Launcher-Smoke (2.5.0, `win-unpacked`): 82/82. In verpackten `win-unpacked`-Apps (NeroPing, NeroText) per DOM/CDP geprüft: `html[data-nero-bg="1"]`, Body-Hintergrund als Blob-URL, Dialog „Design & Hintergrund“ öffnet, Vorlage „Amber“ setzt den Akzent auf `#FFB020` und schreibt ihn nach `platform.json`, Bild-IPC liefert die Data-URL; Testwerte danach zurückgesetzt, Einstellungen des Nutzers wiederhergestellt.
+- **Installer (unsigniert):** 13 neue Installer in `Releases/Windows/`, Prüfsummen in `Releases/SHA256SUMS.txt` (57 Einträge). Launcher 2.5.0: 102.132.717 Bytes, SHA-256 `708dc63840d8d3e6a009702f81bca23a4cd563abbccd3b186008dfba2b2bd1c6`.
+- **Nicht geprüft:** keine visuelle Sichtprüfung/Screenshots der Dialoge in den 12 Apps, keine Installation der neuen Installer, kein Einzeltest in allen 12 Apps (Dialog und Bild nur in NeroPing und NeroText in der verpackten App; die übrigen Apps per Typprüfung, Vitest und Build). Veröffentlichung im Portal noch offen (Freigabe ausstehend).
+
 ## [Nero Launcher 2.4.0 / NeroMonitor 1.1.0] – 2026-12-28
 
 ### Hinzugefügt

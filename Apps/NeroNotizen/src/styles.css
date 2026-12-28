@@ -20,6 +20,21 @@
   position: relative;
 }
 
+/* Eigenes Hintergrundbild aus den gemeinsamen Nero-Einstellungen */
+html[data-nero-bg='1'] .nn-app {
+  background-color: transparent !important;
+  background-image: none !important;
+}
+html[data-nero-bg='1'] .nn-sidebar,
+html[data-nero-bg='1'] .nn-titlebar,
+html[data-nero-bg='1'] .nn-toolbar,
+html[data-nero-bg='1'] .nn-pagebar {
+  background: color-mix(in srgb, var(--panel) 92%, transparent) !important;
+}
+html[data-nero-bg='1'] .nn-viewport {
+  background: transparent !important;
+}
+
 .nn-workspace {
   flex: 1;
   min-width: 0;

@@ -1,7 +1,7 @@
 {
   "name": "nerocontrol",
   "productName": "NeroControl",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "NeroControl – Controller-Kalibrierung und systemweite Stick-Drift-Korrektur (NERO GAMING).",
   "author": {
     "name": "Nero Ecosystem"

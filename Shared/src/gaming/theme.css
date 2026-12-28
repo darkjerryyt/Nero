@@ -4,19 +4,19 @@
    ================================================================== */
 
 .g-app {
-  --g-bg: #060808;
-  --g-bg-2: #0a0e0e;
-  --g-surface: #0f1414;
-  --g-surface-2: #131a1a;
-  --g-surface-3: #182121;
+  --g-bg: var(--nero-g-bg, #060808);
+  --g-bg-2: var(--nero-g-bg-2, #0a0e0e);
+  --g-surface: var(--nero-g-surface, #0f1414);
+  --g-surface-2: var(--nero-g-surface-2, #131a1a);
+  --g-surface-3: var(--nero-g-surface-3, #182121);
   --g-border: rgba(255, 255, 255, 0.075);
   --g-border-strong: rgba(255, 255, 255, 0.14);
   --g-text: #edf3f1;
   --g-muted: #8b9a96;
   --g-faint: #61706c;
-  --g-accent: #00ff00;
-  --g-accent-soft: rgba(0, 255, 0, 0.1);
-  --g-accent-line: rgba(0, 255, 0, 0.35);
+  --g-accent: var(--nero-g-accent, #00ff00);
+  --g-accent-soft: var(--nero-g-accent-soft, rgba(0, 255, 0, 0.1));
+  --g-accent-line: var(--nero-g-accent-line, rgba(0, 255, 0, 0.35));
   --g-warn: #ffb020;
   --g-err: #ff5d5d;
   --g-ok: #2ee58a;
@@ -27,19 +27,35 @@
   color: var(--g-text);
 }
 :root[data-theme='light'] .g-app {
-  --g-bg: #edf2ef;
-  --g-bg-2: #f4f8f6;
-  --g-surface: #ffffff;
-  --g-surface-2: #f1f6f3;
-  --g-surface-3: #e7efea;
+  --g-bg: var(--nero-g-bg, #edf2ef);
+  --g-bg-2: var(--nero-g-bg-2, #f4f8f6);
+  --g-surface: var(--nero-g-surface, #ffffff);
+  --g-surface-2: var(--nero-g-surface-2, #f1f6f3);
+  --g-surface-3: var(--nero-g-surface-3, #e7efea);
   --g-border: rgba(10, 30, 20, 0.1);
   --g-border-strong: rgba(10, 30, 20, 0.2);
   --g-text: #12201a;
   --g-muted: #4d6258;
   --g-faint: #72857c;
-  --g-accent: #00b400;
-  --g-accent-soft: rgba(0, 180, 0, 0.1);
-  --g-accent-line: rgba(0, 150, 0, 0.4);
+  --g-accent: var(--nero-g-accent, #00b400);
+  --g-accent-soft: var(--nero-g-accent-soft, rgba(0, 180, 0, 0.1));
+  --g-accent-line: var(--nero-g-accent-line, rgba(0, 150, 0, 0.4));
+}
+
+/* Eigenes Hintergrundbild: Flächen leicht durchscheinend, ohne Unschärfe (Performance). */
+:root[data-nero-bg='1'] .g-app {
+  background: transparent !important;
+}
+:root[data-nero-bg='1'] .g-sidebar {
+  background: color-mix(in srgb, var(--nero-g-bg, var(--g-bg)) 88%, transparent) !important;
+}
+:root[data-nero-bg='1'] .g-topbar {
+  background: color-mix(in srgb, var(--nero-g-bg, var(--g-bg)) 84%, transparent) !important;
+  backdrop-filter: none !important;
+}
+:root[data-nero-bg='1'] .g-panel,
+:root[data-nero-bg='1'] .g-metric {
+  background: color-mix(in srgb, var(--nero-g-surface, var(--g-surface)) 90%, transparent) !important;
 }
 
 .g-app * {

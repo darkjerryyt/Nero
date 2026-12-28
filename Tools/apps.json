@@ -6,7 +6,7 @@
       "productName": "NeroLauncher",
       "dir": "NeroLauncher",
       "package": "app.nero.launcher",
-      "version": "2.4.0",
+      "version": "2.5.0",
       "androidVersion": "2.0.0",
       "versionCode": 200,
       "apk": "NeroLauncher-2.0.0-android.apk",
@@ -20,12 +20,15 @@
       "productName": "NeroText",
       "dir": "NeroText",
       "package": "app.nero.text",
-      "version": "2.0.3",
+      "version": "2.1.0",
       "androidVersion": "2.0.0",
       "versionCode": 200,
       "apk": "NeroText-2.0.0-android.apk",
       "icon": "text",
-      "extensions": ["nerotext", "docx"],
+      "extensions": [
+        "nerotext",
+        "docx"
+      ],
       "description": "Textverarbeitung – Abschnitte, Fußnoten, Quellen, Serienbrief, DOCX/ODT/RTF/PDF."
     },
     {
@@ -34,12 +37,21 @@
       "productName": "NeroTabelle",
       "dir": "NeroTabelle",
       "package": "app.nero.tabelle",
-      "version": "2.0.3",
+      "version": "2.1.0",
       "androidVersion": "2.0.0",
       "versionCode": 200,
       "apk": "NeroTabelle-2.0.0-android.apk",
       "icon": "table",
-      "extensions": ["nerotabelle", "xlsx", "ods", "csv", "tsv", "txt", "json", "xml"],
+      "extensions": [
+        "nerotabelle",
+        "xlsx",
+        "ods",
+        "csv",
+        "tsv",
+        "txt",
+        "json",
+        "xml"
+      ],
       "description": "Tabellenkalkulation – 100+ Funktionen, dynamische Arrays, Analyse, Diagramme, XLSX/ODS."
     },
     {
@@ -48,12 +60,14 @@
       "productName": "NeroNotizen",
       "dir": "NeroNotizen",
       "package": "app.nero.notizen",
-      "version": "2.0.0",
+      "version": "2.1.0",
       "androidVersion": "2.0.0",
       "versionCode": 200,
       "apk": "NeroNotizen-2.0.0-android.apk",
       "icon": "notes",
-      "extensions": ["neronotizen"],
+      "extensions": [
+        "neronotizen"
+      ],
       "description": "Digitales Notizbuch – Aufgaben, Lernkarten, Papierkorb, Schutz, Zeichnen."
     },
     {
@@ -62,12 +76,15 @@
       "productName": "NeroSlides",
       "dir": "NeroSlides",
       "package": "app.nero.slides",
-      "version": "2.0.3",
+      "version": "2.1.0",
       "androidVersion": "2.0.0",
       "versionCode": 200,
       "apk": "NeroSlides-2.0.0-android.apk",
       "icon": "slides",
-      "extensions": ["neroslides", "pptx"],
+      "extensions": [
+        "neroslides",
+        "pptx"
+      ],
       "description": "Präsentationen – Master, Vorlagen, Animationen, Coach, PPTX/PDF."
     },
     {
@@ -76,12 +93,14 @@
       "productName": "NeroEdit",
       "dir": "NeroEdit",
       "package": "app.nero.edit",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "androidVersion": "1.0.0",
       "versionCode": 100,
       "apk": "NeroEdit-1.0.0-android.apk",
       "icon": "edit",
-      "extensions": ["neroedit"],
+      "extensions": [
+        "neroedit"
+      ],
       "description": "Bildbearbeitung – Ebenen, Auswahl, Pinsel, Filter, .neroedit."
     }
   ],
@@ -94,7 +113,9 @@
       "androidVersion": "0.1.1",
       "winExe": "NeroCut-0.3.1-win-x64.exe",
       "apk": "NeroCut-0.1.1-android.apk",
-      "extensions": ["nerocut"],
+      "extensions": [
+        "nerocut"
+      ],
       "portable": true
     },
     {
@@ -105,7 +126,13 @@
       "androidVersion": "1.1.0",
       "winExe": "NeroPrint-Setup-1.1.0.exe",
       "apk": "NeroPrint-1.1.0-android-debug.apk",
-      "extensions": ["neroprint-project", "stl", "3mf", "obj", "glb"]
+      "extensions": [
+        "neroprint-project",
+        "stl",
+        "3mf",
+        "obj",
+        "glb"
+      ]
     }
   ],
   "gaming": [
@@ -115,7 +142,7 @@
       "productName": "NeroControl",
       "dir": "NeroControl",
       "package": "app.nero.control",
-      "version": "1.1.0",
+      "version": "1.2.0",
       "androidVersion": "1.0.0",
       "icon": "control",
       "description": "Controller-Kalibrierung und systemweite Stick-Drift-Korrektur: virtuelle Xbox-360-Ausgabe (ViGEmBus), Ruhe-Kalibrierung, dynamische Deadzone, Spielprofile."
@@ -126,7 +153,7 @@
       "productName": "NeroMonitor",
       "dir": "NeroMonitor",
       "package": "app.nero.monitor",
-      "version": "1.1.0",
+      "version": "1.2.0",
       "androidVersion": "1.0.0",
       "icon": "monitor",
       "description": "PC-Performance-Monitoring: FPS, Frametime, CPU/GPU/RAM, Temperaturen, Overlay und Aufzeichnung."
@@ -137,7 +164,7 @@
       "productName": "NeroPing",
       "dir": "NeroPing",
       "package": "app.nero.ping",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "androidVersion": "1.0.0",
       "icon": "ping",
       "description": "Netzwerkdiagnose: Ping, Jitter, Paketverlust, DNS, Adapter, Verlauf und Export."
@@ -148,7 +175,7 @@
       "productName": "NeroInput",
       "dir": "NeroInput",
       "package": "app.nero.input",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "androidVersion": "1.0.0",
       "icon": "input",
       "description": "Maus- und Tastaturdiagnose: Tastentest, Klicks, Polling, Ghosting, Berichte."
@@ -159,7 +186,7 @@
       "productName": "NeroGameHub",
       "dir": "NeroGameHub",
       "package": "app.nero.gamehub",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "androidVersion": "1.0.0",
       "icon": "gamehub",
       "description": "Spielebibliothek: Erkennung, Kategorien, Start, Spielzeit und Suite-Integration."
@@ -170,7 +197,7 @@
       "productName": "NeroStorage",
       "dir": "NeroStorage",
       "package": "app.nero.storage",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "androidVersion": "1.0.0",
       "icon": "storage",
       "description": "Speicheranalyse und sichere Verwaltung: Laufwerke, Ordnergrößen, Caches, Papierkorb."
@@ -181,7 +208,7 @@
       "productName": "NeroReplay",
       "dir": "NeroReplay",
       "package": "app.nero.replay",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "androidVersion": "1.0.0",
       "icon": "replay",
       "description": "Gameplay-Aufnahme und Instant Replay: Bildschirm, Audio, Puffer, Clips und Timeline."

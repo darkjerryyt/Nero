@@ -341,10 +341,10 @@ describe('Update-Center-Hilfsfunktionen', () => {
 describe('Versionsstände 2.0', () => {
   it('führt die Office-Programme mit passenden Desktop- und Android-Versionen', () => {
     const desktopVersions: Record<string, string> = {
-      nerotext: '2.0.3',
-      nerotabelle: '2.0.3',
-      neronotizen: '2.0.0',
-      neroslides: '2.0.3',
+      nerotext: '2.1.0',
+      nerotabelle: '2.1.0',
+      neronotizen: '2.1.0',
+      neroslides: '2.1.0',
     };
     for (const id of ['nerotext', 'nerotabelle', 'neronotizen', 'neroslides']) {
       const app = APPS.find((a) => a.id === id)!;
@@ -353,7 +353,7 @@ describe('Versionsstände 2.0', () => {
       expect(app.installer, id).toContain(`-${desktopVersions[id]}`);
       expect(app.apk, id).toContain('2.0.0');
     }
-    expect(APPS.find((a) => a.id === 'neroedit')!.version).toBe('1.0.0');
+    expect(APPS.find((a) => a.id === 'neroedit')!.version).toBe('1.1.0');
     expect(APPS.find((a) => a.id === 'nerocut')!.version).toBe('0.3.1');
     expect(APPS.find((a) => a.id === 'neroprint')!.version).toBe('1.1.0');
   });

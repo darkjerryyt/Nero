@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { FilePlus2, FolderOpen, PanelLeft, Save, Settings, X } from 'lucide-react';
-import { host } from '@nero/platform';
+import { FilePlus2, FolderOpen, Palette, PanelLeft, Save, Settings, X } from 'lucide-react';
+import { AppearanceDialog, host } from '@nero/platform';
 import { DialogProvider, PendingUnlockDialog, SettingsDialog, TemplatePickerDialog, useDialogs } from './components/Dialogs';
 import PageView from './components/PageView';
 import Sidebar from './components/Sidebar';
@@ -14,6 +14,7 @@ function AppInner() {
   const notebook = currentNotebook(state);
   const [sidebarOpen, setSidebarOpen] = useState(() => (typeof window === 'undefined' ? true : window.innerWidth > 820));
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [appearanceOpen, setAppearanceOpen] = useState(false);
   const [templateOpen, setTemplateOpen] = useState(false);
 
   useEffect(() => {
@@ -148,6 +149,15 @@ function AppInner() {
           <button
             type="button"
             className="n-btn icon sm"
+            title="Design & Hintergrund"
+            aria-label="Design & Hintergrund"
+            onClick={() => setAppearanceOpen(true)}
+          >
+            <Palette size={16} />
+          </button>
+          <button
+            type="button"
+            className="n-btn icon sm"
             title="Einstellungen"
             aria-label="Einstellungen"
             onClick={() => setSettingsOpen(true)}
@@ -183,6 +193,7 @@ function AppInner() {
         ))}
       </div>
 
+      <AppearanceDialog open={appearanceOpen} onClose={() => setAppearanceOpen(false)} lang="de" />
       {settingsOpen && <SettingsDialog onClose={() => setSettingsOpen(false)} />}
       {templateOpen && <TemplatePickerDialog mode="new" onClose={() => setTemplateOpen(false)} />}
       <PendingUnlockDialog />

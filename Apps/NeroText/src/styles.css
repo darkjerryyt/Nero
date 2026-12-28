@@ -825,3 +825,18 @@
     width: 136px;
   }
 }
+
+/* Eigenes Hintergrundbild (gemeinsam in platform.json gespeichert): Flächen leicht durchscheinend,
+   Dokumentseiten bleiben für die Lesbarkeit deckend. Keine Unschärfe (Performance). */
+html[data-nero-bg='1'] .nero-app {
+  background-color: transparent !important;
+  background-image: none !important;
+}
+html[data-nero-bg='1'] .nero-titlebar,
+html[data-nero-bg='1'] .nero-toolbar,
+html[data-nero-bg='1'] .nero-viewbar {
+  background: color-mix(in srgb, var(--panel) 92%, transparent);
+}
+html[data-nero-bg='1'] .nero-content {
+  background: transparent;
+}

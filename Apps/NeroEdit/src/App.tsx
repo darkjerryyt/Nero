@@ -22,6 +22,7 @@ import {
   Minus,
   Move,
   PaintBucket,
+  Palette,
   Pencil,
   Pipette,
   Redo2,
@@ -40,6 +41,7 @@ import {
   ZoomOut,
 } from 'lucide-react';
 import {
+  AppearanceDialog,
   applyTheme,
   bytesToBase64,
   clearAutosave,
@@ -181,6 +183,7 @@ export default function App() {
 
   const [settings, setSettings] = useState<NeroSettings>(() => getSettings());
   const [dialog, setDialog] = useState<DialogState>(null);
+  const [appearanceOpen, setAppearanceOpen] = useState(false);
   const [recovery, setRecovery] = useState<AutosaveInfo | null>(null);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const [zoomMode, setZoomMode] = useState<'auto' | 'manual'>('auto');
@@ -653,6 +656,9 @@ export default function App() {
           <button type="button" className="n-btn icon ghost" title="Tastenkürzel & Hilfe" onClick={() => setDialog({ type: 'shortcuts' })}>
             <Info size={16} />
           </button>
+          <button type="button" className="n-btn icon ghost" title="Design & Hintergrund" aria-label="Design & Hintergrund" onClick={() => setAppearanceOpen(true)}>
+            <Palette size={16} />
+          </button>
           <button type="button" className="n-btn icon ghost" title="Einstellungen" onClick={() => setDialog({ type: 'settings' })}>
             <SettingsIcon size={16} />
           </button>
@@ -1009,6 +1015,7 @@ export default function App() {
         <SettingsDialog initial={settings} onCancel={() => setDialog(null)} onSave={(patch) => void handleSaveSettings(patch)} />
       )}
       {dialog?.type === 'shortcuts' && <ShortcutsDialog onClose={() => setDialog(null)} />}
+      <AppearanceDialog open={appearanceOpen} onClose={() => setAppearanceOpen(false)} />
       {recovery && (
         <RecoveryDialog name={recovery.name} onRestore={() => void restoreAutosave()} onDiscard={() => void discardAutosave()} />
       )}

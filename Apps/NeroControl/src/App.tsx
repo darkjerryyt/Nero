@@ -105,7 +105,7 @@ const log = createLogger('nerocontrol');
 const PROFILES_KEY = 'nerocontrol:profiles:v1';
 const ACTIVE_KEY = 'nerocontrol:active:v1';
 const HISTORY_KEY = 'nerocontrol:history:v1';
-const APP_VERSION = '1.1.0';
+const APP_VERSION = '1.2.0';
 
 type Section = 'overview' | 'drift' | 'calibration' | 'virtual' | 'profiles' | 'devicetest' | 'settings';
 type DeviceTab = 'buttons' | 'triggers' | 'vibration' | 'gyro' | 'latency';
@@ -2446,8 +2446,8 @@ export default function App() {
             </Notice>
             <div className="g-small g-muted" style={{ marginTop: 10 }}>
               {t(
-                'Für echte Sensordaten wäre ein herstellerspezifischer HID-Zugriff (z. B. WebHID mit DualSense/HID-Berichten) oder eine native Bibliothek nötig. Das ist in NeroControl 1.1.0 nicht implementiert; der Simulationsmodus zeigt klar gekennzeichnete synthetische Demo-Werte.',
-                'Real sensor data would require vendor-specific HID access (e.g. WebHID with DualSense/HID reports) or a native library. This is not implemented in NeroControl 1.1.0; simulation mode shows clearly labelled synthetic demo values.',
+                'Für echte Sensordaten wäre ein herstellerspezifischer HID-Zugriff (z. B. WebHID mit DualSense/HID-Berichten) oder eine native Bibliothek nötig. Das ist in NeroControl 1.2.0 nicht implementiert; der Simulationsmodus zeigt klar gekennzeichnete synthetische Demo-Werte.',
+                'Real sensor data would require vendor-specific HID access (e.g. WebHID with DualSense/HID reports) or a native library. This is not implemented in NeroControl 1.2.0; simulation mode shows clearly labelled synthetic demo values.',
               )}
             </div>
           </Panel>

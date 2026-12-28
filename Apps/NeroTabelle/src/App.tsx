@@ -15,6 +15,7 @@ import {
   FolderOpen,
   Italic,
   Moon,
+  Palette,
   Plus,
   Printer,
   Redo2,
@@ -28,6 +29,7 @@ import {
   X,
 } from 'lucide-react';
 import {
+  AppearanceDialog,
   applyTheme,
   CHART_TYPES,
   chartToSvg,
@@ -172,7 +174,7 @@ const NUMFMT_LABELS: { value: NumFmt; label: string }[] = [
   { value: 'date', label: 'Datum' },
 ];
 
-const APP_VERSION = '2.0.0';
+const APP_VERSION = '2.1.0';
 
 export default function App() {
   const [wb, setWb] = useState<Workbook>(() => createWorkbook());
@@ -211,6 +213,7 @@ export default function App() {
   const [passwordProtected, setPasswordProtected] = useState(false);
   const [settings, setSettings] = useState<NeroSettings>(() => getSettings());
   const [menuOpen, setMenuOpen] = useState(false);
+  const [appearanceOpen, setAppearanceOpen] = useState(false);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const gridRef = useRef<HTMLDivElement>(null);
   const gridFocusedRef = useRef(false);
@@ -1620,6 +1623,14 @@ export default function App() {
           >
             {settings.theme === 'light' ? <Moon size={14} /> : <Sun size={14} />}
           </button>
+          <button
+            className="n-btn sm"
+            title="Design & Hintergrund"
+            aria-label="Design & Hintergrund"
+            onClick={() => setAppearanceOpen(true)}
+          >
+            <Palette size={14} />
+          </button>
           <div className="file-menu-wrap" onMouseDown={(e) => e.stopPropagation()}>
             <button className="n-btn primary" onClick={() => setMenuOpen((v) => !v)}>
               Datei <ChevronDown size={14} />
@@ -1714,6 +1725,15 @@ export default function App() {
                   </button>
                 ) : null}
                 <div className="n-menu-sep" />
+                <button
+                  className="n-menu-item"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    setAppearanceOpen(true);
+                  }}
+                >
+                  <Palette size={15} /> Design & Hintergrund
+                </button>
                 <button
                   className="n-menu-item"
                   onClick={() => {
@@ -2594,6 +2614,8 @@ export default function App() {
           }}
         />
       ) : null}
+
+      <AppearanceDialog open={appearanceOpen} onClose={() => setAppearanceOpen(false)} />
 
       <div className="n-toasts">
         {toasts.map((t) => (

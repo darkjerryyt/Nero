@@ -3,6 +3,7 @@ export * from './util';
 export * from './native';
 export * from './host';
 export * from './settings';
+export * from './appearance';
 export * from './recents';
 export * from './format';
 export * from './interop';

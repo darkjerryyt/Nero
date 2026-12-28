@@ -1059,7 +1059,7 @@ function MonitorMain({
 
   const exportDiagnostics = async () => {
     try {
-      const data = await collectGamingDiagnostics('neromonitor', 'NeroMonitor', '1.1.0', lang, {
+      const data = await collectGamingDiagnostics('neromonitor', 'NeroMonitor', '1.2.0', lang, {
         thresholds,
         overlay: overlayConfig,
         sessions: sessions.map((s) => ({ id: s.id, name: s.name, summary: s.summary })),
@@ -1112,7 +1112,7 @@ function MonitorMain({
       appId="neromonitor"
       name="NeroMonitor"
       subtitle="PC Performance Monitoring"
-      version="1.1.0"
+      version="1.2.0"
       lang={lang}
       theme={theme}
       onLang={setLang}
@@ -1791,7 +1791,7 @@ function MonitorMain({
               <div className="g-col">
                 <div className="g-kv">
                   <dt>{t('Version', 'Version')}</dt>
-                  <dd>NeroMonitor 1.1.0</dd>
+                  <dd>NeroMonitor 1.2.0</dd>
                   <dt>{t('Sampler', 'Sampler')}</dt>
                   <dd>{samplerRunning ? t('läuft', 'running') : t('inaktiv', 'inactive')}</dd>
                   <dt>{t('Letzter Messwert', 'Last sample')}</dt>

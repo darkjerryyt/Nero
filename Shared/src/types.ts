@@ -15,6 +15,14 @@ export interface NeroSettings {
   theme: NeroTheme;
   /** Akzentfarbe, Standard #00FF00 (Neon-Grün). */
   accent: string;
+  /** Eigene Hintergrundfarbe (#RRGGBB) oder '' für Theme-Standard. */
+  bgColor: string;
+  /** Eigene Flächenfarbe (#RRGGBB) oder '' für Theme-Standard. */
+  panelColor: string;
+  /** Abdunklung des Hintergrundbilds (0–90 %). */
+  bgDim: number;
+  /** Hintergrundbild im Nero-Datenordner oder ''. */
+  bgImage: string;
   autosaveSeconds: number;
   recentsLimit: number;
   favorites: NeroAppId[];
@@ -25,6 +33,10 @@ export const DEFAULT_SETTINGS: NeroSettings = {
   userName: '',
   theme: 'dark',
   accent: '#00FF00',
+  bgColor: '',
+  panelColor: '',
+  bgDim: 55,
+  bgImage: '',
   autosaveSeconds: 20,
   recentsLimit: 60,
   favorites: [],

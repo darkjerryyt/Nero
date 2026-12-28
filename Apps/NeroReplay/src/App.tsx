@@ -59,7 +59,7 @@ import {
   type ReplaySettings,
 } from './core/replay';
 
-const REPLAY_VERSION = '1.0.0';
+const REPLAY_VERSION = '1.1.0';
 
 interface ReplaySource {
   id: string;

@@ -51,6 +51,17 @@ Hinweise:
 - **Nicht geprüft:** kein Test mit einem gestarteten Spiel, keine echte Steam-/Discord-/Xbox-Integration (nur Prozessstatus). Installer unsigniert. Interaktion mit anderen Fenstern/Spielen nicht getestet.
 - **Noch nicht veröffentlicht:** Launcher 2.4.0 und NeroMonitor 1.1.0 liegen in `Releases/Windows/` und sind im Portal noch nicht hochgeladen.
 
+## 1a2. Nachtrag Design & Hintergrund in allen Programmen (28.12.2026)
+
+- **Zentrale Speicherung:** Akzent-, Hintergrund- und Flächenfarbe, Abdunklung und Hintergrundbild liegen in `%APPDATA%\NeroEcosystem\platform.json` und `%APPDATA%\NeroEcosystem\background.<ext>`; die Installer löschen diesen Ordner nicht. Der Launcher migriert bestehende Werte aus `launcher.json` einmalig; die verpackte Migration wurde im verpackten Smoke (2.5.0, 82/82) mitgeprüft; eine separate frühere Prüfung zeigte die übernommenen Werte (Akzent `#FF4D4D`, Hintergrund `#170707`, Fläche `#0C1422`, Abdunklung 10, Bild `background.png`) und ihren Erhalt beim zweiten Start.
+- **Versionen und Tests:** Launcher 2.5.0 (58/58), NeroText 2.1.0 (65/65), NeroTabelle 2.1.0 (78/78), NeroNotizen 2.1.0 (72/72), NeroSlides 2.1.0 (86/86), NeroEdit 1.1.0 (67/67), NeroControl 1.2.0 (32/32), NeroMonitor 1.2.0 (11/11), NeroPing 1.1.0 (22/22), NeroInput 1.1.0 (18/18), NeroGameHub 1.1.0 (14/14), NeroStorage 1.1.0 (13/13), NeroReplay 1.1.0 (16/16); Typprüfung und Build in allen 12 Programmen und im Launcher grün; insgesamt 552 Tests in 39 Dateien, alle bestanden. Verpackter Launcher-Smoke: **82/82**.
+- **Funktionsprüfung in verpackten `win-unpacked`-Apps (DOM/CDP, Testwerte in `platform.json` vorgegeben und danach wiederhergestellt):**
+  - **NeroPing 1.1.0 (Gaming):** `--accent` = `#FF4D4D`, `html[data-nero-bg="1"]`, Body-Hintergrund enthält `blob:`, Knopf „Design & Hintergrund“ vorhanden, Dialog öffnet, Vorlage „Amber“ setzt `--accent` auf `#FFB020`, `nero:platform-get` liefert `accent: #FFB020`, `nero:appearance-image-get` liefert eine Bild-Data-URL; Zurückstellen auf „Rot“ ergab wieder `#FF4D4D`.
+  - **NeroText 2.1.0 (Office):** gleiches Ergebnis (Akzent `#FF4D4D`, `data-nero-bg="1"`, Blob-Hintergrund, Dialog öffnet, „Amber“ → `#FFB020` gespeichert, Bild-Data-URL, zurück auf `#FF4D4D`).
+  - Die übrigen zehn Apps wurden nicht einzeln im Fenster geprüft; ihre gemeinsame Einbindung ist durch Typprüfung, Vitest und Build abgedeckt. Keine Screenshots/visuelle Sichtprüfung der Dialoge. Gaming-Design-Einstellungen wurden nach dem ersten Prüflauf auf `dark` zurückgesetzt.
+- **Nicht geprüft:** Installation der 13 neuen Installer; Verhalten in NeroCut/NeroPrint (keine Quellen, unverändert); kein Test mit allen 12 Apps einzeln.
+- **Noch nicht veröffentlicht:** Launcher 2.5.0 und die zwölf aktualisierten Programme liegen in `Releases/Windows/` mit Prüfsummen in `Releases/SHA256SUMS.txt` (57 Einträge); Upload ins Portal erst nach Freigabe durch den Nutzer. Produktion hat weiterhin Launcher 2.2.0 / NeroMonitor 1.0.0 und die bisherigen Versionen (15 Pakete).
+
 ## 1a0. Nachtrag Nero Launcher 2.2.0 / Update-Portal (28.12.2026)
 
 - **Launcher:** Version 2.2.0; Update-Quelle standardmäßig `https://nero-update-portal-64gh6w.freebuff.site/updates.json`, tägliche Updateprüfung Standard (Auto-Installation aus). Manifest führt NeroControl 1.1.0. Tests: 58/58, Typprüfung grün, verpackter Smoke **82/82** (inkl. Prüfung „Cloud-Quelle voreingestellt“).

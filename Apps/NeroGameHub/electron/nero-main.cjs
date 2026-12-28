@@ -262,6 +262,28 @@ function createNeroApp(config) {
 
   /* ------------------------- IPC: Plattformzustand ------------------------- */
 
+  function readPlatformStateSync() {
+    try {
+      return JSON.parse(fs.readFileSync(platformFile(), 'utf8')) || {};
+    } catch {
+      return {};
+    }
+  }
+
+  async function writePlatformState(state) {
+    ensureDir(dataDir());
+    const tmp = platformFile() + '.tmp';
+    await fsp.writeFile(tmp, JSON.stringify(state ?? {}, null, 2), 'utf8');
+    await fsp.rename(tmp, platformFile());
+  }
+
+  async function patchPlatformSettings(patch) {
+    const state = readPlatformStateSync();
+    state.settings = { ...(state.settings && typeof state.settings === 'object' ? state.settings : {}), ...(patch || {}) };
+    await writePlatformState(state);
+    return state.settings;
+  }
+
   ipcMain.handle('nero:platform-get', async () => {
     try {
       const raw = await fsp.readFile(platformFile(), 'utf8');
@@ -273,16 +295,100 @@ function createNeroApp(config) {
 
   ipcMain.handle('nero:platform-set', async (_ev, payload) => {
     try {
-      ensureDir(dataDir());
-      const tmp = platformFile() + '.tmp';
-      await fsp.writeFile(tmp, JSON.stringify(payload ?? {}, null, 2), 'utf8');
-      await fsp.rename(tmp, platformFile());
+      await writePlatformState(payload ?? {});
       return true;
     } catch (e) {
       console.error('[Nero] platform-set fehlgeschlagen', e);
       return false;
     }
   });
+
+  /* ------------------------- Erscheinungsbild (gemeinsam) ------------------------- */
+
+  const BG_MIME = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', bmp: 'image/bmp', gif: 'image/gif' };
+  const BG_RE = /^background\.(png|jpg|jpeg|webp|bmp|gif)$/i;
+
+  function currentBackgroundName() {
+    const st = readPlatformStateSync();
+    const name = st && st.settings && typeof st.settings.bgImage === 'string' ? st.settings.bgImage : '';
+    return BG_RE.test(name) ? name : '';
+  }
+
+  async function pickAppearanceImage() {
+    try {
+      const res = await dialog.showOpenDialog(mainWindow || undefined, {
+        title: 'Hintergrundbild wählen',
+        properties: ['openFile'],
+        filters: [{ name: 'Bilder', extensions: ['png', 'jpg', 'jpeg', 'webp', 'bmp', 'gif'] }],
+      });
+      if (res.canceled || !res.filePaths || !res.filePaths[0]) return { ok: false, cancelled: true };
+      const src = res.filePaths[0];
+      const ext = path.extname(src).slice(1).toLowerCase();
+      if (!BG_MIME[ext]) return { ok: false, error: 'Nur PNG, JPG, WebP, BMP oder GIF werden unterstützt.' };
+      let stat;
+      try {
+        stat = fs.statSync(src);
+      } catch {
+        return { ok: false, error: 'Bild nicht gefunden.' };
+      }
+      if (stat.size > 10 * 1024 * 1024) return { ok: false, error: 'Das Bild ist zu groß (maximal 10 MB).' };
+      ensureDir(dataDir());
+      for (const old of fs.readdirSync(dataDir())) {
+        if (BG_RE.test(old)) {
+          try {
+            fs.rmSync(path.join(dataDir(), old), { force: true });
+          } catch {
+            /* alte Datei darf bleiben */
+          }
+        }
+      }
+      const name = `background.${ext}`;
+      fs.copyFileSync(src, path.join(dataDir(), name));
+      await patchPlatformSettings({ bgImage: name });
+      return { ok: true, bgImage: name, fileName: path.basename(src) };
+    } catch (e) {
+      return { ok: false, error: String((e && e.message) || e) };
+    }
+  }
+
+  async function clearAppearanceImage() {
+    try {
+      const name = currentBackgroundName();
+      if (name) {
+        try {
+          fs.rmSync(path.join(dataDir(), name), { force: true });
+        } catch {
+          /* ignore */
+        }
+      }
+      const st = readPlatformStateSync();
+      if (st.settings && typeof st.settings === 'object') {
+        st.settings.bgImage = '';
+        await writePlatformState(st);
+      }
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: String((e && e.message) || e) };
+    }
+  }
+
+  async function getAppearanceImage() {
+    try {
+      const name = currentBackgroundName();
+      if (!name) return { ok: true, bgImage: '', dataUrl: null };
+      const file = path.join(dataDir(), name);
+      if (!fs.existsSync(file)) return { ok: true, bgImage: '', dataUrl: null };
+      const ext = name.split('.').pop().toLowerCase();
+      const data = await fsp.readFile(file);
+      return { ok: true, bgImage: name, dataUrl: `data:${BG_MIME[ext] || 'image/png'};base64,${data.toString('base64')}` };
+    } catch (e) {
+      return { ok: false, bgImage: '', dataUrl: null, error: String((e && e.message) || e) };
+    }
+  }
+
+  ipcMain.handle('nero:appearance-image-pick', pickAppearanceImage);
+  ipcMain.handle('nero:appearance-image-clear', clearAppearanceImage);
+  ipcMain.handle('nero:appearance-image-get', getAppearanceImage);
 
   /* ------------------------- IPC: KV-Speicher ------------------------- */
 
@@ -374,7 +480,26 @@ function createNeroApp(config) {
 
   /* App-spezifische Kanäle (z. B. Launcher-Verwaltung) */
   if (typeof config.setup === 'function') {
-    config.setup({ ipcMain, app, BrowserWindow, dialog, shell, spawnSync, fsp, fs, path, dataDir, docsDir, mainWindowRef: () => mainWindow, parseLaunchArgs });
+    config.setup({
+      ipcMain,
+      app,
+      BrowserWindow,
+      dialog,
+      shell,
+      spawnSync,
+      fsp,
+      fs,
+      path,
+      dataDir,
+      docsDir,
+      mainWindowRef: () => mainWindow,
+      parseLaunchArgs,
+      getPlatformState: readPlatformStateSync,
+      patchPlatformSettings,
+      pickAppearanceImage,
+      clearAppearanceImage,
+      getAppearanceImage,
+    });
   }
 
   /* ------------------------- App-Lebenszyklus ------------------------- */

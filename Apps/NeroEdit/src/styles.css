@@ -540,6 +540,23 @@
   line-height: 1.5;
 }
 
+/* ------------------------- Eigenes Hintergrundbild ------------------------- */
+
+html[data-nero-bg='1'] .editor-app .ed-menubar,
+html[data-nero-bg='1'] .editor-app .ed-toolrail,
+html[data-nero-bg='1'] .editor-app .layers-panel {
+  background: color-mix(in srgb, var(--panel) 92%, transparent);
+}
+
+html[data-nero-bg='1'] .editor-app .ed-optionsbar {
+  background: color-mix(in srgb, var(--bg2) 92%, transparent);
+}
+
+html[data-nero-bg='1'] .editor-app .stage-scroll {
+  background-color: color-mix(in srgb, var(--bg2) 55%, transparent);
+  background-image: none;
+}
+
 /* ------------------------- Schmale Fenster / Mobil ------------------------- */
 
 @media (max-width: 1180px) {

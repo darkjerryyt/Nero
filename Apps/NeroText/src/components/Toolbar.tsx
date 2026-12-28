@@ -15,6 +15,7 @@ import {
   ListOrdered,
   MessageSquarePlus,
   Minus,
+  Palette,
   Redo2,
   Scissors,
   Search,
@@ -87,6 +88,7 @@ interface Props {
   onNew: () => void;
   onOpen: () => void;
   onOpenSettings: () => void;
+  onOpenAppearance: () => void;
 }
 
 const FONTS = ['Segoe UI', 'Calibri', 'Arial', 'Georgia', 'Times New Roman', 'Verdana', 'Tahoma', 'Courier New', 'Consolas'];
@@ -270,6 +272,9 @@ export default function Toolbar(props: Props) {
           <GitCompare size={15} />
         </ToolBtn>
         <span className="n-grow" />
+        <ToolBtn title="Design & Hintergrund" onClick={props.onOpenAppearance}>
+          <Palette size={15} />
+        </ToolBtn>
         <ToolBtn title="Einstellungen, Seite und Kopf-/Fußzeile" onClick={props.onOpenSettings}>
           <SettingsIcon size={15} />
         </ToolBtn>
