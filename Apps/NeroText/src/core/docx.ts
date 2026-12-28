@@ -92,13 +92,14 @@ interface ExporterState {
 function runXml(text: string, ctx: RunCtx): string {
   if (ctx.skip || text === '') return '';
   let rPr = '';
+  // OOXML-Reihenfolge (CT_RPr): rFonts, b, bCs, i, iCs, strike, color, sz, szCs, u, vertAlign.
+  if (ctx.font) rPr += `<w:rFonts w:ascii="${escapeXml(ctx.font)}" w:hAnsi="${escapeXml(ctx.font)}"/>`;
   if (ctx.bold) rPr += '<w:b/><w:bCs/>';
   if (ctx.italic) rPr += '<w:i/><w:iCs/>';
-  if (ctx.underline) rPr += '<w:u w:val="single"/>';
   if (ctx.strike) rPr += '<w:strike/>';
   if (ctx.color) rPr += `<w:color w:val="${ctx.color}"/>`;
   if (ctx.sizeHalfPt) rPr += `<w:sz w:val="${ctx.sizeHalfPt}"/><w:szCs w:val="${ctx.sizeHalfPt}"/>`;
-  if (ctx.font) rPr += `<w:rFonts w:ascii="${escapeXml(ctx.font)}" w:hAnsi="${escapeXml(ctx.font)}"/>`;
+  if (ctx.underline) rPr += '<w:u w:val="single"/>';
   if (ctx.vertAlign) rPr += `<w:vertAlign w:val="${ctx.vertAlign}"/>`;
   const pieces = text.split(/\r?\n/);
   const content = pieces

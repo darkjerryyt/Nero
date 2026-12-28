@@ -431,11 +431,8 @@ export function exportPptx(pres: Presentation, assets: AssetMap, opts: PptxExpor
 
   const firstSlideRelIndex = presRid;
   for (let i = 0; i < slides.length; i++) addPresRel(REL.slide, `slides/slide${i + 1}.xml`);
-  if (hasNotes) {
-    for (const n of notesNumbers.values()) {
-      addPresRel(REL.notesSlide, `notesSlides/notesSlide${n}.xml`);
-    }
-  }
+  // Notizenfolien hängen nur an der jeweiligen Folie (slide -> notesSlide); der
+  // Präsentationsteil darf laut OOXML-Schema nicht direkt auf notesSlide verweisen.
 
   slides.forEach((slide, si) => {
     const relItems: { id: string; type: string; target: string }[] = [

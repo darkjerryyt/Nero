@@ -111,6 +111,12 @@ describe('PPTX-Export', () => {
 
     const presXml = strFromU8(files['ppt/presentation.xml']);
     expect(presXml).toContain('cx="12192000"');
+    // Notizenfolie hängt an der Folie, nicht direkt an der Präsentation (OOXML-Schema)
+    const presRels = strFromU8(files['ppt/_rels/presentation.xml.rels']);
+    expect(presRels).not.toContain('notesSlide');
+    expect(presRels).toContain('notesMaster');
+    const slide1Rels = strFromU8(files['ppt/slides/_rels/slide1.xml.rels']);
+    expect(slide1Rels).toContain('notesSlide');
     // Keine NotizenFolie für Folie 2
     expect(files['ppt/notesSlides/notesSlide2.xml']).toBeUndefined();
   });

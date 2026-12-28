@@ -79,6 +79,37 @@ describe('DOCX-Export', () => {
     expect(strFromU8(files['[Content_Types].xml'])).toContain('/word/header1.xml');
   });
 
+  it('hält die OOXML-Reihenfolge in w:rPr ein (rFonts zuerst, u nach color/sz)', () => {
+    const doc = createEmptyDocument();
+    doc.html =
+      '<p><b><span style="font-family:Georgia">fett Georgia</span></b></p>' +
+      '<p><u><span style="color:#ff0000">unterstrichen rot</span></u></p>' +
+      '<pre>code</pre>';
+    const xml = strFromU8(unzipSync(buildDocx(doc))['word/document.xml']);
+    const rprs = [...xml.matchAll(/<w:rPr>([\s\S]*?)<\/w:rPr>/g)].map((m) => m[1]);
+    expect(rprs.length).toBeGreaterThanOrEqual(3);
+    for (const rPr of rprs) {
+      const pos = (tag: string) => rPr.indexOf(tag);
+      const fonts = pos('<w:rFonts');
+      if (fonts >= 0) {
+        for (const later of ['<w:b/>', '<w:i/>', '<w:strike/>', '<w:color', '<w:sz', '<w:u ', '<w:vertAlign']) {
+          expect(fonts < pos(later) || pos(later) < 0, later).toBe(true);
+        }
+      }
+      const underline = pos('<w:u ');
+      if (underline >= 0) {
+        for (const earlier of ['<w:strike/>', '<w:color', '<w:sz']) {
+          expect(pos(earlier) < underline || pos(earlier) < 0, earlier).toBe(true);
+        }
+        const vert = pos('<w:vertAlign');
+        expect(underline < vert || vert < 0, 'vertAlign nach u').toBe(true);
+      }
+    }
+    expect(xml).toMatch(/<w:rPr><w:rFonts[^>]*\/><w:b\/><w:bCs\/><\/w:rPr>/);
+    expect(xml).toMatch(/<w:rPr><w:color w:val="FF0000"\/><w:u w:val="single"\/><\/w:rPr>/);
+    expect(xml).toMatch(/<w:rPr><w:rFonts[^>]*\/><w:sz w:val="20"\/><w:szCs w:val="20"\/><\/w:rPr>/);
+  });
+
   it('normalisiert CSS-Farben für Word', () => {
     expect(cssColorToHex('#abc')).toBe('AABBCC');
     expect(cssColorToHex('rgb(255, 0, 128)')).toBe('FF0080');

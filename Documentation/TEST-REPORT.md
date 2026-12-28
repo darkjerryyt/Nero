@@ -9,13 +9,13 @@ Dieser Bericht trennt klar zwischen **automatisiert geprüft**, **gebaut**, **ni
 
 | Anwendung | Testdateien | Tests | Ergebnis |
 | --- | --- | --- | --- |
-| NeroText | 7 | 62 | bestanden |
+| NeroText | 7 | 63 | bestanden |
 | NeroTabelle | 2 | 76 | bestanden |
 | NeroNotizen | 3 | 72 | bestanden |
 | NeroSlides | 9 | 86 | bestanden |
 | NeroLauncher | 4 | 30 | bestanden |
 | NeroEdit (1.0, unverändert) | 3 | 67 | bestanden |
-| **Summe** | **28** | **393** | **alle bestanden** |
+| **Summe** | **28** | **394** | **alle bestanden** |
 
 Typprüfung (`npm run typecheck`): für NeroText, NeroTabelle, NeroNotizen, NeroSlides, NeroLauncher
 und NeroEdit fehlerfrei (nach allen Änderungen erneut ausgeführt).
@@ -235,7 +235,8 @@ implementiert, aber nicht automatisiert ausgeführt.
   Fremddokumente können abweichen. Ergänzende Prüfung vom 28.12.2026 der NeroSwitch-Ergebnisse
   mit Microsofts Open XML SDK (Validator) und XML-Analyse: siehe `Documentation/NEROSWITCH-OFFICE-CHECK.md`
   (Word/Excel/PowerPoint sind auf dem Entwicklungsrechner nicht installiert; DOCX-Schemafehler
-  bei kombinierten Zeichenformaten, PPTX-Paketfehler bei Notizen, fehlende XLSX-/PPTX-Funktionen).
+  bei kombinierten Zeichenformaten und PPTX-Paketfehler bei Notizen wurden behoben, Nachprüfung
+  mit dem Validator 0 Fehler; fehlende XLSX-/PPTX-Funktionen und XLSX-Formelthemen offen).
 - **Bewusste Funktionslücken:** kein `.doc`, `.xls`, `.ppt`, ODP; kein MP4-Export, keine Kamera-/
   Bildschirm-/Audioaufzeichnung, keine Übergangstöne; keine OCR, Handschrift-, Audio- oder
   Videoerkennung, kein Lasso/Lineal in NeroNotizen; keine Synchronisation/Echtzeit-Zusammenarbeit;
