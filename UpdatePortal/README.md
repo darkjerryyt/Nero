@@ -52,8 +52,14 @@ Das Skript liest Versionen und Dateinamen aus `Apps/NeroLauncher/electron/apps.c
 `release-notes.cjs` und Prüfsummen aus `Releases/SHA256SUMS.txt`; Vorgängerversionen stehen in `PREVIOUS`.
 Es prüft jede Datei vor dem Upload (Größe, SHA-256), stellt das Repository bei Bedarf auf öffentlich, legt
 den Release-Tag `updates` an und vergleicht vorhandene Assets (Digest/Größe). Nach dem Upload wird jedes
-Asset per API auf Name und Größe geprüft. Ein kompletter Download aller 2,96 GiB wird nicht durchgeführt;
-Stichproben prüfen Manifest, Redirect, Größen und SHA-256.
+Asset per API auf Name und Größe geprüft.
+
+**Live-Prüfung am 29.12.2026 (alles bestanden):** Manifest anonym per HTTPS abrufbar (HTTP 200, Redirect
+auf `release-assets.githubusercontent.com`, HTTPS); `parseUpdateManifest` liest 16 Apps mit 13
+Vorgängerversionen; alle 29 Paket-URLs liefern HTTP 200/206 mit passender Gesamtgröße; alle 29 Pakete
+(3.178.068.031 Bytes = 2,96 GiB) vollständig heruntergeladen, SHA-256 stimmt mit dem Manifest überein;
+die API-Digests aller 30 Assets (29 Pakete + `updates.json`) stimmen; der Manifest-Download ist identisch
+mit `Releases/github/updates.json`. Release-Seite und Repository sind anonym erreichbar (HTTP 200).
 
 ## Veröffentlichen (Sites, archiviert)
 

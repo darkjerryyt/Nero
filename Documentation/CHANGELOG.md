@@ -22,7 +22,7 @@ Format angelehnt an „Keep a Changelog“. Die neuen Anwendungen folgen SemVer.
 
 ### Geprüft
 - NeroRetro: Typprüfung und Build grün; Vitest **52/52** (42 Kernlogik, 10 IPC/Integration); echte Laufzeitprüfung mit WinForms-Testfenster bestanden (Start, Fenstererkennung, randloses Vollbild, Größe 640×480 → 656×519, Screenshot 6160 Bytes, Zurück, weiches Beenden 998 ms, Spielzeit 7427 ms, `START_VERIFIED`); verpackter Smoke **49/49**.
-- Launcher 2.6.0: Typprüfung grün, Vitest **58/58**, verpackter Smoke **84/84** (8 Programmkarten, 16 Update-Center-Einträge, PC-Erkennung mit NeroRetro; Build vor der Umstellung der Update-Quelle); Update-Portal-Tests **8/8** (inkl. `keepPrevious:false`). Nach der Umstellung auf GitHub Releases: Typprüfung grün, Vitest **58/58**, Manifest mit `parseUpdateManifest` gelesen (16 Apps, 13 Vorgängerversionen).
+- Launcher 2.6.0: Typprüfung grün, Vitest **58/58**, verpackter Smoke **84/84** (8 Programmkarten, 16 Update-Center-Einträge, PC-Erkennung mit NeroRetro; Build vor der Umstellung der Update-Quelle); Update-Portal-Tests **8/8** (inkl. `keepPrevious:false`). Nach der Umstellung auf GitHub Releases: Typprüfung grün, Vitest **58/58**, Manifest mit `parseUpdateManifest` gelesen (16 Apps, 13 Vorgängerversionen); Live-Prüfung: alle 29 Paket-URLs erreichbar, alle 29 Pakete (2,96 GiB) vollständig geladen, SHA-256 stimmt, API-Digests aller 30 Assets stimmen, Manifest-Download identisch mit `Releases/github/updates.json`.
 
 ### Installer (unsigniert)
 - `NeroRetro-Setup-1.0.0.exe`: 102.045.991 Bytes, SHA-256 `4da27d8c9fadbf8c0b3d7090de721df7b2c80a4fb1470a13ea00556b15fd4311`.
