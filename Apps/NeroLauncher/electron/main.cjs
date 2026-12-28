@@ -14,7 +14,7 @@ const APP_SCAN = require('./app-scan.cjs');
 
 const isWin = process.platform === 'win32';
 /** Voreingestellte öffentliche Update-Quelle; im Update-Center änderbar. */
-const DEFAULT_UPDATE_URL = 'https://nero-update-portal-64gh6w.freebuff.site/updates.json';
+const DEFAULT_UPDATE_URL = 'https://github.com/darkjerryyt/Nero/releases/download/updates/updates.json';
 
 function ensureDir(dir) {
   try {

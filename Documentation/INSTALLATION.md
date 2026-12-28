@@ -1,6 +1,6 @@
 # Installation und Bedienung – NERO ECOSYSTEM 2.0
 
-> **Nero Launcher 2.2.0:** `Releases/Windows/NeroLauncher-Setup-2.2.0.exe` (102.125.122 Bytes, SHA-256 `3bb1e51c2dc4b732a116411d1be1fae2ae723323bccc32d828524ac46c929cfd`). Die Update-Quelle ist voreingestellt (`https://nero-update-portal-64gh6w.freebuff.site/updates.json`), alle 15 aktuellen Installer sind dort veröffentlicht; fehlende Programme lassen sich im Update-Center herunterladen. Installer sind unsigniert – SmartScreen ggf. über „Weitere Informationen“ → „Trotzdem ausführen“ bestätigen.
+> **Nero Launcher 2.6.0 (aktuell):** `Releases/Windows/NeroLauncher-Setup-2.6.0.exe` (102.133.748 Bytes, SHA-256 `c786ab5e4ca5a4b223dd5d2f290323a031c6fcbbf28355ca9f0403b1ee2fed04`). Die Update-Quelle ist voreingestellt: GitHub Releases, `https://github.com/darkjerryyt/Nero/releases/download/updates/updates.json` (Release `https://github.com/darkjerryyt/Nero/releases/tag/updates`). Dort sind 16 aktuelle Installer und 13 Vorgängerversionen veröffentlicht; fehlende Programme lassen sich im Update-Center herunterladen. Launcher 2.2.0 bis 2.5.0 nutzten die frühere Freebuff-Adresse (`https://nero-update-portal-64gh6w.freebuff.site/updates.json`), die seit 28.12.2026 pausiert ist (HTTP 429). Installer sind unsigniert – SmartScreen ggf. über „Weitere Informationen“ → „Trotzdem ausführen“ bestätigen.
 >
 > **NeroControl 1.1.0:** `Releases/Windows/NeroControl-Setup-1.1.0.exe` (102.016.101 Bytes, SHA-256 `c1f2d216068d1fbd6dd9eab39c937d9a9cbf97af6c7cebc146470ae5ea0e2e0d`) ersetzt 1.0.0. Für den virtuellen Controller ist der separat installierte ViGEmBus-Treiber nötig (nicht gebündelt; Status und Deinstallation zeigt NeroControl unter „Virtueller Controller“). HidHide ist optional und nicht mitgeliefert.
 >
@@ -24,7 +24,7 @@ Windows 10/11 x64. Keine Internetverbindung nötig.
 
 ### Empfohlener Weg über den Nero Launcher
 
-1. `Releases/Windows/NeroLauncher-Setup-2.1.0.exe` doppelt anklicken. Der Installer installiert
+1. `Releases/Windows/NeroLauncher-Setup-2.6.0.exe` doppelt anklicken. Der Installer installiert
    ohne Rückfragen nach `%LOCALAPPDATA%\Programs\nerolauncher` und legt Verknüpfungen auf Desktop
    und im Startmenü an. (Die Installer sind nicht mit einem gekauften Zertifikat signiert; Windows
    SmartScreen kann deshalb nachfragen → „Weitere Informationen“ → „Trotzdem ausführen“.)

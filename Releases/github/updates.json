@@ -1,0 +1,302 @@
+{
+  "schema": 1,
+  "generatedAt": 1798500823937,
+  "apps": [
+    {
+      "appId": "nerolauncher",
+      "name": "Nero Launcher",
+      "version": "2.6.0",
+      "file": "NeroLauncher-Setup-2.6.0.exe",
+      "sha256": "c786ab5e4ca5a4b223dd5d2f290323a031c6fcbbf28355ca9f0403b1ee2fed04",
+      "size": 102133748,
+      "uploadedAt": 1798500823937,
+      "notes": "NeroRetro 1.0.0 ist Teil der GAMING-Suite: Retro-Gaming-Emulatorplattform mit Spielebibliothek, Plattform-Erkennung, Systemprofilen, Emulatorverwaltung und Spielstandssicherung. Gaming-Seite zeigt jetzt acht Programmkarten; NeroRetro erscheint außerdem als Schnellzugriff „Alte Spiele starten“. NeroRetro wird als Windows-Programm verteilt (kein Android-APK); die Gaming-Seite zählt die Karten dynamisch. Update-Quelle umgestellt: Die Updates werden über GitHub Releases bereitgestellt (https://github.com/darkjerryyt/Nero/releases); die Adresse ist im Update-Center voreingestellt und bleibt änderbar. Enthält alle Funktionen aus 2.5.0 (Design & Hintergrund für alle Programme) unverändert.",
+      "url": "https://github.com/darkjerryyt/Nero/releases/download/updates/NeroLauncher-Setup-2.6.0.exe",
+      "previous": {
+        "version": "2.5.0",
+        "file": "NeroLauncher-Setup-2.5.0.exe",
+        "sha256": "708dc63840d8d3e6a009702f81bca23a4cd563abbccd3b186008dfba2b2bd1c6",
+        "size": 102132717,
+        "uploadedAt": 1798500823937,
+        "notes": "Farben, Abdunklung und Hintergrundbild werden jetzt zentral in %APPDATA%NeroEcosystem gespeichert und bleiben nach Updates, nach dem Schließen und in allen Nero-Programmen erhalten. Bestehende Launcher-Farben und das bisherige Hintergrundbild werden beim ersten Start automatisch übernommen. Enthält die Leistungsverbesserungen aus 2.4.0: Statusabfragen und Update-Fortschritt laufen flüssiger, Scrollen ohne Unschärfe-Ruckler. Enthält außerdem die Funktionen aus 2.4.0 (eigene Farben, Hintergrundbild, Cloud-Downloads) sowie aktualisierte Versionen aller mitgelieferten Programme.",
+        "url": "https://github.com/darkjerryyt/Nero/releases/download/updates/NeroLauncher-Setup-2.5.0.exe"
+      }
+    },
+    {
+      "appId": "nerotext",
+      "name": "NeroText",
+      "version": "2.1.0",
+      "file": "NeroText-Setup-2.1.0.exe",
+      "sha256": "0375939029c22a07185edd48056fcd9e730d7ae442b438e541cafb72709883ff",
+      "size": 102017238,
+      "uploadedAt": 1798500823937,
+      "notes": "Neue Schaltfläche „Design & Hintergrund“ in der Werkzeugleiste: Akzent-, Hintergrund- und Flächenfarbe sowie Hintergrundbild und Abdunklung gelten für alle Nero-Programme. Einstellungen werden zentral gespeichert und bleiben nach Updates und nach dem Schließen erhalten.",
+      "url": "https://github.com/darkjerryyt/Nero/releases/download/updates/NeroText-Setup-2.1.0.exe",
+      "previous": {
+        "version": "2.0.3",
+        "file": "NeroText-Setup-2.0.3.exe",
+        "sha256": "3bb7fca0ec164e9965ce93d903456396780a519476b256d7afc36f7219413b0a",
+        "size": 102008847,
+        "uploadedAt": 1798500823937,
+        "notes": "DOCX-Export schreibt externe Hyperlinks als echte Word-Hyperlinks, Seitenumbrüche als Seitenwechsel und Listen mit Word-Nummerierungsdefinitionen (inklusive verschachtelter Listen). Tabellenkopfzellen werden fett exportiert; Dokumenteigenschaften (Titel, Autor) ergänzt; Import erkennt Hyperlinks, Listen und Seitenumbrüche. Der Exporter erfüllt die Prüfung mit dem Open XML SDK (Office 2019); echtes Microsoft Word ist nicht installiert und daher nicht geprüft.",
+        "url": "https://github.com/darkjerryyt/Nero/releases/download/updates/NeroText-Setup-2.0.3.exe"
+      }
+    },
+    {
+      "appId": "nerotabelle",
+      "name": "NeroTabelle",
+      "version": "2.1.0",
+      "file": "NeroTabelle-Setup-2.1.0.exe",
+      "sha256": "91531a41fbbc0dc43d3e1dcafc4463a0038bbabe2b0981a558bd8785af8b84de",
+      "size": 102037164,
+      "uploadedAt": 1798500823937,
+      "notes": "Neue Schaltfläche „Design & Hintergrund“ in der Titelleiste: Farben, Hintergrundbild und Abdunklung gelten für alle Nero-Programme. Einstellungen werden zentral gespeichert und bleiben nach Updates und nach dem Schließen erhalten.",
+      "url": "https://github.com/darkjerryyt/Nero/releases/download/updates/NeroTabelle-Setup-2.1.0.exe",
+      "previous": {
+        "version": "2.0.3",
+        "file": "NeroTabelle-Setup-2.0.3.exe",
+        "sha256": "4c50549e618290425b9660219f8dd194e8e7c77e0e4af72c3e11351a13000aac",
+        "size": 102028671,
+        "uploadedAt": 1798500823937,
+        "notes": "XLSX-Export nutzt die korrekten Excel-Präfixe _xlfn._xlws.FILTER und _xlfn._xlws.SORT und schreibt Metadaten für dynamische Arrays (cm=\"1\", xl/metadata.xml) sowie gecachte Spill-Werte. Neu im XLSX-Export und -Import: fixierte Zeilen/Spalten, AutoFilter mit Kriterium, Datenüberprüfung, bedingte Formatierung, Blattfarbe und benannte Bereiche. Der XLSX-Import überspringt gecachte Spill-Zellen, damit dynamische Arrays nicht als blockiert gelten; Diagramme, Sparklines, Blattschutz und Pivot-Tabellen werden weiterhin nicht als XLSX exportiert.",
+        "url": "https://github.com/darkjerryyt/Nero/releases/download/updates/NeroTabelle-Setup-2.0.3.exe"
+      }
+    },
+    {
+      "appId": "neronotizen",
+      "name": "NeroNotizen",
+      "version": "2.1.0",
+      "file": "NeroNotizen-Setup-2.1.0.exe",
+      "sha256": "1a22e2b78160d0a169eda8e066325de4668319ed68246a19771c5bee92da7e14",
+      "size": 102006601,
+      "uploadedAt": 1798500823937,
+      "notes": "Neue Schaltfläche „Design & Hintergrund“ in der Titelleiste: Farben, Hintergrundbild und Abdunklung gelten für alle Nero-Programme. Einstellungen werden zentral gespeichert und bleiben nach Updates und nach dem Schließen erhalten.",
+      "url": "https://github.com/darkjerryyt/Nero/releases/download/updates/NeroNotizen-Setup-2.1.0.exe",
+      "previous": {
+        "version": "2.0.0",
+        "file": "NeroNotizen-Setup-2.0.0.exe",
+        "sha256": "5a457f49ad10eea4356a2927078e1f0ce51df35bad97e74c2895b257fbf8895b",
+        "size": 101998295,
+        "uploadedAt": 1798500823937,
+        "notes": "Aufgaben mit Priorität, Fälligkeit und Erinnerungen, Aufgabenübersicht über alle Notizbücher. Papierkorb, Favoriten, Unterseiten, Schnellzugriff und Seiten-Versionsverlauf. Lernkarten mit Leitner-Fächern und Lernmodus, Wiki-Links mit Backlinks, verwandte Notizen. Passwortgeschützte Notizbücher, eigene Vorlagen, Formwerkzeuge, Raster und Zoom.",
+        "url": "https://github.com/darkjerryyt/Nero/releases/download/updates/NeroNotizen-Setup-2.0.0.exe"
+      }
+    },
+    {
+      "appId": "neroslides",
+      "name": "NeroSlides",
+      "version": "2.1.0",
+      "file": "NeroSlides-Setup-2.1.0.exe",
+      "sha256": "bb3544a4fbcc8406ef29c5feec5f80f13fd391eca5768cff19e13c9ba904bee9",
+      "size": 102018419,
+      "uploadedAt": 1798500823937,
+      "notes": "Neue Schaltfläche „Design & Hintergrund“ in der Titelleiste: Farben, Hintergrundbild und Abdunklung gelten für alle Nero-Programme. Einstellungen werden zentral gespeichert und bleiben nach Updates und nach dem Schließen erhalten.",
+      "url": "https://github.com/darkjerryyt/Nero/releases/download/updates/NeroSlides-Setup-2.1.0.exe",
+      "previous": {
+        "version": "2.0.3",
+        "file": "NeroSlides-Setup-2.0.3.exe",
+        "sha256": "fcfc2994ec50fb2471a1ad8c7b55c223a9396d68503656f27c3144fd851c0e2d",
+        "size": 102009954,
+        "uploadedAt": 1798500823937,
+        "notes": "PPTX-Export schreibt Schriftarten als a:latin und Aufzählungen als echte PowerPoint-Bullets (a:buChar) statt Text-Präfixen. PPTX-Import erkennt Schriftarten und Aufzählungen wieder; Foliennotizen, Tabellen, Bilder und Formen bleiben erhalten. Echte PowerPoint-Diagramme werden ohne Vorrenderbild weiterhin als Tabelle exportiert; Freihand, Medien und Animationen werden nicht als PPTX-Objekt exportiert.",
+        "url": "https://github.com/darkjerryyt/Nero/releases/download/updates/NeroSlides-Setup-2.0.3.exe"
+      }
+    },
+    {
+      "appId": "neroedit",
+      "name": "NeroEdit",
+      "version": "1.1.0",
+      "file": "NeroEdit-Setup-1.1.0.exe",
+      "sha256": "b3e9fc1bb422ff7d675614d4628a801c581b224355e51ccf847f5f47b2d796a9",
+      "size": 101986325,
+      "uploadedAt": 1798500823937,
+      "notes": "Neue Schaltfläche „Design & Hintergrund“ in der Titelleiste: Farben, Hintergrundbild und Abdunklung gelten für alle Nero-Programme. Einstellungen werden zentral gespeichert und bleiben nach Updates und nach dem Schließen erhalten.",
+      "url": "https://github.com/darkjerryyt/Nero/releases/download/updates/NeroEdit-Setup-1.1.0.exe",
+      "previous": {
+        "version": "1.0.0",
+        "file": "NeroEdit-Setup-1.0.0.exe",
+        "sha256": "9461d0c1815bd172fa9d912a92a371eef60b850151e62417b6c403251dc9ad6b",
+        "size": 101977734,
+        "uploadedAt": 1798500823937,
+        "notes": "Bildbearbeitung mit Ebenen, Auswahlwerkzeugen, Pinseln, Filtern und .neroedit-Format.",
+        "url": "https://github.com/darkjerryyt/Nero/releases/download/updates/NeroEdit-Setup-1.0.0.exe"
+      }
+    },
+    {
+      "appId": "nerocut",
+      "name": "NeroCut",
+      "version": "0.3.1",
+      "file": "NeroCut-0.3.1-win-x64.exe",
+      "sha256": "04587c40c241c38c0888820b2b144ddf37a22683fd762177858e2f2e9211b254",
+      "size": 315647310,
+      "uploadedAt": 1798500823937,
+      "notes": "Bestehendes KI-Videoschnittprogramm, unverändert in das Ökosystem integriert.",
+      "url": "https://github.com/darkjerryyt/Nero/releases/download/updates/NeroCut-0.3.1-win-x64.exe",
+      "previous": null
+    },
+    {
+      "appId": "neroprint",
+      "name": "NeroPrint",
+      "version": "1.1.0",
+      "file": "NeroPrint-Setup-1.1.0.exe",
+      "sha256": "e41f16751129aa5a0f8857dd91b8314dd89ccdfa2eaeee3e8e78454c7706b981",
+      "size": 108180430,
+      "uploadedAt": 1798500823937,
+      "notes": "Bestehendes Foto-zu-3D-Programm, unverändert in das Ökosystem integriert.",
+      "url": "https://github.com/darkjerryyt/Nero/releases/download/updates/NeroPrint-Setup-1.1.0.exe",
+      "previous": null
+    },
+    {
+      "appId": "nerocontrol",
+      "name": "NeroControl",
+      "version": "1.2.0",
+      "file": "NeroControl-Setup-1.2.0.exe",
+      "sha256": "f20a9588e0099de04b3f4a4d055e0298129c6bab02d491e6af6d0268813c9d2d",
+      "size": 102020687,
+      "uploadedAt": 1798500823937,
+      "notes": "Neue Schaltfläche „Design“ in der Seitenleiste: Farben, Hintergrundbild und Abdunklung gelten für alle Nero-Programme. Einstellungen werden zentral gespeichert und bleiben nach Updates und nach dem Schließen erhalten.",
+      "url": "https://github.com/darkjerryyt/Nero/releases/download/updates/NeroControl-Setup-1.2.0.exe",
+      "previous": {
+        "version": "1.1.0",
+        "file": "NeroControl-Setup-1.1.0.exe",
+        "sha256": "c1f2d216068d1fbd6dd9eab39c937d9a9cbf97af6c7cebc146470ae5ea0e2e0d",
+        "size": 102016101,
+        "uploadedAt": 1798500823937,
+        "notes": "Virtueller Xbox-360-Controller über den separat installierten ViGEmBus (keine Treiberinstallation, keine Adminrechte), Not-Aus per Strg+Alt+F12, Watchdog und sicherer Rückfall. Automatische Ruhe-Kalibrierung über mehrere Zeiträume, dynamische Deadzone, Vorher/Nachher-Vergleich, Bewegungsbereichstest, zwei große Live-Diagramme (Original/Korrigiert). Neue Bereiche Übersicht, Drift-Diagnose, Kalibrierung, Virtueller Controller, Profile, Gerätetest, Einstellungen. Drift-Korrektur in einem externen Spiel ist noch nicht nachgewiesen.",
+        "url": "https://github.com/darkjerryyt/Nero/releases/download/updates/NeroControl-Setup-1.1.0.exe"
+      }
+    },
+    {
+      "appId": "neromonitor",
+      "name": "NeroMonitor",
+      "version": "1.2.0",
+      "file": "NeroMonitor-Setup-1.2.0.exe",
+      "sha256": "dec0d939daa59b04df732fa10570bbadc3d7e14966e5414fbba6c62d5aa014d4",
+      "size": 101986831,
+      "uploadedAt": 1798500823937,
+      "notes": "Neue Schaltfläche „Design“ in der Seitenleiste: Farben, Hintergrundbild und Abdunklung gelten für alle Nero-Programme. Einstellungen werden zentral gespeichert und bleiben nach Updates und nach dem Schließen erhalten.",
+      "url": "https://github.com/darkjerryyt/Nero/releases/download/updates/NeroMonitor-Setup-1.2.0.exe",
+      "previous": {
+        "version": "1.1.0",
+        "file": "NeroMonitor-Setup-1.1.0.exe",
+        "sha256": "07542224486aad5148fb174892367e00bbe48dd1275d8bb4812aea2b515df60a",
+        "size": 101982169,
+        "uploadedAt": 1798500823937,
+        "notes": "Neuer Overlay-Modus „Kombiniert“: Performance-Werte plus Uhrzeit/Datum, eigene Notizen und App-Status für Steam, Discord und Xbox. Der App-Status zeigt nur, ob die Prozesse laufen; NeroMonitor steuert Steam, Discord oder die Xbox Game Bar nicht und liest keinen Sprachchat. Weiterhin keine Spiel-Hooks: FPS/Frametime beziehen sich nur auf das Overlay-Fenster selbst.",
+        "url": "https://github.com/darkjerryyt/Nero/releases/download/updates/NeroMonitor-Setup-1.1.0.exe"
+      }
+    },
+    {
+      "appId": "neroping",
+      "name": "NeroPing",
+      "version": "1.1.0",
+      "file": "NeroPing-Setup-1.1.0.exe",
+      "sha256": "a42fb0ff56ebe51893cad7581fa304ae1f0f43f9e7a2aa07d6292d68ea3fa14b",
+      "size": 101982877,
+      "uploadedAt": 1798500823937,
+      "notes": "Neue Schaltfläche „Design“ in der Seitenleiste: Farben, Hintergrundbild und Abdunklung gelten für alle Nero-Programme. Einstellungen werden zentral gespeichert und bleiben nach Updates und nach dem Schließen erhalten.",
+      "url": "https://github.com/darkjerryyt/Nero/releases/download/updates/NeroPing-Setup-1.1.0.exe",
+      "previous": {
+        "version": "1.0.0",
+        "file": "NeroPing-Setup-1.0.0.exe",
+        "sha256": "17b6ddaaad05296a53853656c9c87d38ab4878e07be892de2067c3b77e468a77",
+        "size": 101978310,
+        "uploadedAt": 1798500823937,
+        "notes": "Live-Ping, Jitter, Paketverlust, Min/Max/Durchschnitt und Verlaufsgrafik über Windows ping.exe mit deutschem und englischem Parser. DNS-, TCP- und Verbindungstests, Adapter- und WLAN-Informationen, Serververgleich, Spielprofile, Verlaufsdoku und Export. Das Programm erkennt Probleme und zeigt nachvollziehbare Hinweise; es verspricht keine Ping-Verbesserung und verändert keine Netzwerkeinstellungen.",
+        "url": "https://github.com/darkjerryyt/Nero/releases/download/updates/NeroPing-Setup-1.0.0.exe"
+      }
+    },
+    {
+      "appId": "neroinput",
+      "name": "NeroInput",
+      "version": "1.1.0",
+      "file": "NeroInput-Setup-1.1.0.exe",
+      "sha256": "70eee8c458f7ba99649ffb3a2e9d405309dab2610caf995bd666704c9b8845e5",
+      "size": 101987675,
+      "uploadedAt": 1798500823937,
+      "notes": "Neue Schaltfläche „Design“ in der Seitenleiste: Farben, Hintergrundbild und Abdunklung gelten für alle Nero-Programme. Einstellungen werden zentral gespeichert und bleiben nach Updates und nach dem Schließen erhalten.",
+      "url": "https://github.com/darkjerryyt/Nero/releases/download/updates/NeroInput-Setup-1.1.0.exe",
+      "previous": {
+        "version": "1.0.0",
+        "file": "NeroInput-Setup-1.0.0.exe",
+        "sha256": "19422e4c860aa02ad0c3158730339a0da0f7b756dbcb12e7c38754ac23a06cbc",
+        "size": 101983029,
+        "uploadedAt": 1798500823937,
+        "notes": "Interaktive Tastaturansicht, Einzeltasten- und Gleichzeitigtest, Ghosting- und Aussetzererkennung, Reaktionszeitmessung mit dokumentierter Methodik. Maus-Klick-, Doppelklick-, Rad-, Seitentasten-, Polling- und Bewegungsanalyse, Geräteübersicht, Profile, Testberichte und Gerätevergleich. Simulationsmodus ist deutlich gekennzeichnet; keine Makros und keine Anti-Cheat-Umgehung. Reale Tests mit verschiedener Maus-/Tastatur-Hardware stehen aus.",
+        "url": "https://github.com/darkjerryyt/Nero/releases/download/updates/NeroInput-Setup-1.0.0.exe"
+      }
+    },
+    {
+      "appId": "nerogamehub",
+      "name": "NeroGameHub",
+      "version": "1.1.0",
+      "file": "NeroGameHub-Setup-1.1.0.exe",
+      "sha256": "01bbcf0b53eb80ae847de4bfbfc3ff204766d0b09be517acc4fd63a12f66c4a8",
+      "size": 101986322,
+      "uploadedAt": 1798500823937,
+      "notes": "Neue Schaltfläche „Design“ in der Seitenleiste: Farben, Hintergrundbild und Abdunklung gelten für alle Nero-Programme. Einstellungen werden zentral gespeichert und bleiben nach Updates und nach dem Schließen erhalten.",
+      "url": "https://github.com/darkjerryyt/Nero/releases/download/updates/NeroGameHub-Setup-1.1.0.exe",
+      "previous": {
+        "version": "1.0.0",
+        "file": "NeroGameHub-Setup-1.0.0.exe",
+        "sha256": "eca7bbd7ecfa74db5da3930ed38c77a961dae2c220b92f5c81e89fe37488cbec",
+        "size": 101981883,
+        "uploadedAt": 1798500823937,
+        "notes": "Read-only-Erkennung installierter Spiele aus Steam-, Epic-, GOG-, Ubisoft-, EA-, Xbox-, Battle.net- und Riot-Quellen sowie manuelle Spiele; Quellenübersicht zeigt gefundene und fehlende Launcher. Spielkarten mit Cover(-Import), Plattform, Installationsstatus, Pfad, Größe, Favoriten, Kategorien/Tags, Suche, Filter, Sortierung, Notizen, Startparametern und eigenem Cover. Spielstart, Installationsordner, Desktop-Verknüpfung, Spielzeit-Erfassung per Prozessabfrage und Start von NeroControl/NeroMonitor/NeroPing/NeroReplay; keine Spiele werden ohne Bestätigung verändert, verschoben oder gelöscht.",
+        "url": "https://github.com/darkjerryyt/Nero/releases/download/updates/NeroGameHub-Setup-1.0.0.exe"
+      }
+    },
+    {
+      "appId": "nerostorage",
+      "name": "NeroStorage",
+      "version": "1.1.0",
+      "file": "NeroStorage-Setup-1.1.0.exe",
+      "sha256": "0edbbc4cac00cd018c38380302e6bd9a7d658a7765656437268690e1312f5447",
+      "size": 101978823,
+      "uploadedAt": 1798500823937,
+      "notes": "Neue Schaltfläche „Design“ in der Seitenleiste: Farben, Hintergrundbild und Abdunklung gelten für alle Nero-Programme. Einstellungen werden zentral gespeichert und bleiben nach Updates und nach dem Schließen erhalten.",
+      "url": "https://github.com/darkjerryyt/Nero/releases/download/updates/NeroStorage-Setup-1.1.0.exe",
+      "previous": {
+        "version": "1.0.0",
+        "file": "NeroStorage-Setup-1.0.0.exe",
+        "sha256": "b67ac8d63c6d30bf2eba77d3e73425791bb77973114e01355b599a711b603bc5",
+        "size": 101974401,
+        "uploadedAt": 1798500823937,
+        "notes": "Laufwerksübersicht, Ordner- und Dateigrößenanalyse mit Fortschritt und Abbruch, Klassifizierung in große Dateien, Caches, Temp-, Download- und Installationsreste, Filter und Berichte. Geschützte Pfade (Spielstände, Konfigurationen, Systemordner) sind von der Bereinigungsvorschau ausgeschlossen; jede Löschung erfordert Vorschau und Bestätigung und nutzt den Papierkorb. Reale Laufwerkslöschungen und Papierkorb-Wiederherstellung wurden nicht im UI getestet.",
+        "url": "https://github.com/darkjerryyt/Nero/releases/download/updates/NeroStorage-Setup-1.0.0.exe"
+      }
+    },
+    {
+      "appId": "neroreplay",
+      "name": "NeroReplay",
+      "version": "1.1.0",
+      "file": "NeroReplay-Setup-1.1.0.exe",
+      "sha256": "793b5f316b1c9a3d3a342cf6567075c8ac176bfdcfd2a33be5ed46b95dce6441",
+      "size": 101991958,
+      "uploadedAt": 1798500823937,
+      "notes": "Neue Schaltfläche „Design“ in der Seitenleiste: Farben, Hintergrundbild und Abdunklung gelten für alle Nero-Programme. Einstellungen werden zentral gespeichert und bleiben nach Updates und nach dem Schließen erhalten.",
+      "url": "https://github.com/darkjerryyt/Nero/releases/download/updates/NeroReplay-Setup-1.1.0.exe",
+      "previous": {
+        "version": "1.0.0",
+        "file": "NeroReplay-Setup-1.0.0.exe",
+        "sha256": "c05258856ff65aa75e8dc50b3ebef1c5cddbbb9206668cd3a0ed955bd19c0020",
+        "size": 101987521,
+        "uploadedAt": 1798500823937,
+        "notes": "Bildschirm-/Fenster-/Spielaufnahme über getDisplayMedia und MediaRecorder (WebM) mit Mikrofon- und Systemaudio-Mix, Screenshot und konfigurierbarem Instant-Replay-Puffer. Clip-Verwaltung mit Vorschau, Timeline, Trimmen, Screenshots, Umbenennen, Tags, Favoriten, Export und Papierkorb; Hotkeys und Spielprofile. Aufnahme startet nur sichtbar durch den Benutzer (keine heimliche Aufnahme). Echte Aufnahmequalität, Hotkeys, Trimmen und Hardware-Encoder wurden nicht interaktiv geprüft.",
+        "url": "https://github.com/darkjerryyt/Nero/releases/download/updates/NeroReplay-Setup-1.0.0.exe"
+      }
+    },
+    {
+      "appId": "neroretro",
+      "name": "NeroRetro",
+      "version": "1.0.0",
+      "file": "NeroRetro-Setup-1.0.0.exe",
+      "sha256": "4da27d8c9fadbf8c0b3d7090de721df7b2c80a4fb1470a13ea00556b15fd4311",
+      "size": 102045991,
+      "uploadedAt": 1798500823937,
+      "notes": "Spielebibliothek mit Import per Datei, Ordner, ZIP, ISO/IMG/CUE, APK und Drag-and-drop; Originaldateien bleiben unverändert. Automatische Analyse (Plattform, Architektur, Startdatei, Laufzeiten, DirectX-, Kopierschutz- und CD-Hinweise) mit ausdrücklicher Bestätigung bei unklaren Fällen. Emulatorverwaltung für DOSBox Staging, DOSBox-X, 86Box, QEMU und Android-Emulator (Erkennung, winget-Installation, eigene Pfade, AVD-Liste und -Anlage) sowie Windows-Kompatibilitätsschicht. Systemprofile je Spiel: Vorschläge, Anpassen, Duplizieren, Zurücksetzen, mehrere Profile, alternative Technik, automatische Profil-Sicherungen. Eigene, von NeroRetro verwaltete Emulatorfenster (Fokus, Größe, randloses Vollbild, Screenshot, Beenden) mit ehrlicher Startprüfung; keine vorgetäuschte Einbettung, keine erfundenen FPS. Spielstände und Snapshots: Dateisicherungen, QEMU-qcow2-Snapshots, Android-AVD-Snapshots, Sicherung vor Wiederherstellung und Profiländerung. Lokale Kompatibilitätsdatenbank mit Emulatorversion, Ergebnis, Fehlerbericht und Alternativvorschlägen; Eingabe- und Controllerübersicht. Grenzen: Windows-Installationsmedien und Android-Systemabbilder werden nicht mitgeliefert; DOSBox/86Box/QEMU-Startwege sind ohne echte Spiele getestet (Unit-Tests und Laufzeitprüfung der Fensterverwaltung).",
+      "url": "https://github.com/darkjerryyt/Nero/releases/download/updates/NeroRetro-Setup-1.0.0.exe",
+      "previous": null
+    }
+  ]
+}

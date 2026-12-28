@@ -13,7 +13,7 @@ und der Installer `Releases/Windows/NeroRetro-Setup-1.0.0.exe`.
 | `npx vitest run` | **52/52** | 42 Kernlogik-Tests (`tests/core.test.ts`) + 10 IPC-/Integrationstests (`tests/ipc.test.ts`); nach der Auditor-Prüfung um 3 Regressionstests ergänzt |
 | Verpackter Smoke (`Tests/smoke/neroretro-1.0-eval.js`) | **49/49**, `ok: true` | echte IPC der verpackten EXE: Info, Bibliothek, Analyse, Emulatorliste (Android-Emulator 37.3.10.0, AVD `neroprint_api30`, Systemabbild `system-images;android-30;default;x86_64`), Profile, Sitzungsstatus, Kompatibilität, Diagnose; keine JavaScript-Fehler; kein Import und kein Start |
 | Launcher 2.6.0: `tsc --noEmit`, Vitest | grün, **58/58** | Manifest mit 15 Programmen (7 Office/Bestand + 8 Gaming inkl. NeroRetro), Release-Notizen, Tools/apps.json |
-| Update-Portal: `node --test tests/worker.test.mjs` | **7/7** | Worker-APPS und öffentliche App-Liste enthalten NeroRetro |
+| Update-Portal: `node --test tests/worker.test.mjs` | **8/8** | Worker-APPS und öffentliche App-Liste enthalten NeroRetro; `keepPrevious:false` getestet |
 | Verpackter Launcher-Smoke 2.6.0 | **84/84** | 8 Gaming-Karten inkl. NeroRetro, 16 Update-Center-Einträge, PC-Erkennung mit NeroRetro-Eintrag, NeroRetro 1.0.0 mit Installer und Prüfsumme |
 
 ### Abgedeckte Kernlogik (42 Tests)
@@ -73,15 +73,24 @@ Erzeugung und die Sitzungsbeendigung mit einem echten Windows-Programm. Sie bele
   `4da27d8c9fadbf8c0b3d7090de721df7b2c80a4fb1470a13ea00556b15fd4311`, NSIS x64,
   per Benutzer, unsigniert (kein Zertifikat). Nach der Auditor-Prüfung neu gebaut und neu
   geprüft (Vitest 52/52, Laufzeitprüfung bestanden, verpackter Smoke 49/49).
-- `NeroLauncher-Setup-2.6.0.exe`: 102.133.704 Bytes, SHA-256
-  `5e2b8b624d2690cf7f639d8f4581dea0228fda4df70a5c64b60ba623ef70e1d3`, NSIS x64,
+- `NeroLauncher-Setup-2.6.0.exe`: 102.133.748 Bytes, SHA-256
+  `c786ab5e4ca5a4b223dd5d2f290323a031c6fcbbf28355ca9f0403b1ee2fed04`, NSIS x64,
   unsigniert.
 - Beide Installer liegen in `Releases/Windows/`; Prüfsummen in
   `Releases/SHA256SUMS.txt` (59 Einträge: 46 Windows-Installer, 13 Android-APKs).
 - Der Installer von NeroRetro wurde gebaut, aber **nicht still installiert und nicht
   deinstalliert** geprüft. Geprüft wurde die verpackte `win-unpacked`-EXE.
-- Die Update-Portal-Seite und der Worker führen NeroRetro; **veröffentlicht wurde nichts**
-  (Freigabe des Nutzers ausstehend).
+- `NeroLauncher-Setup-2.6.0.exe` wurde am 28.12.2026 auf dem Test-PC still installiert
+  (`%LOCALAPPDATA%\Programs\NeroLauncher\NeroLauncher.exe`, ProductVersion 2.6.0.0). Die neue
+  Desktop-Verknüpfung `Nero Launcher.lnk` zeigt auf diese EXE (Ziel geprüft); sie wurde nicht
+  per Doppelklick gestartet.
+- **Veröffentlicht (29.12.2026):** NeroRetro 1.0.0 und die übrigen 15 aktuellen Pakete (sowie 13
+  Vorgängerversionen) liegen im öffentlichen GitHub-Release `updates`
+  (`https://github.com/darkjerryyt/Nero/releases/tag/updates`); Manifest:
+  `https://github.com/darkjerryyt/Nero/releases/download/updates/updates.json`. Der Launcher 2.6.0
+  wurde für die neue Standard-Update-Adresse neu gebaut (102.133.748 Bytes, SHA-256
+  `c786ab5e4ca5a4b223dd5d2f290323a031c6fcbbf28355ca9f0403b1ee2fed04`). Das Freebuff-Portal bleibt
+  wegen des Speicherlimits pausiert (HTTP 429; Details: `UpdatePortal/README.md`).
 
 ## Nach der Auditor-Prüfung behoben (28.12.2026)
 
@@ -128,8 +137,10 @@ Erzeugung und die Sitzungsbeendigung mit einem echten Windows-Programm. Sie bele
   IPC-Funktionen, nicht jede Schaltfläche visuell.
 - **Keine echten Controller** an der Gamepad-Übersicht.
 - **Unsigned Installer:** SmartScreen/Defender-Hinweise sind möglich; SHA-256 prüfen.
-- **Nicht im Portal veröffentlicht:** Launcher 2.6.0 und NeroRetro 1.0.0 sind lokal
-  gebaut und geprüft. Die Produktion führt weiterhin Launcher 2.2.0 und die bisherigen
-  Programmversionen (15 Pakete).
+- **Veröffentlicht (29.12.2026) statt im pausierten Freebuff-Portal:** Launcher 2.6.0 und
+  NeroRetro 1.0.0 wurden mit den übrigen 14 aktuellen Paketen und 13 Vorgängerversionen im
+  öffentlichen GitHub-Release `updates` veröffentlicht. Das Freebuff-Konto bleibt über dem
+  2-GB-Objektspeicherlimit; alle Freebuff-Sites sind pausiert (HTTP 429), die bisherigen 15
+  Portal-Pakete (Launcher 2.2.0 mit Vorgänger 2.1.0) sind nicht erreichbar.
 - Der Launcher zeigt für NeroRetro bewusst **kein Android-APK** an (`apk: ''`,
   `androidVersion: ''`); es wurde keine Android-App gebaut.

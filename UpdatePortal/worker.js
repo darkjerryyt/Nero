@@ -9,14 +9,16 @@
  *
  * Admin (Authorization: Bearer <PORTAL_TOKEN>):
  *  - PUT  /api/admin/chunk   Teil eines Uploads ablegen
- *  - POST /api/admin/commit  Upload prüfen und veröffentlichen
+ *  - POST /api/admin/commit  Upload prüfen und veröffentlichen (optional keepPrevious:false)
  *  - POST /api/admin/abort   Upload-Teile löschen
  *  - POST /api/admin/rollback Auf die vorherige Version zurücksetzen
  *  - POST /api/admin/remove  Veröffentlichtes Update entfernen (samt Vorgängerversion)
  *  - POST /api/admin/check   Token prüfen
  *
- * Pro Programm bleibt eine Vorgängerversion erhalten (Rollback). Erst ein weiterer
- * Upload ersetzt sie; das Manifest liefert sie als `previous` mit.
+ * Pro Programm bleibt standardmäßig eine Vorgängerversion erhalten (Rollback). Erst ein
+ * weiterer Upload ersetzt sie; das Manifest liefert sie als `previous` mit. Mit
+ * keepPrevious:false im Commit wird die Version ohne Vorgängerversion ersetzt; die Teile
+ * der bisherigen Version und ihrer Vorgängerversion werden dann gelöscht.
  *
  * Die Installer liegen in Teilen in R2 (env.FILES), damit auch große Dateien
  * hochgeladen werden können. Die SHA-256-Prüfsumme berechnet der Browser und
@@ -376,9 +378,11 @@ async function handleCommit(request, env, origin) {
     return json({ ok: false, error: `Der Dateiname wird bereits von ${clashName} verwendet.` }, 409);
   }
 
+  // keepPrevious:false erlaubt das Ersetzen ohne Vorgängerversion (z. B. wenn der Speicherplatz begrenzt ist).
+  const dropPrevious = p.keepPrevious === false;
   const previousRaw = state.entries[appId] || null;
   let keepPrevious = null;
-  if (previousRaw) {
+  if (previousRaw && !dropPrevious) {
     if (previousRaw.version === version) {
       // Gleiche Version wird neu hochgeladen: die bisherige Vorgängerversion bleibt erhalten.
       keepPrevious = previousRaw.previous || null;

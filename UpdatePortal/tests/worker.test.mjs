@@ -413,6 +413,66 @@ test('Vorgängerversion bleibt für Rollback, Rollback tauscht Versionen, nur ei
   assert.deepEqual((await (await call(env, '/updates.json')).json()).apps, []);
 });
 
+test('keepPrevious:false ersetzt die Version ohne Vorgängerversion und löscht alte Teile', async () => {
+  const env = makeEnv();
+  const put = async (uploadId, file, version, text, keepPrevious, parts = 1) => {
+    const bytes = new TextEncoder().encode('MZ' + text + 'x'.repeat(parts * 5));
+    const chunkSize = Math.ceil(bytes.byteLength / parts);
+    for (let i = 0; i < parts; i++) {
+      const chunk = bytes.subarray(i * chunkSize, Math.min(bytes.byteLength, (i + 1) * chunkSize));
+      const r = await call(env, `/api/admin/chunk?upload=${uploadId}&index=${i}&total=${parts}`, {
+        method: 'PUT',
+        headers: { ...authHeaders, 'content-type': 'application/octet-stream' },
+        body: chunk,
+      });
+      assert.equal(r.status, 200);
+    }
+    return call(env, '/api/admin/commit', {
+      method: 'POST',
+      headers: { ...authHeaders, 'content-type': 'application/json' },
+      body: JSON.stringify({ uploadId, appId: 'neroedit', version, file, size: bytes.byteLength, sha256: sha(bytes), total: parts, keepPrevious }),
+    });
+  };
+  const rollback = () =>
+    call(env, '/api/admin/rollback', {
+      method: 'POST',
+      headers: { ...authHeaders, 'content-type': 'application/json' },
+      body: JSON.stringify({ appId: 'neroedit' }),
+    });
+  const u1 = '11111111-1111-4111-8111-111111111111';
+  const u2 = '22222222-2222-4222-8222-222222222222';
+  const u3 = '33333333-3333-4333-8333-333333333333';
+  const u4 = '44444444-4444-4444-8444-444444444444';
+  // Erster Upload in drei Teilen, damit das Aufräumen aller alten Teile geprüft wird.
+  assert.equal((await put(u1, 'NeroEdit-Setup-1.0.0.exe', '1.0.0', 'alt', undefined, 3)).status, 200);
+  for (let i = 0; i < 3; i++) assert.equal(env.FILES.store.has(`u/${u1}/${i}`), true);
+  const second = await put(u2, 'NeroEdit-Setup-1.1.0.exe', '1.1.0', 'neu', false);
+  assert.equal(second.status, 200);
+  const secondBody = await second.json();
+  assert.equal(secondBody.entry.version, '1.1.0');
+  assert.equal(secondBody.entry.previous ?? null, null);
+  for (let i = 0; i < 3; i++) assert.equal(env.FILES.store.has(`u/${u1}/${i}`), false);
+  const manifest = await (await call(env, '/updates.json')).json();
+  assert.equal(manifest.apps.length, 1);
+  assert.equal(manifest.apps[0].version, '1.1.0');
+  assert.equal(manifest.apps[0].previous ?? null, null);
+  assert.equal((await rollback()).status, 404);
+  // Ohne keepPrevious bleibt die Vorgängerversion standardmäßig erhalten.
+  assert.equal((await put(u3, 'NeroEdit-Setup-1.2.0.exe', '1.2.0', 'noch neuer')).status, 200);
+  const manifest2 = await (await call(env, '/updates.json')).json();
+  assert.equal(manifest2.apps[0].previous.version, '1.1.0');
+  assert.equal(env.FILES.store.has(`u/${u2}/0`), true);
+  // Gleiche Version mit keepPrevious:false ersetzt beide alten Stände (aktuell und Vorgänger).
+  const fourth = await put(u4, 'NeroEdit-Setup-1.2.0.exe', '1.2.0', 'neu2', false);
+  assert.equal(fourth.status, 200);
+  const manifest3 = await (await call(env, '/updates.json')).json();
+  assert.equal(manifest3.apps[0].previous ?? null, null);
+  assert.equal(env.FILES.store.has(`u/${u2}/0`), false);
+  assert.equal(env.FILES.store.has(`u/${u3}/0`), false);
+  assert.equal(env.FILES.store.has(`u/${u4}/0`), true);
+  assert.equal((await rollback()).status, 404);
+});
+
 test('Abgebrochene Uploads werden gelöscht und ungültige Angaben abgelehnt', async () => {
   const env = makeEnv();
   const uploadId = '12345678-1234-1234-1234-123456789abc';

@@ -190,7 +190,7 @@
       chk('update-center: 16 Einträge (Launcher + 7 Office + 8 Gaming)', uc.apps.length === 16, uc.apps.length);
       const self = uc.apps.find((a) => a.appId === 'nerolauncher');
       chk('update-center: Launcher-Eintrag mit Selbstupdate', !!(self && self.selfUpdate === true && self.latestVersion === '2.6.0'), self);
-      chk('update-center: Cloud-Quelle voreingestellt', !!(uc.cloud && uc.cloud.configured === true && String(uc.cloud.url).includes('nero-update-portal-64gh6w.freebuff.site/updates.json')), uc.cloud);
+      chk('update-center: Cloud-Quelle voreingestellt', !!(uc.cloud && uc.cloud.configured === true && String(uc.cloud.url).includes('github.com/darkjerryyt/Nero/releases/download/updates/updates.json')), uc.cloud);
       const expectedGamingVersions = { nerocontrol: '1.2.0', neromonitor: '1.2.0', neroping: '1.1.0', neroinput: '1.1.0', nerogamehub: '1.1.0', nerostorage: '1.1.0', neroreplay: '1.1.0', neroretro: '1.0.0' };
       for (const [id, expectedVersion] of Object.entries(expectedGamingVersions)) {
         const a = uc.apps.find((x) => x.appId === id);

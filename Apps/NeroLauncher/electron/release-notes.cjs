@@ -11,6 +11,7 @@ module.exports = {
         'NeroRetro 1.0.0 ist Teil der GAMING-Suite: Retro-Gaming-Emulatorplattform mit Spielebibliothek, Plattform-Erkennung, Systemprofilen, Emulatorverwaltung und Spielstandssicherung.',
         'Gaming-Seite zeigt jetzt acht Programmkarten; NeroRetro erscheint außerdem als Schnellzugriff „Alte Spiele starten“.',
         'NeroRetro wird als Windows-Programm verteilt (kein Android-APK); die Gaming-Seite zählt die Karten dynamisch.',
+        'Update-Quelle umgestellt: Die Updates werden über GitHub Releases bereitgestellt (https://github.com/darkjerryyt/Nero/releases); die Adresse ist im Update-Center voreingestellt und bleibt änderbar.',
         'Enthält alle Funktionen aus 2.5.0 (Design & Hintergrund für alle Programme) unverändert.',
       ],
     },

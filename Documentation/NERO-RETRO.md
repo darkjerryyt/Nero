@@ -157,4 +157,4 @@ Typprüfung und Build grün, echte Laufzeitprüfung mit einem WinForms-Testfenst
 verpackter Smoke 49/49 Prüfungen, Launcher-Smoke 84/84. **Nicht real geprüft:** Starts mit DOSBox
 Staging, DOSBox-X, 86Box und QEMU (nicht installiert), Start eines echten Android-Spiels
 (kein APK/AVD-Start durchgeführt), echte alte Spiele, Installation der Emulatoren per
-winget. Veröffentlichung im Update-Portal: noch nicht, Freigabe des Nutzers ausstehend.
+winget. **Veröffentlicht (29.12.2026):** im GitHub-Release `updates` (`https://github.com/darkjerryyt/Nero/releases/tag/updates`), Manifest `https://github.com/darkjerryyt/Nero/releases/download/updates/updates.json`; das Freebuff-Portal bleibt wegen des Speicherlimits pausiert (siehe `UpdatePortal/README.md`).

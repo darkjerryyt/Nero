@@ -9,7 +9,7 @@ Alle Dateien liegen in `Releases/Windows/`. Prüfsummen: `Releases/SHA256SUMS.tx
 
 | App-ID | Programm | Version | Installer | Bytes | SHA-256 |
 | --- | --- | --- | --- | ---: | --- |
-| `nerolauncher` | Nero Launcher | 2.6.0 | `NeroLauncher-Setup-2.6.0.exe` | 102.133.704 | `5e2b8b624d2690cf7f639d8f4581dea0228fda4df70a5c64b60ba623ef70e1d3` |
+| `nerolauncher` | Nero Launcher | 2.6.0 | `NeroLauncher-Setup-2.6.0.exe` | 102.133.748 | `c786ab5e4ca5a4b223dd5d2f290323a031c6fcbbf28355ca9f0403b1ee2fed04` |
 | `nerolauncher` | Nero Launcher (Rollback) | 2.5.0 | `NeroLauncher-Setup-2.5.0.exe` | 102.132.717 | `708dc63840d8d3e6a009702f81bca23a4cd563abbccd3b186008dfba2b2bd1c6` |
 | `nerotext` | NeroText | 2.1.0 | `NeroText-Setup-2.1.0.exe` | 102.017.238 | `0375939029c22a07185edd48056fcd9e730d7ae442b438e541cafb72709883ff` |
 | `nerotext` | NeroText (Rollback) | 2.0.3 | `NeroText-Setup-2.0.3.exe` | 102.008.847 | `3bb7fca0ec164e9965ce93d903456396780a519476b256d7afc36f7219413b0a` |
@@ -61,9 +61,12 @@ Emulatorintegration Windows-basiert ist. Bestehende Android-APKs bleiben unverä
 ## Veröffentlichung / Update-Quelle
 
 - **Lokal:** NeroRetro 1.0.0 und Launcher 2.6.0 (2 neue Installer) sowie die 13 Installer aus 2.5.0 in `Releases/Windows/`, Prüfsummen in `Releases/SHA256SUMS.txt` (59 Einträge); der Launcher findet sie im Update-Center.
-- **Portal Production:** `https://nero-update-portal-64gh6w.freebuff.site`
-  - Stand der letzten Veröffentlichung: Launcher **2.2.0** (Vorgänger 2.1.0), NeroControl 1.1.0, NeroMonitor 1.0.0, übrige Programme in den bisherigen Versionen (15 Pakete).
-  - **Nicht veröffentlicht (Freigabe des Nutzers ausstehend):** Launcher 2.6.0 mit Vorgänger 2.5.0, NeroRetro 1.0.0 sowie aus 2.5.0 Launcher 2.5.0 (Vorgänger 2.2.0) und die zwölf Programme mit ihren Vorgängerversionen.
+- **GitHub Releases (aktive Update-Quelle seit 29.12.2026):** `https://github.com/darkjerryyt/Nero/releases/tag/updates`
+  - Manifest: `https://github.com/darkjerryyt/Nero/releases/download/updates/updates.json` (Schema 1, 16 Apps); der Launcher 2.6.0 hat diese Adresse voreingestellt (im Update-Center änderbar).
+  - Veröffentlicht: 16 aktuelle Pakete (Launcher 2.6.0 mit neu gebauter Update-Quelle, NeroRetro 1.0.0, NeroCut 0.3.1, NeroPrint 1.1.0, NeroControl 1.2.0, NeroMonitor 1.2.0, die vier Office-Programme 2.1.0, NeroEdit 1.1.0, die übrigen fünf Gaming-Programme 1.1.0) und 13 Vorgängerversionen für den Cloud-Rollback (Launcher 2.5.0, NeroText/NeroTabelle/NeroSlides 2.0.3, NeroNotizen 2.0.0, NeroEdit 1.0.0, NeroControl/NeroMonitor 1.1.0, NeroPing/NeroInput/NeroGameHub/NeroStorage/NeroReplay 1.0.0); zusammen 29 Assets mit 3.178.068.031 Bytes (2,96 GiB).
+  - Veröffentlichen: `node Tools/publish-github-release.mjs --build`, Manifest committen und pushen, dann `node Tools/publish-github-release.mjs --publish`. Manifest: `Releases/github/updates.json`. Das Repository ist öffentlich; die Download-Redirects (HTTPS) und SHA-256-Werte werden vom Launcher akzeptiert.
+  - **Launcher 2.6.0 neu gebaut:** einzige inhaltliche Änderung ist die neue Standard-Update-Adresse (GitHub statt Freebuff) samt Release-Notiz; Größe 102.133.748 Bytes, SHA-256 `c786ab5e4ca5a4b223dd5d2f290323a031c6fcbbf28355ca9f0403b1ee2fed04`. Typprüfung grün, Vitest 58/58.
+- **Portal Production (archiviert):** `https://nero-update-portal-64gh6w.freebuff.site` ist seit 28.12.2026 pausiert (HTTP 429), weil das Freebuff-Konto das 2-GB-Objektspeicherlimit erreicht hat (2.056.010.866 Bytes inkl. ~204 MB Preview-Testdaten). Gespeichert sind 15 alte Pakete (Launcher 2.2.0 mit Vorgänger 2.1.0 und die früheren Versionen); sie sind nicht erreichbar. Die geplante schlanke Freebuff-Veröffentlichung (1.954.141.072 Bytes) wurde nicht ausgeführt, weil der Umzug auf GitHub Releases alle Pakete inklusive Rollback ohne Speicherlimit ermöglicht. Details: `UpdatePortal/README.md`.
 - **Installation:** Installer starten (stille Installation `/S` möglich; in Git Bash
   `MSYS2_ARG_CONV_EXCL='*'` setzen). Installationsziel pro Benutzer:
   `%LOCALAPPDATA%\Programs\<Name>\`.

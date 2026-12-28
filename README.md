@@ -26,22 +26,25 @@ keine Abos, keine API-Schlüssel, keine Telemetrie.
 Alle fertigen Pakete liegen in `Releases/Windows` und `Releases/Android`, Prüfsummen in
 `Releases/SHA256SUMS.txt`. Die früheren 1.0.0-Pakete bleiben als Rollback-Kandidaten daneben liegen.
 
-**Update-Website:** `UpdatePortal/` ist eine gehostete Update-Quelle (Freebuff Site, Worker + R2). Auf der
-Seite werden neue Installer hochgeladen und `updates.json` bereitgestellt; der Launcher bezieht Updates
-über die Adresse `<Website>/updates.json` (Update-Center → Cloud-Update-Quelle). Live-Seite:
-`https://nero-update-portal-64gh6w.freebuff.site`, Vorschau: `https://nero-update-portal-64gh6w-preview.freebuff.site`.
+**Update-Quelle (GitHub Releases):** Die Updates werden im öffentlichen Repository
+`https://github.com/darkjerryyt/Nero` veröffentlicht. Release: `https://github.com/darkjerryyt/Nero/releases/tag/updates`,
+Manifest: `https://github.com/darkjerryyt/Nero/releases/download/updates/updates.json` (16 aktuelle Pakete und
+13 Vorgängerversionen für den Cloud-Rollback). Der Nero Launcher 2.6.0 hat diese Adresse voreingestellt; sie ist im
+Update-Center änderbar. Neu veröffentlichen: `node Tools/publish-github-release.mjs --build`, Manifest committen,
+pushen, dann `node Tools/publish-github-release.mjs --publish`. Die frühere Freebuff-Seite (`UpdatePortal/`, Worker + R2)
+ist seit 28.12.2026 wegen des Freebuff-Speicherlimits pausiert (HTTP 429) und wird nicht mehr für Updates genutzt.
 Details in `UpdatePortal/README.md`.
 
 ## NeroRetro 1.0.0 und Nero Launcher 2.6.0 (28.12.2026)
 
 - **NeroRetro 1.0.0** ist das achte Programm der GAMING-Suite: Import als verwaltete Arbeitskopie (Originale bleiben unverändert), Analyse, Bibliothek, Systemprofile, Emulatorverwaltung (DOSBox Staging, DOSBox-X, 86Box, QEMU, Android-Emulator), echte Sitzungssteuerung mit Startprüfung, Spielstände/Snapshots, Kompatibilitätsdatenbank. Keine Emulator-Binaries, Windows-Medien oder Android-Systemabbilder mitgeliefert; nicht unterstützte Plattformen sind markiert. Details: `Documentation/NERO-RETRO.md`.
-- **Nero Launcher 2.6.0:** NeroRetro in der GAMING-Suite (8 Programmkarten, Schnellzugriff, Update-Center 16 Einträge); Update-Portal-Metadaten ergänzt, nichts veröffentlicht.
-- **Nachweisstand:** NeroRetro Typprüfung/Build grün, 52/52 Vitest, verpackter Smoke 49/49, echte Fenster-Laufzeitprüfung mit WinForms-Testfenster bestanden (nach Auditor-Korrekturen erneut); Launcher 2.6.0 Typprüfung grün, 58/58 Vitest, verpackter Smoke 84/84; Portal-Tests 7/7. Installer: `NeroRetro-Setup-1.0.0.exe` (102.045.991 Bytes, SHA-256 `4da27d8c9fadbf8c0b3d7090de721df7b2c80a4fb1470a13ea00556b15fd4311`), `NeroLauncher-Setup-2.6.0.exe` (102.133.704 Bytes, SHA-256 `5e2b8b624d2690cf7f639d8f4581dea0228fda4df70a5c64b60ba623ef70e1d3`), unsigniert, in `Releases/Windows/`, Prüfsummen in `Releases/SHA256SUMS.txt` (59 Einträge).
-- **Nicht real geprüft:** Starts mit DOSBox/86Box/QEMU (nicht installiert), echter Android-Spielstart, echte alte Spiele, winget-Installation, Sichtprüfung aller Oberflächenbereiche; NeroRetro-Installer nicht installiert/deinstalliert. **Veröffentlichung im Portal noch offen** (Freigabe des Nutzers ausstehend). Details: `Documentation/NERO-RETRO-TEST-REPORT.md`.
+- **Nero Launcher 2.6.0:** NeroRetro in der GAMING-Suite (8 Programmkarten, Schnellzugriff, Update-Center 16 Einträge); Update-Portal-Metadaten ergänzt. **Update-Quelle auf GitHub Releases umgestellt** (Adresse `https://github.com/darkjerryyt/Nero/releases/download/updates/updates.json`); der Installer wurde dafür neu gebaut. Das frühere Freebuff-Portal bleibt wegen des Speicherlimits pausiert (siehe `UpdatePortal/README.md`).
+- **Nachweisstand:** NeroRetro Typprüfung/Build grün, 52/52 Vitest, verpackter Smoke 49/49, echte Fenster-Laufzeitprüfung mit WinForms-Testfenster bestanden (nach Auditor-Korrekturen erneut); Launcher 2.6.0 Typprüfung grün, 58/58 Vitest (vor und nach der Umstellung der Update-Quelle), verpackter Smoke 84/84 (Build vor der Umstellung; danach nicht erneut ausgeführt); Portal-Tests 8/8. Der Launcher 2.6.0 wurde auf dem Test-PC still installiert (ProductVersion 2.6.0.0) und die Desktop-Verknüpfung `Nero Launcher.lnk` angelegt (Ziel geprüft). Installer: `NeroRetro-Setup-1.0.0.exe` (102.045.991 Bytes, SHA-256 `4da27d8c9fadbf8c0b3d7090de721df7b2c80a4fb1470a13ea00556b15fd4311`), `NeroLauncher-Setup-2.6.0.exe` (102.133.748 Bytes, SHA-256 `c786ab5e4ca5a4b223dd5d2f290323a031c6fcbbf28355ca9f0403b1ee2fed04`), unsigniert, in `Releases/Windows/`, Prüfsummen in `Releases/SHA256SUMS.txt` (59 Einträge).
+- **Nicht real geprüft:** Starts mit DOSBox/86Box/QEMU (nicht installiert), echter Android-Spielstart, echte alte Spiele, winget-Installation, Sichtprüfung aller Oberflächenbereiche; NeroRetro-Installer nicht installiert/deinstalliert. **Veröffentlichung (29.12.2026):** Die 16 aktuellen Pakete und 13 Vorgängerversionen wurden im GitHub-Release `updates` veröffentlicht (Manifest und Downloads live geprüft; Details in `Documentation/NERO-GAMING-RELEASE-MANIFEST.md`). Das Freebuff-Portal bleibt pausiert (HTTP 429, Konto über dem 2-GB-Speicherlimit); seine 15 alten Pakete sind nicht erreichbar. Details: `Documentation/NERO-RETRO-TEST-REPORT.md`, `UpdatePortal/README.md`.
 
 ## Nero Launcher 2.2.0 und Update-Portal (28.12.2026)
 
-- **Update-Quelle voreingestellt:** Der Launcher nutzt ohne eigene Einstellung `https://nero-update-portal-64gh6w.freebuff.site/updates.json`; die tägliche Updateprüfung ist voreingestellt (automatische Installation bleibt aus). Die Quelle ist im Update-Center änderbar.
+- **Update-Quelle voreingestellt (historisch, bis 2.5.0):** Bis Launcher 2.5.0 wurde ohne eigene Einstellung `https://nero-update-portal-64gh6w.freebuff.site/updates.json` genutzt (seit 28.12.2026 pausiert); ab 2.6.0 ist es `https://github.com/darkjerryyt/Nero/releases/download/updates/updates.json`. Die tägliche Updateprüfung ist voreingestellt (automatische Installation bleibt aus). Die Quelle ist im Update-Center änderbar.
 - **Cloud-Downloads für alle Programme:** Das Update-Portal führt jetzt auch die sieben Gaming-Programme und Nero Launcher 2.2.0; alle 15 aktuellen Installer sind in Produktion veröffentlicht (Launcher 2.1.0 bleibt als Vorgängerversion). Damit lassen sich fehlende Programme im Launcher herunterladen und installieren.
 - **NeroControl 1.1.0** ist im Launcher-Manifest eingetragen.
 - **Windows-Warnungen:** Die Installer bleiben unsigniert (kein Code-Signing-Zertifikat vorhanden). Portal-Seite und Update-Center erklären SmartScreen/Defender-Hinweise und den Weg „Weitere Informationen → Trotzdem ausführen“; jede Datei wird per SHA-256 geprüft.
@@ -105,7 +108,7 @@ Details in `UpdatePortal/README.md`.
 
 ## Schnellstart (Windows)
 
-1. `Releases/Windows/NeroLauncher-Setup-2.2.0.exe` installieren und starten.
+1. `Releases/Windows/NeroLauncher-Setup-2.6.0.exe` installieren und starten.
 2. Beim ersten Start **PC-Erkennung** öffnen und „Scan starten“. Der Schnellscan prüft
    Windows-Installationsinformationen, bekannte Installationsordner, Desktop-/Startmenü-Verknüpfungen
    und den Release-Ordner. Ein erweiterter Laufwerksscan ist optional.
@@ -171,7 +174,7 @@ ursprünglichen Orten. NeroEdit bleibt auf dem Stand 1.0.0.
 
 ## Ehrlicher Status
 
-**Aktueller Nachtrag (28.12.2026, NeroRetro 1.0.0 / Launcher 2.6.0):** NeroRetro: Typprüfung und Build grün, 52/52 Vitest, verpackter Smoke 49/49, echte Laufzeitprüfung mit WinForms-Testfenster bestanden (nur Windows-Kompatibilität; kein realer DOSBox-/86Box-/QEMU- oder Android-Spielstart, keine echten alten Spiele; Auditor-Korrekturen eingearbeitet). Launcher 2.6.0: Typprüfung grün, 58/58 Vitest, verpackter Smoke 84/84; Update-Portal-Tests 7/7. Installer unsigniert in `Releases/Windows/` (59 Prüfsummen-Einträge); nichts im Portal veröffentlicht (Freigabe ausstehend). Vollständig: `Documentation/NERO-RETRO-TEST-REPORT.md`.
+**Aktueller Nachtrag (28.12.2026, NeroRetro 1.0.0 / Launcher 2.6.0):** NeroRetro: Typprüfung und Build grün, 52/52 Vitest, verpackter Smoke 49/49, echte Laufzeitprüfung mit WinForms-Testfenster bestanden (nur Windows-Kompatibilität; kein realer DOSBox-/86Box-/QEMU- oder Android-Spielstart, keine echten alten Spiele; Auditor-Korrekturen eingearbeitet). Launcher 2.6.0: Typprüfung grün, 58/58 Vitest, verpackter Smoke 84/84 (Build vor der Umstellung der Update-Quelle); Update-Portal-Tests 8/8. Installer unsigniert in `Releases/Windows/` (59 Prüfsummen-Einträge). **Veröffentlicht (29.12.2026):** 16 aktuelle Pakete und 13 Vorgängerversionen im GitHub-Release `updates` (`https://github.com/darkjerryyt/Nero/releases/tag/updates`), Manifest `https://github.com/darkjerryyt/Nero/releases/download/updates/updates.json`; das Freebuff-Portal bleibt pausiert (HTTP 429). Vollständig: `Documentation/NERO-RETRO-TEST-REPORT.md`.
 
 **Stand 2.1.0 (historisch):**
 
