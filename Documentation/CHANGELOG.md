@@ -2,6 +2,51 @@
 
 Format angelehnt an „Keep a Changelog“. Die neuen Anwendungen folgen SemVer.
 
+## [NERO GAMING SUITE 1.0.0 / NERO ECOSYSTEM 2.1.0] – 2026-12-28
+
+### Überblick
+- **Sieben neue eigenständige Windows-Programme** (Version 1.0.0) mit gemeinsamem Gaming-Core, einheitlichem Nero-Gaming-Design (Graphit/Anthrazit, Akzent `#00FF00`, Light-Theme), DE/EN und lokalem Offline-Betrieb: NeroControl, NeroMonitor, NeroPing, NeroInput, NeroGameHub, NeroStorage, NeroReplay.
+- **NeroLauncher 2.1.0** mit neuer Hauptkategorie **GAMING**: Dashboard (Controller, Systemstatus, letzte Diagnose, Aufnahme, Performance, Spiele, letzte Aktivitäten), sieben Programmkarten (Icon, Beschreibung, Status, Version, Start, Update-Status, Verwaltung) und Schnellzugriffe.
+- **Bestandsschutz:** NeroText/NeroTabelle/NeroSlides bleiben 2.0.3, NeroNotizen 2.0.0, NeroEdit 1.0.0, NeroCut 0.3.1, NeroPrint 1.1.0. Bestehende Launcher-Funktionen, Update-Center, Prüfsummen und Portal-Struktur bleiben erhalten. Backup vor Beginn: `Backups/NeroEcosystem-source-backup-2026-12-28-pre-gaming.tar.gz` (nicht im Git).
+
+### Gemeinsamer Gaming-Core
+- `Shared/src/gaming/{core.ts,ui.tsx,theme.css,index.ts}`: Prefs/Theme (DE/EN), JSON-Speicher/Export/Import, State-Publishing, Diagnosesammlung, Statistik, UI-Bausteine (`GamingShell`, `Panel`, `MetricCard`, `Sparkline`, `GaugeRing`, `Modal`, …).
+- `Shared/electron/gaming-core.cjs`: zentrale IPC-Helfer für Systeminfo (CIM, 8-s-Cache), PnP-Geräte, Prozesse, App-EXE-Suche, Start, Datei-/Ordnerdialoge, Ordner öffnen, State-Store und Diagnose. `Tools/sync-shared.mjs` kopiert den Core in alle Gaming-Apps und den Launcher.
+- `Tools/apps.json` um Gaming-Liste erweitert; `Tools/make-icons.mjs` erzeugt Gaming-Motive/Icons. Keine neuen npm-Pakete, keine Treiber, keine Adminrechte, keine Anti-Cheat-Umgehung.
+
+### NeroControl 1.0.0 (Controller-Toolkit)
+- Gamepad-API- und PnP-Erkennung, Live-Stick-Diagnose mit nachvollziehbarem Rechenweg (10 s/30 s/1 min/5 min/eigene Dauer, Mittel/Min/Max/Schwankung, Rückkehr, Sprünge/Aussetzer, Radius, Stabilität, Bewertung), Software-Kalibrierung (Deadzones je Stick/X/Y, äußere Deadzone, Kurven, Anti-Deadzone, Mittelpunkt, Vorher/Nachher), Button-/Trigger-/Vibrationstest, Software-Latenz, Gyro nur bei Geräteunterstützung, Profile (FPS, Racing, Plattform, Simulation, Fighting, Allgemein, eigene) mit Import/Export, Spielzuordnung per Prozess-Polling; klar gekennzeichneter Simulationsmodus. 20 Tests.
+
+### NeroMonitor 1.0.0 (PC-Performance-Monitoring)
+- CIM- und `nvidia-smi`-Sampler (1 s), CPU/GPU/RAM/VRAM/Temperaturen/Takte soweit verfügbar (nicht verfügbare Sensoren werden angezeigt), Prozesse, FPS/Frametime/1 %/0,1 % Low nur für das eigene Fenster, Diagramme, Sessions/Vergleich, Benchmark, CSV-Export, Schwellwertwarnungen, eigenes Overlay-Fenster mit Hotkeys. 11 Tests.
+
+### NeroPing 1.0.0 (Netzwerkdiagnose)
+- `ping.exe`-Parser DE/EN inkl. `<1 ms`, Live-Ping/Jitter/Verlust/Min/Max/Avg, Verlauf, Abbrüche, DNS-/TCP-/Verbindungstest, Adapter/WLAN, Download-/Uploadaktivität (CIM), Serververgleich, Spielprofile, Export; keine Systemänderungen, keine Ping-Verbesserungsversprechen. 22 Tests.
+
+### NeroInput 1.0.0 (Maus- und Tastaturdiagnose)
+- Interaktive Tastaturansicht, Einzel-/Gleichzeitigtest, Ghosting-/Aussetzererkennung, Reaktionszeit mit dokumentierter Methodik, Maus-Klick/Doppelklick/Rad/Seitentasten/Bewegung/Polling, Geräteübersicht, Profile, Testberichte, Gerätevergleich, Simulationsmodus; keine Makros/Anti-Cheat-Umgehung. 18 Tests.
+
+### NeroGameHub 1.0.0 (Spielebibliothek)
+- Read-only-Erkennung: Steam (VDF/ACF), Epic-Manifeste, GOG/Ubisoft/EA/Battle.net/Riot (Registry/Ordner), Xbox-Ordner, manuelle Spiele; auf dem Test-PC 53 Spiele gefunden (Steam 49, Xbox 3, Ubisoft 1). Spielkarten mit Cover(-Import)/Status/Pfad/Größe, Suche/Filter/Sortierung, Favoriten/Tags/Kategorien/Notizen, Start, Ordner öffnen, Desktop-Verknüpfung, Startparameter, Spielzeit per Prozess-Polling, Suite-Integration (Start von Control/Monitor/Ping/Replay); keine Änderungen an Spielen. 14 Tests.
+
+### NeroStorage 1.0.0 (Speicheranalyse)
+- Laufwerke (CIM + Fallback), asynchroner Ordner-/Dateiscan mit Fortschritt/Abbruch, Klassifizierung (große Dateien, Caches, Temp-, Download-/Installationsreste), Filter/Ausschlüsse, Berichte, Schutzpfade (Spielstände/Konfigurationen/System), Vorschau + Bestätigung + Papierkorb (`shell.trashItem`); keine automatische Löschung. 12 Tests.
+
+### NeroReplay 1.0.0 (Gameplay-Aufnahme und Instant Replay)
+- `getDisplayMedia`/`MediaRecorder` (WebM), Quellenauswahl mit Vorschaubildern, System-/Mikrofon-Audio-Mix, Instant-Replay-Ringpuffer (15 s bis 5 min/eigene Dauer), manuelle Aufnahme, Screenshot, Clip-Verwaltung (Vorschau, Timeline, Trimmen, Screenshot, Umbenennen, Tags, Favoriten, Export, Papierkorb), Hotkeys, Spielerkennung/Auto-Start; Aufnahme nur nach sichtbarer Benutzeraktion. 15 Tests.
+
+### Launcher 2.1.0
+- `GamingPage` mit Dashboard, Programmkarten, Schnellzugriffen; Gaming-Core im Launcher registriert; Gaming-Icons in `Brand.tsx`; Startseite „Gaming Suite“ wählbar; Dashboard-Schnellaktion; Splash-/Einstellungsversion 2.1.0; Update-Center-Einträge und Release-Notizen für Launcher 2.1.0 und alle sieben Gaming-Programme 1.0.0; Manifest/Discovery/Smoke-Erwartungen aktualisiert.
+
+### Release, Tests und Portal
+- **Tests:** 540 Tests in 39 Dateien grün (NeroText 65, NeroTabelle 78, NeroNotizen 72, NeroSlides 86, NeroEdit 67, NeroLauncher 58, NeroControl 20, NeroMonitor 11, NeroPing 22, NeroInput 18, NeroGameHub 14, NeroStorage 13, NeroReplay 16). Typprüfung aller Gaming-Apps und des Launchers grün; alle acht `dist:win`-Builds erfolgreich.
+- **Installer (NSIS x64, unsigniert):** `NeroControl/NeroMonitor/NeroPing/NeroInput/NeroGameHub/NeroStorage/NeroReplay-Setup-1.0.0.exe` und `NeroLauncher-Setup-2.1.0.exe` in `Releases/Windows/`; SHA-256 in `Releases/SHA256SUMS.txt` (40 Einträge). Größen/Hashes im Release-Manifest (`Documentation/NERO-GAMING-RELEASE-MANIFEST.md`).
+- **Smoke:** alle sieben Gaming-Apps verpackt und installiert ohne JavaScript-Fehler; Launcher 2.1.0 verpackt und installiert 81/81 Prüfungen (7 Programmkarten, RAM-Anzeige, Gaming-IPC, Update-Center 15 Einträge, bestehende Funktionen). Erster Smoke-Lauf fand fehlendes `NAV_META.gaming`; behoben und neu gebaut.
+- **Installation/Deinstallation:** alle acht Installer still installiert (Exit 0), Produktversionen 1.0.0.0/2.1.0.0; Deinstallation und Neuinstallation von NeroStorage geprüft.
+- **Portal Production:** Launcher 2.1.0 in 3 Teilen hochgeladen; Manifest 2.1.0 aktuell, 2.0.3 Vorgänger; Download 200, Größe/SHA-256 stimmen. Gaming-Installer nur lokal.
+- **Auditor-Fixes (vor Commit):** Gaming-Dashboard nutzt `totalMem` für die RAM-Anzeige und lädt PnP-Geräte seltener als States; Replay-Qualität skaliert die effektive Video-Bitrate (0,6×/1×/1,5×) und der eigene Speicherordner gilt für neue Aufnahmen und Exporte; NeroStorage schützt zusätzlich typische Spielstände-/Konfigurationsordner. Dafür 2 neue Tests (NeroStorage 13, NeroReplay 16), NeroStorage/NeroReplay/Launcher neu gebaut und 2.1.0 im Portal erneut unter gleicher Version veröffentlicht.
+- **Nicht geprüft:** reale Controller-/Maus-/Tastatur-Hardware, echte Aufnahmen/Hotkeys/Trim, echte Laufwerkslöschungen, visuelle Sichtprüfung der Oberflächen, realer Spielstart/Verknüpfung, E2E-Launcher-Test mit 2.1.0, Gaming-APKs (nicht gebaut). Details: `Documentation/NERO-GAMING-TEST-REPORT.md`, `NERO-GAMING-DEVICE-COMPATIBILITY.md`, `NERO-GAMING-FEATURE-MATRIX.md`, `NERO-GAMING-ARCHITECTURE.md`, `NERO-GAMING-ROADMAP.md`.
+
 ## [NERO ECOSYSTEM 2.0.3] – 2026-12-28
 
 ### Nero Launcher 2.0.3 (Office-Kompatibilität)

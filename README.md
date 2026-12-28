@@ -1,4 +1,4 @@
-# NERO ECOSYSTEM 2.0
+# NERO ECOSYSTEM 2.1
 
 Eine vollständig lokale, offline nutzbare Premium-Software-Suite für Windows und Android.
 Gemeinsame Marke, gemeinsamer Kern, persönliche Daten bleiben auf dem Gerät: keine Pflicht-Cloud,
@@ -6,7 +6,7 @@ keine Abos, keine API-Schlüssel, keine Telemetrie.
 
 | Bestandteil | Version | Windows | Android | Art |
 | --- | --- | --- | --- | --- |
-| **Nero Launcher** | 2.0.3 (Android 2.0.0) | `NeroLauncher-Setup-2.0.3.exe` | `NeroLauncher-2.0.0-android.apk` | Zentrale Plattform: Dashboard, Programmseiten, PC-Erkennung, Update-Center, Backup, Spiele & Programme, NeroSwitch |
+| **Nero Launcher** | 2.1.0 (Android 2.0.0) | `NeroLauncher-Setup-2.1.0.exe` | `NeroLauncher-2.0.0-android.apk` | Zentrale Plattform: Dashboard, Programmseiten, PC-Erkennung, Update-Center, Backup, Spiele & Programme, NeroSwitch, **GAMING** |
 | **NeroText** | 2.0.3 (Android 2.0.0) | `NeroText-Setup-2.0.3.exe` | `NeroText-2.0.0-android.apk` | Textverarbeitung: Abschnitte, wissenschaftliche Dokumente, Serienbrief, DOCX/ODT/RTF/PDF |
 | **NeroTabelle** | 2.0.3 (Android 2.0.0) | `NeroTabelle-Setup-2.0.3.exe` | `NeroTabelle-2.0.0-android.apk` | Tabellenkalkulation: 100+ Funktionen, dynamische Arrays, Analyse, Diagramme, XLSX/ODS |
 | **NeroNotizen** | 2.0.0 | `NeroNotizen-Setup-2.0.0.exe` | `NeroNotizen-2.0.0-android.apk` | Digitales Notizbuch: Aufgaben, Lernkarten, Wiki-Links, Papierkorb, Schutz, Zeichnen |
@@ -14,6 +14,13 @@ keine Abos, keine API-Schlüssel, keine Telemetrie.
 | **NeroEdit** | 1.0.0 | `NeroEdit-Setup-1.0.0.exe` | `NeroEdit-1.0.0-android.apk` | Bildbearbeitung (Ebenen, Auswahl, Pinsel, Filter) – unverändert aus 1.0 |
 | **NeroCut** | 0.3.1 (Android 0.1.1) | `NeroCut-0.3.1-win-x64.exe` (portabel) | `NeroCut-0.1.1-android.apk` | Bestehendes KI-Videoschnittprogramm (unverändert übernommen) |
 | **NeroPrint** | 1.1.0 | `NeroPrint-Setup-1.1.0.exe` | `NeroPrint-1.1.0-android-debug.apk` | Bestehendes Foto-zu-3D-Programm (unverändert übernommen) |
+| **NeroControl** | 1.0.0 | `NeroControl-Setup-1.0.0.exe` | — (keine APK) | Controller-Toolkit: Drift-Diagnose, Software-Kalibrierung, Button-/Trigger-/Vibrationstest, Profile |
+| **NeroMonitor** | 1.0.0 | `NeroMonitor-Setup-1.0.0.exe` | — (keine APK) | PC-Monitoring: FPS/Frametime (eigenes Fenster), CPU/GPU/RAM, Temperaturen, Overlay, Benchmarks |
+| **NeroPing** | 1.0.0 | `NeroPing-Setup-1.0.0.exe` | — (keine APK) | Netzwerkdiagnose: Ping, Jitter, Verlust, DNS, TCP, Adapter, Spielprofile, Export |
+| **NeroInput** | 1.0.0 | `NeroInput-Setup-1.0.0.exe` | — (keine APK) | Maus-/Tastaturdiagnose: Tastentest, Klicks, Polling, Ghosting, Reaktionszeit, Berichte |
+| **NeroGameHub** | 1.0.0 | `NeroGameHub-Setup-1.0.0.exe` | — (keine APK) | Spielebibliothek: Steam/Epic/GOG/Ubisoft/EA/Xbox/Battle.net/Riot (read-only), Verwaltung, Suite-Integration |
+| **NeroStorage** | 1.0.0 | `NeroStorage-Setup-1.0.0.exe` | — (keine APK) | Speicheranalyse: Laufwerke, Ordnergrößen, Caches, Schutzpfade, Papierkorb nach Vorschau |
+| **NeroReplay** | 1.0.0 | `NeroReplay-Setup-1.0.0.exe` | — (keine APK) | Gameplay-Aufnahme: Bildschirm/Audio, Instant Replay, Clips, Timeline, Export |
 
 Alle fertigen Pakete liegen in `Releases/Windows` und `Releases/Android`, Prüfsummen in
 `Releases/SHA256SUMS.txt`. Die früheren 1.0.0-Pakete bleiben als Rollback-Kandidaten daneben liegen.
@@ -23,6 +30,19 @@ Seite werden neue Installer hochgeladen und `updates.json` bereitgestellt; der L
 über die Adresse `<Website>/updates.json` (Update-Center → Cloud-Update-Quelle). Live-Seite:
 `https://nero-update-portal-64gh6w.freebuff.site`, Vorschau: `https://nero-update-portal-64gh6w-preview.freebuff.site`.
 Details in `UpdatePortal/README.md`.
+
+## Was ist neu in 2.1.0 (NERO GAMING SUITE)
+
+- **Sieben neue Gaming-Programme 1.0.0:** NeroControl, NeroMonitor, NeroPing, NeroInput,
+  NeroGameHub, NeroStorage und NeroReplay als eigenständige Windows-Programme mit gemeinsamem
+  Gaming-Core, einheitlichem Nero-Gaming-Design (Graphit/Neon-Grün, DE/EN), Offline-Betrieb und
+  NSIS-Installern. Keine Gaming-APKs gebaut.
+- **NeroLauncher 2.1.0:** neue Hauptkategorie **GAMING** mit Dashboard (Controller, Systemstatus,
+  letzte Diagnose, Aufnahme, Performance, Spiele, Aktivitäten), sieben Programmkarten und
+  Schnellzugriffen; Update-Center mit 15 Einträgen und Release-Notizen.
+- **Release:** alle acht Installer in `Releases/Windows/`, Prüfsummen in `Releases/SHA256SUMS.txt`,
+  Launcher 2.1.0 im Update-Portal (Vorgänger 2.0.3). Details in
+  `Documentation/NERO-GAMING-RELEASE-MANIFEST.md` und `Documentation/NERO-GAMING-TEST-REPORT.md`.
 
 ## Was ist neu in 2.0.3
 
@@ -63,7 +83,7 @@ Details in `UpdatePortal/README.md`.
 
 ## Schnellstart (Windows)
 
-1. `Releases/Windows/NeroLauncher-Setup-2.0.3.exe` installieren und starten.
+1. `Releases/Windows/NeroLauncher-Setup-2.1.0.exe` installieren und starten.
 2. Beim ersten Start **PC-Erkennung** öffnen und „Scan starten“. Der Schnellscan prüft
    Windows-Installationsinformationen, bekannte Installationsordner, Desktop-/Startmenü-Verknüpfungen
    und den Release-Ordner. Ein erweiterter Laufwerksscan ist optional.
@@ -73,6 +93,9 @@ Details in `UpdatePortal/README.md`.
    installieren und bei Bedarf auf eine frühere Version zurückrollen.
 5. Programme über **Programme** installieren/starten/aktualisieren/reparieren/deinstallieren oder
    direkt auf der Programmseite bedienen.
+6. **GAMING:** Gaming-Programme installieren/starten, das Gaming-Dashboard öffnen und die
+   Schnellzugriffe nutzen. Die Programme schreiben ihren Status lokal nach
+   `%APPDATA%/NeroEcosystem/gaming/state/`; ohne Messung zeigt das Dashboard einen Hinweis.
 
 ## Schnellstart (Android)
 
@@ -98,9 +121,18 @@ NeroEcosystem/
 │  ├─ NeroNotizen/            Notizen 2.0
 │  ├─ NeroSlides/             Präsentationen 2.0
 │  ├─ NeroEdit/               Bildbearbeitung 1.0 (unverändert)
+│  ├─ NeroControl/            Controller-Toolkit 1.0.0
+│  ├─ NeroMonitor/            PC-Performance-Monitoring 1.0.0
+│  ├─ NeroPing/               Netzwerkdiagnose 1.0.0
+│  ├─ NeroInput/              Maus- und Tastaturdiagnose 1.0.0
+│  ├─ NeroGameHub/            Spielebibliothek 1.0.0
+│  ├─ NeroStorage/            Speicheranalyse 1.0.0
+│  ├─ NeroReplay/             Gameplay-Aufnahme und Instant Replay 1.0.0
 ├─ Tools/                     APK-Builder, Icons, gemeinsame Android-Brücke, Manifest (apps.json)
 ├─ Releases/                  Fertige Installer/APKs (2.0.3 + 2.0.0/1.0.0-Bestand; Android 2.0.0) + SHA256SUMS.txt
-├─ Documentation/             Architektur, Installation, Changelog, Testbericht, Funktionsmatrix
+├─ Documentation/             Architektur, Installation, Changelog, Testbericht, Funktionsmatrix,
+│                             NERO-GAMING-{ARCHITECTURE,ROADMAP,FEATURE-MATRIX,TEST-REPORT,
+│                             DEVICE-COMPATIBILITY,RELEASE-MANIFEST}.md
 ├─ Tests/smoke/               Starttests, Launcher-2.0-Smoke, Launcher-Integrationstest
 └─ Backups/                   Quelldatei-Backups von NeroCut 0.3.1 und NeroPrint 1.1.0
 ```
@@ -116,23 +148,34 @@ ursprünglichen Orten. NeroEdit bleibt auf dem Stand 1.0.0.
 
 ## Ehrlicher Status
 
-- **Automatisierte Tests (28.12.2026, Stand 2.0.3):** 425 Vitest-Tests in 31 Dateien (NeroText 65,
-  NeroTabelle 78, NeroNotizen 72, NeroSlides 86, NeroLauncher 57, NeroEdit 67), alle bestanden.
-  Typprüfung für NeroText, NeroTabelle, NeroSlides und NeroLauncher grün.
-- **Builds:** Windows-Installer (NSIS, x64, unsigniert) für Launcher, NeroText, NeroTabelle und
-  NeroSlides in Version 2.0.3 gebaut (NeroNotizen bleibt 2.0.0); SHA-256-Prüfsummen in
-  `Releases/SHA256SUMS.txt`. Android-APKs bleiben unverändert auf 2.0.0 (nicht neu gebaut).
-- **Starttests:** der Launcher-Smoke der installierten 2.0.3 ist bestanden (60/60 Prüfungen,
-  Produktversion 2.0.3.0; PC-Erkennung 8/8, Update-Center, Prüfsummenprüfung). Der
-  End-to-End-Launcher-Test (6 Programme, 98 Prüfungen, 608 s) wurde für 2.0.0 bestanden und für
-  2.0.3 nicht wiederholt; er hat keine Testreste hinterlassen (Ergebnis in
-  `Tests/smoke/launcher-suite-result.json`).
-- **Office-Prüfung:** Open XML SDK 3.1.1 (Office 2019) meldet für fünf neue Proben 0 Fehler;
-  echtes Microsoft Word/Excel/PowerPoint ist nicht installiert und nicht geprüft.
-- **Nicht geprüft:** keine visuelle Sichtprüfung der Oberflächen, Android-APKs nicht auf Gerät/Emulator
-  gestartet, kein Abgleich der DOCX/XLSX/PPTX/ODT-Dateien mit Microsoft Office oder LibreOffice,
-  keine Last-/Performance-Messungen; NeroSwitch-Oberfläche in 2.0.3 nicht durchgeklickt.
-- **Bekannte Grenzen:** kein `.doc`/`.xls`/`.ppt`, kein MP4-Export/ODP, keine OCR-, Audio-/Video- oder
-  Handschrift-Erkennung, keine Synchronisation/Kollaboration, Launcher-Oberfläche nur auf Deutsch,
-  Online-Downloads mit Wiederaufnahme nicht umgesetzt (Updates aus lokalem Release-Ordner).
-  Details: `Documentation/FEATURE-MATRIX.md`, `Documentation/TEST-REPORT.md`.
+- **Automatisierte Tests (28.12.2026, Stand 2.1.0 / Gaming 1.0.0):** 540 Vitest-Tests in 39 Dateien
+  (NeroText 65, NeroTabelle 78, NeroNotizen 72, NeroSlides 86, NeroEdit 67, NeroLauncher 58,
+  NeroControl 20, NeroMonitor 11, NeroPing 22, NeroInput 18, NeroGameHub 14, NeroStorage 13,
+  NeroReplay 16), alle bestanden. Typprüfung aller Gaming-Programme und des Launchers grün.
+- **Builds:** Windows-Installer (NSIS, x64, unsigniert) für alle sieben Gaming-Programme 1.0.0 und
+  NeroLauncher 2.1.0 gebaut; die Office-Installer bleiben 2.0.3 (NeroNotizen 2.0.0, NeroEdit 1.0.0,
+  NeroCut 0.3.1, NeroPrint 1.1.0). SHA-256 in `Releases/SHA256SUMS.txt` (40 Einträge).
+  Android-APKs bleiben unverändert auf 2.0.0; keine Gaming-APKs gebaut.
+- **Starttests/Installation:** Gaming-Apps verpackt und installiert ohne JavaScript-Fehler; Launcher
+  2.1.0 verpackt und installiert mit 81/81 Smoke-Prüfungen (Gaming-Seite mit 7 Programmkarten
+  inkl. RAM-Anzeige, Gaming-IPC, Update-Center 15 Einträge). Alle acht Installer still installiert (Produktversionen
+  1.0.0.0/2.1.0.0); Deinstallation und Neuinstallation von NeroStorage geprüft. Launcher 2.1.0 im
+  Portal Production veröffentlicht und Download geprüft (200, Größe/SHA-256 stimmen).
+- **Gaming-Messwerte auf dem Test-PC:** NeroMonitor (CIM/`nvidia-smi`: CPU 20 %, RAM 66,3 %,
+  RTX 3050 13 %/42 °C; CPU-Temp. nicht verfügbar), NeroPing (127.0.0.1 0,5 ms, 1.1.1.1 17 ms, DNS,
+  TCP), NeroGameHub-Scanner (53 Spiele: Steam 49, Xbox 3, Ubisoft 1).
+- **Nicht geprüft (Gaming):** keine reale Controller-/Maus-/Tastatur-Hardware, keine echte
+  Bildschirm-/Audioaufnahme oder Hotkey-Auslösung, keine echten Laufwerkslöschungen, keine
+  visuelle Sichtprüfung der Oberflächen, kein realer Spielstart/Desktop-Verknüpfung im UI, kein
+  E2E-Launcher-Test für 2.1.0. Die Gaming-Programme sind eigenständig, aber nicht gegen alle
+  Hardware-/Launcher-Varianten getestet. Details: `Documentation/NERO-GAMING-TEST-REPORT.md` und
+  `Documentation/NERO-GAMING-DEVICE-COMPATIBILITY.md`.
+- **Office/Bestand:** Open XML SDK 3.1.1 (Office 2019) meldet für fünf Proben 0 Fehler; echtes
+  Microsoft Word/Excel/PowerPoint ist nicht geprüft. Android-APKs nicht auf Gerät/Emulator
+  gestartet. End-to-End-Launcher-Test (6 Programme, 98 Prüfungen) zuletzt für 2.0.0 bestanden,
+  für 2.1.0 nicht wiederholt.
+- **Bekannte Grenzen:** kein `.doc`/`.xls`/`.ppt`, kein MP4-Export/ODP, keine OCR-/Audio-/
+  Video-Erkennung, keine Synchronisation/Kollaboration, Launcher-Oberfläche nur auf Deutsch;
+  Gaming: kein In-Game-Overlay fremder Spiele, kein erzwungener Hardware-Encoder, keine
+  Hardware-Kalibrierung von Controllern. Details: `Documentation/FEATURE-MATRIX.md`,
+  `Documentation/TEST-REPORT.md`, `Documentation/NERO-GAMING-FEATURE-MATRIX.md`.

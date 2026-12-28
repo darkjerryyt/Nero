@@ -5,6 +5,7 @@ import {
   CheckCircle2,
   Download,
   FolderKanban,
+  Gamepad2,
   HardDrive,
   History,
   Play,
@@ -18,6 +19,7 @@ import {
 import { formatBytes, formatDate, host } from '@nero/platform';
 import type { LauncherCtx } from '../ctx';
 import type { AppStatus } from '../launcher-api';
+import { GAMING_IDS } from '../apps';
 import {
   AppGlyph,
   EmptyState,
@@ -59,6 +61,7 @@ export default function Dashboard({ ctx }: { ctx: LauncherCtx }) {
   const { apps, recents, extras, settings, device, updates, config } = ctx;
   const installed = apps.filter((a) => a.installed || a.runnable);
   const installedCount = installed.length;
+  const gamingCount = installed.filter((a) => GAMING_IDS.includes(a.id)).length;
   const favIds = settings.favorites as string[];
   const favoriteApps = apps.filter((a) => favIds.includes(a.id));
   const pendingUpdates = updates?.pendingUpdates ?? 0;
@@ -86,8 +89,8 @@ export default function Dashboard({ ctx }: { ctx: LauncherCtx }) {
             {settings.userName ? `, ${settings.userName}` : ''}.
           </h1>
           <p className="hero-lead">
-            Deine Suite für Dokumente, Tabellen, Notizen, Präsentationen, Bildbearbeitung, Videoschnitt und 3D-Druck – lokal,
-            offline und miteinander verbunden.
+            Deine Suite für Dokumente, Tabellen, Notizen, Präsentationen, Bildbearbeitung, Videoschnitt, 3D-Druck und Gaming –
+            lokal, offline und miteinander verbunden.
           </p>
           <div className="hero-date">{today}</div>
           <div className="hero-chips">
@@ -144,6 +147,12 @@ export default function Dashboard({ ctx }: { ctx: LauncherCtx }) {
           hint={`${extras.length} eigene Starts verwaltet`}
           onClick={ctx.openAddExtra}
           disabled={!ctx.status || !host.isDesktop}
+        />
+        <QuickAction
+          icon={<Gamepad2 size={19} />}
+          label="Gaming Suite"
+          hint={`${gamingCount} von 7 Gaming-Programmen verfügbar`}
+          onClick={() => ctx.navigate('gaming')}
         />
       </section>
 

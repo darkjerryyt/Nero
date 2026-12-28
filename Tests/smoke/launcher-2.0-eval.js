@@ -21,6 +21,27 @@
     chk('ui: Kommandosuche vorhanden', !!document.querySelector('.topbar-search'));
     out.title = document.title;
 
+    /* ---------- Gaming-Suite (Launcher 2.1.0) ---------- */
+    const gamingNav = Array.from(document.querySelectorAll('.sidebar button')).find((b) => /Gaming Suite/i.test(b.textContent || ''));
+    chk('ui: GAMING-Kategorie in Sidebar', !!gamingNav);
+    if (gamingNav) {
+      gamingNav.click();
+      await sleep(900);
+      chk('gaming: Seite gerendert', !!document.querySelector('.gaming-page'));
+      chk('gaming: 7 Programmkarten', document.querySelectorAll('.gp-program-card').length === 7, document.querySelectorAll('.gp-program-card').length);
+      chk('gaming: Systemstatus zeigt RAM aus Geräteinfo', /RAM\s+\d+([.,]\d+)?\s*(B|KB|MB|GB|TB)/.test(document.body.innerText || ''), (document.body.innerText || '').slice(0, 200));
+      const stateRes = await invoke('nero:gaming:states');
+      chk('gaming: States IPC liefert Objekt', !!(stateRes && typeof stateRes === 'object' && stateRes.states && typeof stateRes.states === 'object'), stateRes && Object.keys(stateRes));
+      const devRes = await invoke('nero:gaming:devices', { classes: ['HIDClass'] });
+      chk('gaming: Geräte IPC liefert Liste', Array.isArray(devRes), devRes && typeof devRes);
+      const infoRes = await invoke('nero:gaming:info');
+      chk('gaming: Info IPC (Launcher)', !!(infoRes && infoRes.appId === 'nerolauncher' && infoRes.version === '2.1.0'), infoRes);
+      out.gaming = { programCards: document.querySelectorAll('.gp-program-card').length, deviceCount: Array.isArray(devRes) ? devRes.length : null };
+      const homeBtn = Array.from(document.querySelectorAll('.sidebar button')).find((b) => /Dashboard/i.test(b.textContent || ''));
+      if (homeBtn) homeBtn.click();
+      await sleep(500);
+    }
+
     /* ---------- Einstellungen ---------- */
     const s0 = await invoke('nero:launcher:settings-get');
     const initial = s0 && s0.settings;
@@ -115,7 +136,7 @@
         unconfirmed: res.unconfirmed.length,
       };
       const ids = res.apps.map((a) => a.appId);
-      for (const id of ['nerolauncher', 'nerotext', 'nerotabelle', 'neronotizen', 'neroslides', 'neroedit', 'nerocut', 'neroprint']) {
+      for (const id of ['nerolauncher', 'nerotext', 'nerotabelle', 'neronotizen', 'neroslides', 'neroedit', 'nerocut', 'neroprint', 'nerocontrol', 'neromonitor', 'neroping', 'neroinput', 'nerogamehub', 'nerostorage', 'neroreplay']) {
         chk(`discovery: Eintrag ${id}`, ids.includes(id), ids);
       }
       chk('discovery: Summary konsistent', res.summary && res.summary.projects === res.projects.count, res.summary);
@@ -125,7 +146,7 @@
       chk('discovery: kein Fehler', !last.error, last.error);
       chk('discovery: nicht bestätigte Funde getrennt', Array.isArray(res.unconfirmed) && Array.isArray(res.unknown));
       const launchPkg = res.packages.filter((p) => p.appId === 'nerolauncher');
-      chk('discovery: Launcher-Installer im Release-Ordner gefunden', launchPkg.some((p) => /2\.0\.3/.test(String(p.version))), launchPkg);
+      chk('discovery: Launcher-Installer im Release-Ordner gefunden', launchPkg.some((p) => /2\.1\.0/.test(String(p.version))), launchPkg);
       const textPkg = res.packages.filter((p) => p.appId === 'nerotext');
       chk('discovery: NeroText-Installer im Release-Ordner gefunden', textPkg.some((p) => String(p.version) === '2.0.3'), textPkg);
       const textEntry = res.apps.find((a) => a.appId === 'nerotext');
@@ -166,9 +187,18 @@
     if (uc && uc.ok) {
       chk('update-center: Release-Ordner gefunden', uc.releaseDirExists === true, uc.releaseDir);
       chk('update-center: Prüfsummen verfügbar', uc.checksumsAvailable === true);
-      chk('update-center: 8 Einträge (Launcher + 7 Programme)', uc.apps.length === 8, uc.apps.length);
+      chk('update-center: 15 Einträge (Launcher + 7 Office + 7 Gaming)', uc.apps.length === 15, uc.apps.length);
       const self = uc.apps.find((a) => a.appId === 'nerolauncher');
-      chk('update-center: Launcher-Eintrag mit Selbstupdate', !!(self && self.selfUpdate === true && self.latestVersion === '2.0.3'), self);
+      chk('update-center: Launcher-Eintrag mit Selbstupdate', !!(self && self.selfUpdate === true && self.latestVersion === '2.1.0'), self);
+      const expectedGamingVersions = { nerocontrol: '1.0.0', neromonitor: '1.0.0', neroping: '1.0.0', neroinput: '1.0.0', nerogamehub: '1.0.0', nerostorage: '1.0.0', neroreplay: '1.0.0' };
+      for (const [id, expectedVersion] of Object.entries(expectedGamingVersions)) {
+        const a = uc.apps.find((x) => x.appId === id);
+        chk(
+          `update-center: ${id} ${expectedVersion} + Installer + Prüfsumme`,
+          !!(a && a.latestVersion === expectedVersion && a.installerFile && a.installerFile.includes(`-${expectedVersion}.exe`) && a.checksumAvailable === true),
+          a && { latest: a.latestVersion, file: a.installerFile, checksum: a.checksumAvailable },
+        );
+      }
       const expectedOfficeVersions = { nerotext: '2.0.3', nerotabelle: '2.0.3', neronotizen: '2.0.0', neroslides: '2.0.3' };
       for (const [id, expectedVersion] of Object.entries(expectedOfficeVersions)) {
         const a = uc.apps.find((x) => x.appId === id);
@@ -208,7 +238,7 @@
       chk('update-check: keine Auto-Installation bei force', !!(check && check.updated.length === 0), check && check.updated);
 
       const selfUp = await invoke('nero:launcher:run-self-update');
-      chk('run-self-update: 2.0.3 ist aktuell (kein Installer geöffnet)', !!(selfUp && selfUp.ok && selfUp.upToDate === true), selfUp);
+      chk('run-self-update: 2.1.0 ist aktuell (kein Installer geöffnet)', !!(selfUp && selfUp.ok && selfUp.upToDate === true), selfUp);
 
       const textApp = uc.apps.find((a) => a.appId === 'nerotext');
       if (textApp && !textApp.installed) {

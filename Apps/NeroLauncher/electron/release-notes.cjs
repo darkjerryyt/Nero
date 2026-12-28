@@ -4,6 +4,17 @@
 module.exports = {
   nerolauncher: [
     {
+      version: '2.1.0',
+      date: 'Dezember 2026',
+      title: 'Nero Launcher 2.1.0 – NERO GAMING SUITE integriert',
+      notes: [
+        'Neue Hauptkategorie GAMING mit Dashboard und sieben Programmen: NeroControl, NeroMonitor, NeroPing, NeroInput, NeroGameHub, NeroStorage und NeroReplay (jeweils 1.0.0).',
+        'Gaming-Dashboard zeigt echten Status aus den Apps: verbundene Gamepads/PnP-Geräte, Systemstatus, letzte Diagnose, laufende Aufnahme, Monitoring, Ping und installierte Spiele; ohne Messung erscheint ein ehrlicher Hinweis.',
+        'Programmkarten mit Icon, Beschreibung, Installationsstatus, Version, Start, Update-Status und Verwaltung (Installieren, Aktualisieren, Reparieren, Deinstallieren, Backup, Fehlerprotokolle, Versionshistorie).',
+        'Bestehende Funktionen (Office-Programme, NeroSwitch, PC-Erkennung, Update-Center, Cloud-Updates, Rollback, Backup) bleiben unverändert; Update-Center enthält Versionhinweise für 2.1.0 und alle Gaming-Apps 1.0.0.',
+      ],
+    },
+    {
       version: '2.0.3',
       date: 'Dezember 2026',
       title: 'Nero Launcher 2.0.3 – Office-Kompatibilität: DOCX, XLSX und PPTX erweitert',
@@ -183,6 +194,90 @@ module.exports = {
       date: 'Bestand',
       title: 'NeroPrint 1.1.0',
       notes: ['Bestehendes Foto-zu-3D-Programm, unverändert in das Ökosystem integriert.'],
+    },
+  ],
+  nerocontrol: [
+    {
+      version: '1.0.0',
+      date: 'Dezember 2026',
+      title: 'NeroControl 1.0 – Controller-Toolkit',
+      notes: [
+        'Controller-Erkennung über Gamepad-API und Windows-PnP, Drift-Diagnose mit nachvollziehbarem Rechenweg und wählbarer Testdauer, Software-Kalibrierung mit Vorher/Nachher-Vergleich.',
+        'Button-, Trigger-, Vibrations- und Software-Latenztest, Profile (FPS, Racing, Plattform, Simulation, Fighting, Allgemein, eigene) mit Import/Export und Spielzuordnung per Prozesserkennung.',
+        'Simulationsmodus ist deutlich gekennzeichnet; Gyroskop/Firmware werden nur angezeigt, wenn das Gerät sie tatsächlich liefert. Reale Hardwaretests mit verschiedenen Controllern stehen aus.',
+      ],
+    },
+  ],
+  neromonitor: [
+    {
+      version: '1.0.0',
+      date: 'Dezember 2026',
+      title: 'NeroMonitor 1.0 – PC-Performance-Monitoring',
+      notes: [
+        'Live-Monitoring von CPU, GPU, RAM, VRAM, Temperaturen, Takten und Prozessen über Windows-CIM und nvidia-smi; nicht verfügbare Sensoren werden als nicht verfügbar angezeigt.',
+        'FPS/Frametime nur für das eigene Darstellungsfenster (keine Injektion in Spiele), 1%-/0,1%-Low-Werte, Verlaufsdiagramme, Sessions, Benchmark-Modus, CSV-Export und Schwellwertwarnungen.',
+        'Konfigurierbares Overlay-Fenster mit Hotkeys; echte Spiel-Overlay-Erfassung externer Spiele wird nicht unterstützt.',
+      ],
+    },
+  ],
+  neroping: [
+    {
+      version: '1.0.0',
+      date: 'Dezember 2026',
+      title: 'NeroPing 1.0 – Netzwerkdiagnose',
+      notes: [
+        'Live-Ping, Jitter, Paketverlust, Min/Max/Durchschnitt und Verlaufsgrafik über Windows ping.exe mit deutschem und englischem Parser.',
+        'DNS-, TCP- und Verbindungstests, Adapter- und WLAN-Informationen, Serververgleich, Spielprofile, Verlaufsdoku und Export.',
+        'Das Programm erkennt Probleme und zeigt nachvollziehbare Hinweise; es verspricht keine Ping-Verbesserung und verändert keine Netzwerkeinstellungen.',
+      ],
+    },
+  ],
+  neroinput: [
+    {
+      version: '1.0.0',
+      date: 'Dezember 2026',
+      title: 'NeroInput 1.0 – Maus- und Tastaturdiagnose',
+      notes: [
+        'Interaktive Tastaturansicht, Einzeltasten- und Gleichzeitigtest, Ghosting- und Aussetzererkennung, Reaktionszeitmessung mit dokumentierter Methodik.',
+        'Maus-Klick-, Doppelklick-, Rad-, Seitentasten-, Polling- und Bewegungsanalyse, Geräteübersicht, Profile, Testberichte und Gerätevergleich.',
+        'Simulationsmodus ist deutlich gekennzeichnet; keine Makros und keine Anti-Cheat-Umgehung. Reale Tests mit verschiedener Maus-/Tastatur-Hardware stehen aus.',
+      ],
+    },
+  ],
+  nerogamehub: [
+    {
+      version: '1.0.0',
+      date: 'Dezember 2026',
+      title: 'NeroGameHub 1.0 – Spielebibliothek',
+      notes: [
+        'Read-only-Erkennung installierter Spiele aus Steam-, Epic-, GOG-, Ubisoft-, EA-, Xbox-, Battle.net- und Riot-Quellen sowie manuelle Spiele; Quellenübersicht zeigt gefundene und fehlende Launcher.',
+        'Spielkarten mit Cover(-Import), Plattform, Installationsstatus, Pfad, Größe, Favoriten, Kategorien/Tags, Suche, Filter, Sortierung, Notizen, Startparametern und eigenem Cover.',
+        'Spielstart, Installationsordner, Desktop-Verknüpfung, Spielzeit-Erfassung per Prozessabfrage und Start von NeroControl/NeroMonitor/NeroPing/NeroReplay; keine Spiele werden ohne Bestätigung verändert, verschoben oder gelöscht.',
+      ],
+    },
+  ],
+  nerostorage: [
+    {
+      version: '1.0.0',
+      date: 'Dezember 2026',
+      title: 'NeroStorage 1.0 – Speicheranalyse',
+      notes: [
+        'Laufwerksübersicht, Ordner- und Dateigrößenanalyse mit Fortschritt und Abbruch, Klassifizierung in große Dateien, Caches, Temp-, Download- und Installationsreste, Filter und Berichte.',
+        'Geschützte Pfade (Spielstände, Konfigurationen, Systemordner) sind von der Bereinigungsvorschau ausgeschlossen; jede Löschung erfordert Vorschau und Bestätigung und nutzt den Papierkorb.',
+        'Reale Laufwerkslöschungen und Papierkorb-Wiederherstellung wurden nicht im UI getestet.',
+      ],
+    },
+  ],
+  neroreplay: [
+    {
+      version: '1.0.0',
+      date: 'Dezember 2026',
+      title: 'NeroReplay 1.0 – Gameplay-Aufnahme und Instant Replay',
+      notes: [
+        'Bildschirm-/Fenster-/Spielaufnahme über getDisplayMedia und MediaRecorder (WebM) mit Mikrofon- und Systemaudio-Mix, Screenshot und konfigurierbarem Instant-Replay-Puffer.',
+        'Clip-Verwaltung mit Vorschau, Timeline, Trimmen, Screenshots, Umbenennen, Tags, Favoriten, Export und Papierkorb; Hotkeys und Spielprofile.',
+        'Aufnahme startet nur sichtbar durch den Benutzer (keine heimliche Aufnahme). Echte Aufnahmequalität, Hotkeys, Trimmen und Hardware-Encoder wurden nicht interaktiv geprüft.',
+      ],
     },
   ],
 };

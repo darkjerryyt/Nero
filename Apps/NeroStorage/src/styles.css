@@ -1,0 +1,194 @@
+/* NeroStorage – app-spezifische Darstellung; Basis aus @nero/gaming/theme.css */
+
+.nr-mt {
+  margin-top: 12px;
+}
+.nr-grow {
+  flex: 1;
+  min-width: 220px;
+}
+.nr-spin {
+  animation: nr-spin 0.9s linear infinite;
+}
+@keyframes nr-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.nr-notice-close {
+  margin-left: auto;
+  flex: none;
+}
+.g-notice > span {
+  flex: 1;
+  min-width: 0;
+}
+.nr-drive-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 14px;
+}
+.nr-drive-card {
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.nr-drive-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.nr-drive-head h2 {
+  margin: 0 0 2px;
+  font-size: 16px;
+  font-weight: 700;
+}
+.nr-drive-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 11px;
+  display: grid;
+  place-items: center;
+  color: var(--g-accent);
+  background: var(--g-accent-soft);
+  border: 1px solid var(--g-accent-line);
+  flex: none;
+}
+.nr-drive-used {
+  font-size: 13px;
+}
+.nr-drive-used strong {
+  font-size: 21px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+.nr-drive-foot {
+  gap: 8px;
+}
+.nr-root-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.nr-option-strip {
+  display: flex;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--g-border);
+  font-size: 11.5px;
+  color: var(--g-muted);
+}
+.nr-option-strip span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.nr-progress {
+  position: relative;
+  height: 7px;
+  border-radius: 99px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.08);
+}
+.nr-progress span {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 35%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, transparent, #00ff00, transparent);
+  animation: nr-slide 1.2s ease-in-out infinite;
+}
+@keyframes nr-slide {
+  0% {
+    left: -35%;
+  }
+  100% {
+    left: 100%;
+  }
+}
+.nr-folder-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.nr-folder-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.nr-folder-name {
+  font-weight: 600;
+  font-size: 12.5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+.nr-table-scroll {
+  max-height: 360px;
+  overflow: auto;
+}
+.nr-preview-table {
+  max-height: 300px;
+}
+.nr-table-note {
+  padding: 8px 10px;
+}
+.nr-path {
+  font-family: var(--mono);
+  font-size: 11.5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 520px;
+  user-select: text;
+}
+.nr-filter-row {
+  margin-bottom: 10px;
+}
+.nr-search {
+  position: relative;
+  flex: 1;
+  min-width: 190px;
+  max-width: 320px;
+  display: flex;
+  align-items: center;
+}
+.nr-search svg {
+  position: absolute;
+  left: 9px;
+  color: var(--g-muted);
+  pointer-events: none;
+}
+.nr-search .g-input {
+  padding-left: 28px;
+}
+.nr-filter-sum {
+  margin-left: auto;
+  white-space: nowrap;
+}
+.nr-selected-row td {
+  background: rgba(0, 255, 0, 0.055) !important;
+}
+.nr-cand-table table {
+  min-width: 880px;
+}
+#root input[type='checkbox'] {
+  accent-color: #00ff00;
+  width: 14px;
+  height: 14px;
+  cursor: pointer;
+}
+@media (max-width: 860px) {
+  .nr-filter-sum {
+    margin-left: 0;
+  }
+  .nr-path {
+    max-width: 220px;
+  }
+}

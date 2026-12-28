@@ -13,6 +13,8 @@ export default defineConfig({
     alias: [
       { find: '@nero/platform/theme.css', replacement: path.join(sharedDir, 'theme.css') },
       { find: '@nero/platform', replacement: path.join(sharedDir, 'index.ts') },
+      { find: '@nero/gaming/theme.css', replacement: path.join(sharedDir, 'gaming/theme.css') },
+      { find: '@nero/gaming', replacement: path.join(sharedDir, 'gaming/index.ts') },
       { find: 'fflate', replacement: path.join(rootDir, 'node_modules/fflate/esm/browser.js') },
     ],
   },

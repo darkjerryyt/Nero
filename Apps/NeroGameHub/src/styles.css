@@ -1,0 +1,390 @@
+/* NeroGameHub – app-spezifische Darstellung (Basis: @nero/gaming/theme.css) */
+
+.gh-spin {
+  animation: gh-spin 0.9s linear infinite;
+}
+@keyframes gh-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.gh-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(232px, 1fr));
+  gap: 14px;
+}
+
+.gh-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  background: linear-gradient(180deg, var(--g-surface-2), var(--g-surface));
+  border: 1px solid var(--g-border);
+  border-radius: 14px;
+  overflow: hidden;
+  box-shadow: 0 16px 34px rgba(0, 0, 0, 0.24);
+  transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+  min-width: 0;
+}
+.gh-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(0, 255, 0, 0.35);
+  box-shadow: 0 20px 42px rgba(0, 0, 0, 0.36), 0 0 0 1px rgba(0, 255, 0, 0.12);
+}
+.gh-card.running {
+  border-color: rgba(0, 255, 0, 0.55);
+  box-shadow: 0 0 0 1px rgba(0, 255, 0, 0.28), 0 0 28px rgba(0, 255, 0, 0.12);
+}
+.gh-card-open {
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  width: 100%;
+}
+
+.gh-cover {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  background: #0b1010;
+  flex: none;
+}
+.gh-cover.large {
+  border-radius: 12px;
+  border: 1px solid var(--g-border);
+}
+.gh-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.gh-cover.generated {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background:
+    radial-gradient(120% 120% at 85% 0%, color-mix(in srgb, var(--cover-accent) 32%, transparent), transparent 55%),
+    linear-gradient(135deg, #141d1c 0%, #0a0f0f 55%, #070a0a 100%);
+}
+.gh-cover-grid {
+  position: absolute;
+  inset: 0;
+  background-image: linear-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
+  background-size: 22px 22px;
+  mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.9), transparent 90%);
+}
+.gh-cover-initials {
+  position: relative;
+  font-size: 44px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: color-mix(in srgb, var(--cover-accent) 72%, white 28%);
+  text-shadow: 0 4px 26px rgba(0, 0, 0, 0.55);
+}
+.gh-cover-platform {
+  position: absolute;
+  left: 10px;
+  bottom: 9px;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  color: rgba(255, 255, 255, 0.62);
+  background: rgba(0, 0, 0, 0.38);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  padding: 2px 6px;
+  border-radius: 5px;
+  backdrop-filter: blur(4px);
+}
+
+.gh-card-body {
+  padding: 11px 12px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+}
+.gh-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.gh-card-body h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 680;
+  line-height: 1.3;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gh-card-meta {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 11px;
+  color: var(--g-muted);
+}
+.gh-card-meta span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+.gh-card-status {
+  font-size: 11px;
+  font-weight: 600;
+  min-height: 16px;
+}
+.gh-status-ready {
+  color: var(--g-ok);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.gh-status-missing {
+  color: var(--g-warn);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.gh-card-actions {
+  display: flex;
+  gap: 6px;
+  padding: 0 12px 12px;
+  margin-top: auto;
+}
+.gh-card-actions .g-btn.primary {
+  flex: 1;
+}
+.gh-star.is-fav,
+.gh-detail .is-fav {
+  color: var(--g-warn);
+  border-color: rgba(255, 176, 32, 0.4);
+}
+
+.gh-platform {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--g-text);
+  border: 1px solid color-mix(in srgb, var(--platform-color) 45%, transparent);
+  background: color-mix(in srgb, var(--platform-color) 12%, transparent);
+  white-space: nowrap;
+}
+.gh-platform-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--platform-color);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--platform-color) 60%, transparent);
+}
+
+.gh-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
+}
+.gh-search {
+  position: relative;
+  flex: 1;
+  min-width: 220px;
+}
+.gh-search svg {
+  position: absolute;
+  left: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--g-muted);
+  pointer-events: none;
+}
+.gh-search .g-input {
+  padding-left: 31px;
+}
+.gh-filter-field {
+  min-width: 140px;
+  flex: 0 1 170px;
+}
+.gh-filter-summary {
+  margin-top: 9px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.gh-source-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.gh-source-row {
+  display: grid;
+  grid-template-columns: 10px 140px 112px 70px 1fr;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 11px;
+  border-radius: 9px;
+  border: 1px solid var(--g-border);
+  background: rgba(255, 255, 255, 0.018);
+  font-size: 12px;
+}
+.gh-source-row strong {
+  font-size: 12.5px;
+}
+.gh-source-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.16);
+}
+.gh-source-dot.on {
+  background: var(--g-accent);
+  box-shadow: 0 0 10px rgba(0, 255, 0, 0.55);
+}
+.gh-source-count {
+  font-variant-numeric: tabular-nums;
+  color: var(--g-muted);
+  font-size: 11.5px;
+}
+.gh-source-note {
+  min-width: 0;
+  line-height: 1.35;
+}
+
+.gh-info-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 10px;
+}
+.gh-info-grid > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 9px 11px;
+  border: 1px solid var(--g-border);
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.018);
+  font-size: 12px;
+}
+.gh-info-grid span {
+  color: var(--g-muted);
+  font-size: 11px;
+}
+
+.gh-toggle-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--g-border);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.018);
+  cursor: pointer;
+}
+.gh-toggle-row input {
+  accent-color: var(--g-accent);
+  margin-top: 2px;
+  width: 16px;
+  height: 16px;
+}
+.gh-toggle-row span {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 12.5px;
+}
+.gh-toggle-row small {
+  line-height: 1.45;
+}
+
+.gh-detail {
+  display: grid;
+  grid-template-columns: 230px minmax(0, 1fr);
+  gap: 16px;
+}
+.gh-detail-cover {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.gh-detail-main {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.gh-suite {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding-top: 12px;
+  border-top: 1px solid var(--g-border);
+}
+.gh-suite-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.gh-toast {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 90;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: min(520px, calc(100vw - 40px));
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--g-border-strong);
+  background: var(--g-surface-2);
+  color: var(--g-text);
+  font-size: 12.5px;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.48);
+}
+.gh-toast.ok {
+  border-color: rgba(46, 229, 138, 0.38);
+}
+.gh-toast.ok svg {
+  color: var(--g-ok);
+}
+.gh-toast.err {
+  border-color: rgba(255, 93, 93, 0.45);
+}
+.gh-toast.err svg,
+.gh-toast.warn svg {
+  color: var(--g-warn);
+}
+.gh-toast.err svg {
+  color: var(--g-err);
+}
+
+@media (max-width: 760px) {
+  .gh-detail {
+    grid-template-columns: 1fr;
+  }
+  .gh-source-row {
+    grid-template-columns: 10px 1fr;
+  }
+  .gh-source-count,
+  .gh-source-note {
+    grid-column: 2;
+  }
+}

@@ -33,7 +33,9 @@ createNeroApp({
   docsFolder: 'NeroEcosystem',
   windowOptions: { width: 1400, height: 920, minWidth: 1040, minHeight: 700 },
   extensions: [],
-  setup: ({ ipcMain, app, dialog, shell, dataDir, docsDir }) => {
+  setup: (ctx) => {
+    const { ipcMain, app, dialog, shell, dataDir, docsDir } = ctx;
+    require('./gaming-core.cjs').registerGamingCore(ctx, { appId: 'nerolauncher', productName: 'NeroLauncher' });
     const configFile = () => path.join(dataDir(), 'launcher.json');
     const docsRoot = () => path.join(app.getPath('documents'), 'NeroEcosystem');
     const backupDir = () => path.join(docsRoot(), 'Backups');

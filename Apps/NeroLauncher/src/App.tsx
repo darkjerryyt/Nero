@@ -44,7 +44,7 @@ import {
   type NeroSettings,
   type RecentEntry,
 } from '@nero/platform';
-import { APPS, APP_BY_ID } from './apps';
+import { APPS, APP_BY_ID, GAMING_IDS } from './apps';
 import type { LauncherCtx, OpAction, PageId, ToastKind } from './ctx';
 import ScanExtrasDialog from './components/ScanExtrasDialog';
 import { knownKeys, preselect, scanKey, type ScanExtrasState } from './scan-extras-state';
@@ -109,6 +109,7 @@ const PALETTE_PAGES: { id: PageId; label: string; hint: string }[] = [
   { id: 'apps', label: 'Programme', hint: 'Installieren, starten, reparieren, deinstallieren' },
   { id: 'discovery', label: 'PC-Erkennung', hint: 'Vorhandene Nero-Programme und Projekte finden' },
   { id: 'updates', label: 'Update-Center', hint: 'Updates, Prüfsummen, Rollback, Verlauf' },
+  { id: 'gaming', label: 'Gaming Suite', hint: 'GAMING: NeroControl, NeroMonitor, NeroPing, NeroInput, NeroGameHub, NeroStorage, NeroReplay' },
   { id: 'switch', label: 'NeroSwitch', hint: 'Dateien umwandeln: Nero-Dateien als DOCX/XLSX/PPTX, Dokumente, Tabellen, Bilder' },
   { id: 'projects', label: 'Projekte', hint: 'Zuletzt verwendete Projekte und Dateisuche' },
   { id: 'extras', label: 'Spiele & Programme', hint: 'Eigene Starts verwalten' },
@@ -142,11 +143,13 @@ function Splash({ leaving, onDismiss }: { leaving: boolean; onDismiss: () => voi
         <div className="splash-bar">
           <span />
         </div>
-        <div className="splash-version">Launcher 2.0.3 · lokal · Cloud-Updates optional</div>
+        <div className="splash-version">Launcher 2.1.0 · lokal · Cloud-Updates optional</div>
       </div>
     </div>
   );
 }
+
+import { GamingPage } from './pages/GamingPage';
 
 export default function App() {
   const [page, setPage] = useState<PageId>('home');
@@ -939,10 +942,11 @@ export default function App() {
   /* ------------------------- Sidebar & Topbar ------------------------- */
 
   const installedCount = apps.filter((a) => a.installed || a.runnable).length;
+  const gamingInstalledCount = apps.filter((a) => GAMING_IDS.includes(a.id) && (a.installed || a.runnable)).length;
   const pendingUpdates = updates?.pendingUpdates ?? 0;
   const platformLabel = host.isDesktop ? 'Windows' : host.isAndroid ? 'Android' : 'Web-Vorschau';
   const initials = (settings.userName.trim().charAt(0) || 'N').toUpperCase();
-  const launcherVersion = apps.find((a) => a.id === 'nerolauncher')?.version || '2.0.3';
+  const launcherVersion = apps.find((a) => a.id === 'nerolauncher')?.version || '2.1.0';
 
   const navGroups: { title: string; items: { id: PageId; label: string; icon: React.ReactNode; badge?: string | number; accent?: boolean }[] }[] = [
     {
@@ -960,6 +964,10 @@ export default function App() {
         { id: 'extras', label: 'Spiele & Programme', icon: NAV_META.extras.icon, badge: extras.length || undefined },
         { id: 'backup', label: 'Backup', icon: NAV_META.backup.icon },
       ],
+    },
+    {
+      title: 'GAMING',
+      items: [{ id: 'gaming', label: 'Gaming Suite', icon: NAV_META.gaming.icon, badge: gamingInstalledCount || undefined }],
     },
     {
       title: 'System',
@@ -985,6 +993,8 @@ export default function App() {
         return <ProjectsPage ctx={ctx} />;
       case 'extras':
         return <ExtrasPage ctx={ctx} />;
+      case 'gaming':
+        return <GamingPage ctx={ctx} />;
       case 'backup':
         return <BackupPage ctx={ctx} />;
       case 'settings':

@@ -1,5 +1,16 @@
 # Testbericht – NERO ECOSYSTEM 2.0.0 (27.12.2026)
 
+> **Nachtrag NERO GAMING SUITE 1.0.0 / Launcher 2.1.0 (28.12.2026):** 540 Tests in 39 Dateien
+> bestanden (114 neue Gaming-Tests, 1 neuer Launcher-Test; Details unten im Abschnitt 2.0.3 bleiben
+> historisch). Alle acht Installer gebaut; alle sieben Gaming-Apps verpackt und installiert ohne
+> JavaScript-Fehler; Launcher 2.1.0 verpackt und installiert 81/81 Smoke-Prüfungen (Gaming-Seite,
+> 7 Programmkarten inkl. RAM-Anzeige, Update-Center 15 Einträge). Installation aller acht Installer und
+> Deinstallation/Neuinstallation von NeroStorage geprüft; Launcher 2.1.0 im Portal Production
+> veröffentlicht (Download 200, Größe/SHA-256 stimmen). Nicht geprüft: reale Controller-/Maus-/
+> Tastatur-Hardware, echte Aufnahmen/Hotkeys/Trim, echte Laufwerkslöschungen, visuelle
+> Sichtprüfung, realer Spielstart, E2E-Launcher-Test für 2.1.0. Vollständiger Bericht:
+> `Documentation/NERO-GAMING-TEST-REPORT.md`.
+
 Dieser Bericht trennt klar zwischen **automatisiert geprüft**, **gebaut**, **nicht geprüft** und
 **bekannten Einschränkungen**. Alle Befehle liefen auf dem Entwicklungsrechner (Windows, Node
 26.13.1, npm 11.20.0, Java 25, Android SDK 35). Der Bericht ersetzt den 1.0-Bericht; die

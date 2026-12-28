@@ -46,6 +46,7 @@ const releaseNotes = require('../electron/release-notes.cjs') as Record<string, 
 const toolsApps = require('../../../Tools/apps.json') as {
   apps: { id: string; version: string; androidVersion: string; versionCode: number; apk: string }[];
   existing: { id: string; version: string; androidVersion: string; winExe: string; apk: string }[];
+  gaming: { id: string; version: string; androidVersion: string; apk?: string }[];
 };
 
 describe('Discovery-Hilfsfunktionen', () => {
@@ -365,11 +366,11 @@ describe('Versionsstände 2.0', () => {
         expect(ex.androidVersion, app.id).toBe(app.androidVersion);
         expect(ex.apk, app.id).toBe(app.apk);
       } else {
-        const entry = toolsApps.apps.find((e) => e.id === app.id)!;
+        const entry = toolsApps.apps.find((e) => e.id === app.id) ?? toolsApps.gaming.find((e) => e.id === app.id)!;
         expect(entry, app.id).toBeTruthy();
         expect(entry.version, app.id).toBe(app.version);
         expect(entry.androidVersion, app.id).toBe(app.androidVersion);
-        expect(entry.apk, app.id).toBe(app.apk);
+        if (entry.apk !== undefined) expect(entry.apk, app.id).toBe(app.apk);
       }
     }
   });

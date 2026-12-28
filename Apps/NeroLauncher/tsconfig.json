@@ -19,6 +19,8 @@
     "paths": {
       "@nero/platform": ["../../Shared/src/index.ts"],
       "@nero/platform/theme.css": ["../../Shared/src/theme.css"],
+      "@nero/gaming": ["../../Shared/src/gaming/index.ts"],
+      "@nero/gaming/theme.css": ["../../Shared/src/gaming/theme.css"],
       "fflate": ["./node_modules/fflate"]
     },
     "types": ["vite/client"]

@@ -182,6 +182,72 @@ function renderIcon(size, motif) {
         const base = covLine(sdSegment(u, v, 0.37, 0.72, 0.63, 0.72));
         const c = Math.max(c1, stand, base);
         if (c > 0) over(x, y, accent[0], accent[1], accent[2], c);
+      } else if (motif === 'control') {
+        // Analogstick: Ring, Mittelpunkt und Achsenkreuz
+        const ring = clamp01(0.5 - (Math.abs(Math.hypot(u - 0.5, v - 0.5) - 0.19) - thick * 0.5) / aa);
+        const dot = clamp01(0.5 - (Math.hypot(u - 0.5, v - 0.5) - 0.055) / aa);
+        const ax = covLine(sdSegment(u, v, 0.31, 0.5, 0.69, 0.5)) * 0.35;
+        const ay = covLine(sdSegment(u, v, 0.5, 0.31, 0.5, 0.69)) * 0.35;
+        const c = Math.max(ring, dot, ax, ay);
+        if (c > 0) over(x, y, accent[0], accent[1], accent[2], c);
+      } else if (motif === 'monitor') {
+        // Bildschirm mit Messkurve
+        const outerD = sdRoundRect(u, v, 0.5, 0.5, 0.225, 0.17, 0.035);
+        const frame = clamp01(0.5 - (Math.abs(outerD) - thick * 0.5) / aa);
+        const wave = Math.max(
+          covLine(sdSegment(u, v, 0.29, 0.52, 0.4, 0.52)),
+          covLine(sdSegment(u, v, 0.4, 0.52, 0.45, 0.37)),
+          covLine(sdSegment(u, v, 0.45, 0.37, 0.53, 0.64)),
+          covLine(sdSegment(u, v, 0.53, 0.64, 0.59, 0.45)),
+          covLine(sdSegment(u, v, 0.59, 0.45, 0.71, 0.45)),
+        );
+        const c = Math.max(frame, wave);
+        if (c > 0) over(x, y, accent[0], accent[1], accent[2], c);
+      } else if (motif === 'ping') {
+        // Drei verbundene Netzknoten
+        const l1 = covLine(sdSegment(u, v, 0.33, 0.35, 0.5, 0.52));
+        const l2 = covLine(sdSegment(u, v, 0.5, 0.52, 0.67, 0.35));
+        const l3 = covLine(sdSegment(u, v, 0.5, 0.52, 0.5, 0.68));
+        const n1 = clamp01(0.5 - (Math.hypot(u - 0.33, v - 0.35) - 0.055) / aa);
+        const n2 = clamp01(0.5 - (Math.hypot(u - 0.67, v - 0.35) - 0.055) / aa);
+        const n3 = clamp01(0.5 - (Math.hypot(u - 0.5, v - 0.52) - 0.055) / aa);
+        const n4 = clamp01(0.5 - (Math.hypot(u - 0.5, v - 0.68) - 0.055) / aa);
+        const c = Math.max(l1, l2, l3, n1, n2, n3, n4);
+        if (c > 0) over(x, y, accent[0], accent[1], accent[2], c);
+      } else if (motif === 'input') {
+        // Maus mit Tastenlinie
+        const body = sdRoundRect(u, v, 0.5, 0.51, 0.135, 0.225, 0.11);
+        const outline = clamp01(0.5 - (Math.abs(body) - thick * 0.5) / aa);
+        const split = covLine(sdSegment(u, v, 0.5, 0.3, 0.5, 0.47));
+        const wheel = clamp01(0.5 - (Math.hypot(u - 0.5, v - 0.4) - 0.035) / aa);
+        const c = Math.max(outline, split, wheel);
+        if (c > 0) over(x, y, accent[0], accent[1], accent[2], c);
+      } else if (motif === 'gamehub') {
+        // Gamepad
+        const body = sdRoundRect(u, v, 0.5, 0.5, 0.225, 0.14, 0.11);
+        const outline = clamp01(0.5 - (Math.abs(body) - thick * 0.5) / aa);
+        const dpadH = covLine(sdSegment(u, v, 0.35, 0.5, 0.45, 0.5));
+        const dpadV = covLine(sdSegment(u, v, 0.4, 0.44, 0.4, 0.56));
+        const b1 = clamp01(0.5 - (Math.hypot(u - 0.6, v - 0.45) - 0.038) / aa);
+        const b2 = clamp01(0.5 - (Math.hypot(u - 0.65, v - 0.54) - 0.038) / aa);
+        const c = Math.max(outline, dpadH, dpadV, b1, b2);
+        if (c > 0) over(x, y, accent[0], accent[1], accent[2], c);
+      } else if (motif === 'storage') {
+        // Laufwerk
+        const outerD = sdRoundRect(u, v, 0.5, 0.5, 0.23, 0.155, 0.04);
+        const outline = clamp01(0.5 - (Math.abs(outerD) - thick * 0.5) / aa);
+        const line = covLine(sdSegment(u, v, 0.33, 0.57, 0.67, 0.57));
+        const led = clamp01(0.5 - (Math.hypot(u - 0.61, v - 0.45) - 0.035) / aa);
+        const c = Math.max(outline, line, led);
+        if (c > 0) over(x, y, accent[0], accent[1], accent[2], c);
+      } else if (motif === 'replay') {
+        // Ring mit Play-Symbol
+        const ring = clamp01(0.5 - (Math.abs(Math.hypot(u - 0.5, v - 0.5) - 0.2) - thick * 0.5) / aa);
+        const p1 = covLine(sdSegment(u, v, 0.44, 0.39, 0.64, 0.5));
+        const p2 = covLine(sdSegment(u, v, 0.64, 0.5, 0.44, 0.61));
+        const p3 = covLine(sdSegment(u, v, 0.44, 0.61, 0.44, 0.39));
+        const c = Math.max(ring, p1, p2, p3);
+        if (c > 0) over(x, y, accent[0], accent[1], accent[2], c);
       }
     }
   }
@@ -213,7 +279,7 @@ const MIPMAPS = [
   ['xxxhdpi', 192],
 ];
 
-for (const app of cfg.apps) {
+for (const app of [...cfg.apps, ...(cfg.gaming || [])]) {
   const png256 = encodePng(256, 256, renderIcon(256, app.icon));
   const ico = encodeIco(png256, 256);
 

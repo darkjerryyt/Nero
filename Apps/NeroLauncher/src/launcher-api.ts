@@ -89,7 +89,7 @@ export interface LauncherState {
 export interface LauncherConfig {
   notifications: boolean;
   splash: boolean;
-  startPage: 'home' | 'apps' | 'updates' | 'discovery' | 'projects' | 'extras' | 'backup';
+  startPage: 'home' | 'apps' | 'updates' | 'discovery' | 'projects' | 'extras' | 'gaming' | 'backup';
   updateCheck: 'manual' | 'daily' | 'weekly';
   /** HTTPS-Adresse einer updates.json in einer Cloud (leer = nur lokaler Release-Ordner). */
   updateSource: string;

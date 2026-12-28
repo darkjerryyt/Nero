@@ -1,5 +1,11 @@
 # Funktionsmatrix – NERO ECOSYSTEM 2.0
 
+> **Nachtrag 2.1.0 / NERO GAMING SUITE 1.0.0 (28.12.2026):** Sieben neue Gaming-Programme
+> (NeroControl, NeroMonitor, NeroPing, NeroInput, NeroGameHub, NeroStorage, NeroReplay) und die
+> Launcher-Kategorie **GAMING** sind implementiert. Die vollständige, ehrliche Einordnung nach
+> Status (ja/teilweise/nein) steht in `Documentation/NERO-GAMING-FEATURE-MATRIX.md`; Testnachweise
+> in `NERO-GAMING-TEST-REPORT.md`, Gerätegrenzen in `NERO-GAMING-DEVICE-COMPATIBILITY.md`.
+
 Statusangaben:
 - **Vollständig** – implementiert und durch automatisierte Tests (Logik/Format/DOM), Build und/oder Starttest belegt.
 - **Teilweise** – implementiert, aber mit klar benannten Einschränkungen oder nur teilweise geprüft.

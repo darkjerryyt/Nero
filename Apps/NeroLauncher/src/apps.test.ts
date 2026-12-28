@@ -6,7 +6,7 @@ const require = createRequire(import.meta.url);
 const electronManifest = require('../electron/apps.cjs') as Array<Record<string, unknown>>;
 
 describe('Launcher-Manifest', () => {
-  it('enthält genau die sieben Programme', () => {
+  it('enthält die sieben Office-/Bestandsprogramme und die sieben Gaming-Programme', () => {
     expect(APPS.map((a) => a.id)).toEqual([
       'nerotext',
       'nerotabelle',
@@ -15,7 +15,26 @@ describe('Launcher-Manifest', () => {
       'neroedit',
       'nerocut',
       'neroprint',
+      'nerocontrol',
+      'neromonitor',
+      'neroping',
+      'neroinput',
+      'nerogamehub',
+      'nerostorage',
+      'neroreplay',
     ]);
+  });
+
+  it('führt die Gaming-Programme mit Version 1.0.0 und passenden Installern', () => {
+    const id = ['nerocontrol', 'neromonitor', 'neroping', 'neroinput', 'nerogamehub', 'nerostorage', 'neroreplay'];
+    for (const appId of id) {
+      const app = APP_BY_ID[appId];
+      expect(app, appId).toBeTruthy();
+      expect(app.version, appId).toBe('1.0.0');
+      expect(app.packageName, appId).toMatch(/^app\.nero\./);
+      expect(app.installer, appId).toMatch(/^Nero.*-Setup-1\.0\.0\.exe$/);
+      expect(app.extensions, appId).toEqual([]);
+    }
   });
 
   it('Renderer- und Main-Manifest stimmen überein', () => {

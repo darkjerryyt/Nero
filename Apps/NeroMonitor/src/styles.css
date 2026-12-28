@@ -1,0 +1,192 @@
+/* NeroMonitor – app-spezifische Ergänzungen zum NERO-GAMING-Designsystem */
+
+.mon-canvas {
+  display: block;
+  width: 100%;
+  height: 120px;
+  border-radius: 9px;
+  background: rgba(0, 0, 0, 0.25);
+  border: 1px solid var(--g-border);
+}
+
+.mon-good {
+  color: var(--g-ok);
+}
+.mon-bad {
+  color: var(--g-warn);
+}
+
+.mon-session-layout {
+  align-items: start;
+}
+
+.mon-rec-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--g-err);
+  box-shadow: 0 0 10px rgba(255, 93, 93, 0.75);
+  display: inline-block;
+  animation: mon-pulse 1.2s ease-in-out infinite;
+  flex: none;
+}
+
+@keyframes mon-pulse {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.4;
+    transform: scale(0.8);
+  }
+}
+
+.mon-toasts {
+  position: fixed;
+  right: 18px;
+  bottom: 18px;
+  z-index: 70;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  pointer-events: none;
+}
+.mon-toast {
+  padding: 9px 13px;
+  border-radius: 9px;
+  border: 1px solid var(--g-border-strong);
+  background: #101715;
+  color: #edf3f1;
+  font-size: 12px;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+  max-width: 360px;
+}
+.mon-toast.tone-err {
+  border-color: rgba(255, 93, 93, 0.55);
+  color: #ffb5b5;
+}
+.mon-toast.tone-warn {
+  border-color: rgba(255, 176, 32, 0.55);
+  color: #ffd489;
+}
+.mon-toast.tone-ok {
+  border-color: rgba(46, 229, 138, 0.45);
+  color: #9cf3c7;
+}
+
+/* Overlay-Fenster (eigenes transparentes BrowserWindow, nicht im .g-app-Scope) */
+html:has(.mon-overlay-root),
+body:has(.mon-overlay-root) {
+  background: transparent !important;
+  overflow: hidden;
+}
+
+.mon-overlay-root {
+  height: 100vh;
+  width: 100vw;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  border: 1px solid rgba(0, 255, 0, 0.3);
+  background: linear-gradient(180deg, rgba(10, 15, 14, 0.92), rgba(5, 8, 7, 0.88));
+  color: #e9f3ee;
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+  overflow: hidden;
+  user-select: none;
+  -webkit-app-region: drag;
+}
+.mon-overlay-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 10px;
+  letter-spacing: 0.09em;
+  color: #9db0a8;
+  flex: none;
+}
+.mon-overlay-head strong {
+  color: #f2fff6;
+  font-size: 10.5px;
+  letter-spacing: 0.13em;
+}
+.mon-overlay-head .g-dot {
+  background: #00ff00;
+}
+.mon-overlay-mode {
+  flex: 1;
+  font-size: 9px;
+  color: #6f8179;
+  text-transform: uppercase;
+}
+.mon-overlay-close {
+  -webkit-app-region: no-drag;
+  width: 20px;
+  height: 20px;
+  border-radius: 5px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.05);
+  color: #b9c8c1;
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+}
+.mon-overlay-close:hover {
+  color: #fff;
+  border-color: rgba(0, 255, 0, 0.35);
+}
+.mon-overlay-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+.mon-overlay-grid.extended {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.mon-ov-metric {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1px;
+  padding: 4px 6px;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  min-width: 0;
+}
+.mon-ov-metric span {
+  font-size: 8.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: #8fa39a;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mon-ov-metric strong {
+  font-size: clamp(12px, 4.2vw, 18px);
+  font-weight: 720;
+  font-variant-numeric: tabular-nums;
+  color: #f3fff7;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mon-overlay-grid .mon-ov-metric:first-child strong {
+  color: #00ff00;
+}
+.mon-overlay-foot {
+  flex: none;
+  font-size: 8px;
+  color: #667870;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

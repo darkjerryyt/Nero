@@ -23,13 +23,14 @@ unverändert in `%APPDATA%\NeroEcosystem`.
 
 Geprüft werden: gerenderte Oberfläche (Sidebar, Dashboard, Kommandosuche), Einstellungen
 (`settings-get/set`, ungültige Startseite, Wiederherstellung des Ausgangszustands), Geräteinfo,
-Autostart-Status, PC-Erkennung (Schnellscan bis Abschluss, Einträge aller 8 Programme, Pakete im
+Autostart-Status, PC-Erkennung (Schnellscan bis Abschluss, Einträge aller 15 Programme, Pakete im
 Release-Ordner, Übernahme des Launchers → bereits integriert, unbekannte App abgelehnt),
-Update-Center (8 Einträge, 2.0.0-Pakete, Prüfsummen, Rollback-Kandidaten, Changelog, Verlauf),
+Update-Center (15 Einträge inkl. 7 Gaming-Programme 1.0.0, Prüfsummen, Rollback-Kandidaten, Changelog, Verlauf),
+Gaming-Kategorie (Seite gerendert, 7 Programmkarten, `nero:gaming:states/devices/info`),
 `verify-package` für NeroText, `update-all` (nur wenn keine Updates ausstehen – der Test löst keine
 Installation aus), `update-check`, `run-self-update` (nur „bereits aktuell“) und `rollback` für ein
-nicht installiertes Programm (Ablehnung). Ergebnis: `Tests/smoke/NeroLauncher-2.0.json`, letzter
-Lauf: **63/63 Prüfungen bestanden**.
+nicht installiertes Programm (Ablehnung). Ergebnis für Launcher 2.1.0: **81/81 Prüfungen bestanden**
+(verpackt und installiert; Ergebnis nicht als getrackte Datei aktualisiert).
 
 Hinweis: Der Test setzt `update.lastCheckedAt` (wie eine manuelle Updateprüfung). Er installiert
 keine Updates und öffnet keine Installer. Stehen Updates aus, wird `update-all` bewusst

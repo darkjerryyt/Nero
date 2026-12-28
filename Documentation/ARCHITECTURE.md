@@ -1,5 +1,13 @@
 # Architektur – NERO ECOSYSTEM 2.0.0
 
+> **Erweiterung 2.1.0 – NERO GAMING SUITE:** Die Architektur bleibt unverändert und wird um
+> einen gemeinsamen Gaming-Core (`Shared/src/gaming/*`, `Shared/electron/gaming-core.cjs`), sieben
+> eigenständige Electron-Programme (NeroControl, NeroMonitor, NeroPing, NeroInput, NeroGameHub,
+> NeroStorage, NeroReplay) und die Launcher-Kategorie **GAMING** ergänzt. Die Apps nutzen die
+> bestehende `createNeroApp`-Fabrik und IPC mit dem Präfix `nero:gaming:`; der Launcher liest
+> deren Status über `%APPDATA%/NeroEcosystem/gaming/state/<appId>.json`. Vollständige Details:
+> `Documentation/NERO-GAMING-ARCHITECTURE.md`.
+
 ## 1. Überblick
 
 Alle neuen Anwendungen folgen demselben Muster:

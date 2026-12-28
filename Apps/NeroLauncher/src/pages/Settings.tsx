@@ -39,6 +39,7 @@ const START_PAGES: { value: StartPage; label: string }[] = [
   { value: 'discovery', label: 'PC-Erkennung' },
   { value: 'projects', label: 'Projekte' },
   { value: 'extras', label: 'Spiele & Programme' },
+  { value: 'gaming', label: 'Gaming Suite' },
   { value: 'backup', label: 'Backup' },
 ];
 
@@ -531,7 +532,7 @@ export default function SettingsPage({ ctx }: { ctx: LauncherCtx }) {
               </div>
               <div>
                 <span className="meta-label">Launcher</span>
-                <span>Version {shortVersion(ctx.apps.find((a) => a.id === 'nerolauncher')?.version || '2.0.3')}</span>
+                <span>Version {shortVersion(ctx.apps.find((a) => a.id === 'nerolauncher')?.version || '2.1.0')}</span>
               </div>
             </div>
           ) : (

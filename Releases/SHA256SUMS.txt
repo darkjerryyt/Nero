@@ -30,3 +30,11 @@ e35912fba865bec85256c1ea1cecef0bf1ef2ffa1777ff283553e0067cc1bade *Windows/NeroLa
 fcfc2994ec50fb2471a1ad8c7b55c223a9396d68503656f27c3144fd851c0e2d *Windows/NeroSlides-Setup-2.0.3.exe
 4c50549e618290425b9660219f8dd194e8e7c77e0e4af72c3e11351a13000aac *Windows/NeroTabelle-Setup-2.0.3.exe
 3bb7fca0ec164e9965ce93d903456396780a519476b256d7afc36f7219413b0a *Windows/NeroText-Setup-2.0.3.exe
+82b60099c154a643552478e40dc2f4dd2780c7775828b3b325de97667d9c8fcd *Windows/NeroControl-Setup-1.0.0.exe
+a5f7afbae62914a95823452782c7f046d2ed929a85e931efec369b3c6a2dac2e *Windows/NeroMonitor-Setup-1.0.0.exe
+17b6ddaaad05296a53853656c9c87d38ab4878e07be892de2067c3b77e468a77 *Windows/NeroPing-Setup-1.0.0.exe
+19422e4c860aa02ad0c3158730339a0da0f7b756dbcb12e7c38754ac23a06cbc *Windows/NeroInput-Setup-1.0.0.exe
+eca7bbd7ecfa74db5da3930ed38c77a961dae2c220b92f5c81e89fe37488cbec *Windows/NeroGameHub-Setup-1.0.0.exe
+b67ac8d63c6d30bf2eba77d3e73425791bb77973114e01355b599a711b603bc5 *Windows/NeroStorage-Setup-1.0.0.exe
+c05258856ff65aa75e8dc50b3ebef1c5cddbbb9206668cd3a0ed955bd19c0020 *Windows/NeroReplay-Setup-1.0.0.exe
+2d7d51a0526fdef3fc3a4ae50a18e56d8525e8dc02d9020d329a50b57ec75780 *Windows/NeroLauncher-Setup-2.1.0.exe

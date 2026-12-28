@@ -20,6 +20,7 @@ export type PageId =
   | 'switch'
   | 'projects'
   | 'extras'
+  | 'gaming'
   | 'backup'
   | 'settings';
 

@@ -1,0 +1,25 @@
+appId: app.nero.monitor
+productName: NeroMonitor
+copyright: Nero Ecosystem
+directories:
+  output: release
+  buildResources: build
+files:
+  - dist/**/*
+  - electron/**/*
+  - package.json
+asar: true
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+  icon: build/icon.ico
+nsis:
+  oneClick: true
+  perMachine: false
+  runAfterFinish: false
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: NeroMonitor
+  artifactName: NeroMonitor-Setup-${version}.${ext}

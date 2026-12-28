@@ -1,0 +1,169 @@
+# NERO GAMING SUITE – Testbericht
+
+Stand: 28.12.2026 · Gaming-Programme 1.0.0 · NeroLauncher 2.1.0
+
+Dieser Bericht trennt automatisiert geprüfte Punkte, gebaute/installierte Artefakte und
+nicht geprüfte Punkte. Alle Tests liefen auf dem Entwicklungs-PC (Windows 10/11 x64,
+Node 26.13.1, npm 11.20.0, Electron 38.8.6, Git Bash). Es gab keine visuelle
+Sichtprüfung der Oberflächen und keine realen Hardwaretests mit Controller, Maus,
+Tastatur, Mikrofon oder Aufnahmesoftware.
+
+## 1. Automatisierte Tests und Typprüfung
+
+**Ergebnis: 540 Tests in 39 Dateien, alle bestanden; Typprüfung für alle sieben
+Gaming-Programme und den Launcher grün.**
+
+| Programm | Testdateien | Tests | Typprüfung | Build |
+| --- | --- | --- | --- | --- |
+| NeroText | 7 | 65 | (Bestand) | unverändert |
+| NeroTabelle | 2 | 78 | (Bestand) | unverändert |
+| NeroNotizen | 3 | 72 | (Bestand) | unverändert |
+| NeroSlides | 9 | 86 | (Bestand) | unverändert |
+| NeroEdit | 3 | 67 | (Bestand) | unverändert |
+| NeroLauncher 2.1.0 | 7 | 58 | grün | grün |
+| NeroControl 1.0.0 | 1 | 20 | grün | grün |
+| NeroMonitor 1.0.0 | 1 | 11 | grün | grün |
+| NeroPing 1.0.0 | 2 | 22 | grün | grün |
+| NeroInput 1.0.0 | 1 | 18 | grün | grün |
+| NeroGameHub 1.0.0 | 1 | 14 | grün | grün |
+| NeroStorage 1.0.0 | 1 | 13 | grün | grün |
+| NeroReplay 1.0.0 | 1 | 16 | grün | grün |
+| **Gesamt** | **39** | **540** | | |
+
+Hinweise:
+
+- Die 13 Programme ohne `package.json`-Testlauf (NeroCut/NeroPrint) wurden nicht
+  verändert und nicht neu gebaut.
+- Gegenüber dem Stand 2.0.3 (425 Tests/31 Dateien) kamen 114 Tests in 8 neuen Dateien
+  für die sieben Gaming-Programme sowie 1 Launcher-Test (57 → 58) hinzu. Nach der
+  Auditor-Prüfung kamen 2 gezielte Tests hinzu (NeroStorage-Schutzpfade, Replay-Qualität).
+- Getestet wurden Kernlogik, Parser, Statistik, Klassifizierung, Scan-Manifeste,
+  Validierung, Import/Export, Zeit-/Drift-/Frametime-Berechnung, Schutzpfade, CLIP-/
+  Timeline-Helfer und Launcher-Manifest/Discovery/Update-Center. Die Tests ersetzen
+  keine Hardware- oder UI-Interaktionstests.
+
+## 2. Smoke-Tests (Electron, unsichtbar, eigene temporäre Profile)
+
+| Prüfung | Ergebnis | Details |
+| --- | --- | --- |
+| 7 Gaming-Apps, verpackte `win-unpacked`-EXE | 7/7 ok | `ok=true`, keine JavaScript-Fehler; jeweils `.n-app` und alle Hauptbereiche im Text |
+| 7 Gaming-Apps, installierte EXE unter `%LOCALAPPDATA%\Programs` | 7/7 ok | `ok=true`, keine JavaScript-Fehler |
+| NeroLauncher 2.1.0, verpackt | 81/81 Prüfungen | keine JavaScript-Fehler; Gaming-Seite gerendert, 7 Programmkarten, RAM-Anzeige, 15 Update-Center-Einträge |
+| NeroLauncher 2.1.0, installiert | 81/81 Prüfungen | keine JavaScript-Fehler; gleiche Gaming-Prüfungen |
+
+Beim ersten Launcher-Smoke-Lauf schlugen 5 UI-Prüfungen fehl, weil `NAV_META.gaming`
+fehlte und dadurch die Oberfläche nicht rendern konnte. Der Eintrag wurde ergänzt, der
+Launcher neu gebaut und der Smoke erneut ausgeführt: grün. Später ergänzte die
+Auditor-Prüfung die RAM-Anzeige; danach wurde der Launcher erneut gebaut und der Smoke
+mit 81/81 bestanden. Ein Replay-Test schlug zunächst wegen einer falschen Testannahme
+(Bitrate-Minimum 2 statt Fallback 8) fehl und wurde korrigiert; alle anderen Läufe waren grün.
+
+Der Launcher-Smoke nutzt weiterhin die bestehenden Prüfungen (Einstellungen, Gerät,
+PC-Erkennung, Update-Center, Prüfsummen, Rollback-Ablehnung) und zusätzlich:
+Gaming-Navigation in der Sidebar, Gaming-Seite, 7 Programmkarten, RAM-Anzeige aus der
+Geräteinfo, `nero:gaming:states`, `nero:gaming:devices` (28 HID-Geräte auf dem Test-PC,
+nicht als Controller gewertet) und `nero:gaming:info` (App-ID `nerolauncher`, Version 2.1.0).
+Nach der Auditor-Prüfung wurde der Launcher neu gebaut und der Smoke mit 81 Prüfungen
+wiederholt.
+
+Der End-to-End-Launcher-Test (`Tests/smoke/run-launcher-suite.mjs`, echte Fenster,
+Installieren/Starten/Deinstallieren von sechs Office-/Bestandsprogrammen) wurde für
+diesen Stand **nicht** erneut ausgeführt; sein letzter bestandener Lauf war 2.0.0.
+Eigene Gaming-Installationen wurden separat geprüft (Abschnitt 4).
+
+## 3. Reale Messwerte auf dem Entwicklungs-PC (soweit erhoben)
+
+Diese Werte wurden bei den automatisierten Läufen/Prüfungen erhoben und sind keine
+simulierten Daten:
+
+- **NeroMonitor:** CPU-Auslastung 20 %, RAM 66,3 %, NVIDIA RTX 3050 GPU 13 % / 42 °C,
+  CPU AMD Ryzen 5 5600. CPU-Temperatur war ohne Treiber nicht verfügbar;
+  `power.draw` lieferte `[N/A]` und wurde als `null` behandelt. FPS/Frametime nur für
+  das eigene Fenster.
+- **NeroPing:** `ping.exe` gegen 127.0.0.1: 0,5 ms, TTL 128; gegen 1.1.1.1: 17 ms,
+  TTL 55; ungültiger Host liefert Fehler; DNS für localhost lieferte `::1` und
+  `127.0.0.1`; TCP gegen geschlossenen Port: `ECONNREFUSED`.
+- **NeroGameHub-Scanner (Node-Testlauf, nicht UI):** 53 Spiele in 1351 ms gefunden
+  (Steam 49 aus 3 Bibliotheken, Xbox 3 per Ordnererkennung, Ubisoft 1). Epic, GOG, EA,
+  Battle.net und Riot wurden nicht gefunden. Keine Datei wurde verändert.
+- **NeroControl/NeroInput/NeroReplay/NeroStorage:** keine realen Hardwaremessungen,
+  Aufnahmen oder Löschungen (siehe Abschnitt 6).
+
+## 4. Installer, Installation, Deinstallation, Prüfsummen
+
+**Alle acht Installer wurden mit `npm run dist:win` gebaut (Exit 0, NSIS x64,
+unsigniert).** Dateien in `Releases/Windows/`:
+
+| Datei | Bytes | SHA-256 | Produktversion |
+| --- | ---: | --- | --- |
+| `NeroControl-Setup-1.0.0.exe` | 101.993.342 | `82b60099c154a643552478e40dc2f4dd2780c7775828b3b325de97667d9c8fcd` | 1.0.0 |
+| `NeroMonitor-Setup-1.0.0.exe` | 101.980.587 | `a5f7afbae62914a95823452782c7f046d2ed929a85e931efec369b3c6a2dac2e` | 1.0.0 |
+| `NeroPing-Setup-1.0.0.exe` | 101.978.310 | `17b6ddaaad05296a53853656c9c87d38ab4878e07be892de2067c3b77e468a77` | 1.0.0 |
+| `NeroInput-Setup-1.0.0.exe` | 101.983.029 | `19422e4c860aa02ad0c3158730339a0da0f7b756dbcb12e7c38754ac23a06cbc` | 1.0.0 |
+| `NeroGameHub-Setup-1.0.0.exe` | 101.981.883 | `eca7bbd7ecfa74db5da3930ed38c77a961dae2c220b92f5c81e89fe37488cbec` | 1.0.0 |
+| `NeroStorage-Setup-1.0.0.exe` | 101.974.401 | `b67ac8d63c6d30bf2eba77d3e73425791bb77973114e01355b599a711b603bc5` | 1.0.0 |
+| `NeroReplay-Setup-1.0.0.exe` | 101.987.521 | `c05258856ff65aa75e8dc50b3ebef1c5cddbbb9206668cd3a0ed955bd19c0020` | 1.0.0 |
+| `NeroLauncher-Setup-2.1.0.exe` | 102.124.390 | `2d7d51a0526fdef3fc3a4ae50a18e56d8525e8dc02d9020d329a50b57ec75780` | 2.1.0 |
+
+- `CompanyName` aller acht Installer: `Nero Ecosystem`; Dateiversionen 1.0.0.0 bzw.
+  2.1.0.0. `Releases/SHA256SUMS.txt` hat jetzt 40 Einträge (32 bestehende + 8 neue),
+  Format `<sha256> *Windows/<Datei>`.
+- **Installation:** Alle sieben Gaming-Installer wurden still installiert (`/S`,
+  Exit 0). Installierte EXE jeweils unter `%LOCALAPPDATA%\Programs\<Name>\<Name>.exe`,
+  `ProductVersion` 1.0.0.0; Launcher 2.1.0 installiert, `ProductVersion` 2.1.0.0.
+  Alle installierten Programme bestanden den Smoke-Test.
+- **Deinstallation:** `NeroStorage` wurde über `Uninstall NeroStorage.exe /S` (mit
+  `MSYS2_ARG_CONV_EXCL='*'`, da Git Bash `/S` sonst als Pfad umschreibt)
+  deinstalliert (Exit 0); die EXE war danach entfernt (ein leerer Programmordner blieb
+  kurzzeitig bestehen). Anschließend wurde `NeroStorage` erneut installiert; EXE und
+  Version 1.0.0.0 waren wieder vorhanden. Die Deinstallation der übrigen sechs
+  Gaming-Programme und von Launcher 2.1.0 wurde nicht separat ausgeführt.
+- **Update-Pfad:** Launcher 2.1.0 wurde per Installer über die vorhandene Installation
+  installiert; ein Update über das Update-Center (Cloud) wurde nicht ausgelöst (nur
+  Manifest/Download/SHA geprüft). Rollback-Kandidaten für die neuen Gaming-Programme
+  existieren lokal noch nicht (nur Version 1.0.0); Rollback auf Launcher 2.0.3 ist im
+  Portal als Vorgängerversion vorhanden.
+- **Update-Portal (Production):** `NeroLauncher-Setup-2.1.0.exe` in 3 Teilen (bis
+  40 MiB) hochgeladen und committet (nach Auditor-Fixes erneut unter Version 2.1.0).
+  Manifest: `nerolauncher` 2.1.0 aktuell, Vorgänger 2.0.3; Download von Production
+  geprüft: HTTP 200, 102.124.390 Bytes, SHA-256 stimmt.
+  Die sieben Gaming-Installer wurden **nicht** ins Portal hochgeladen; sie liegen im
+  lokalen Release-Ordner.
+
+## 5. Bestehende Programme
+
+- Quellcode der bestehenden Office-/Bestandsprogramme NeroText, NeroTabelle,
+  NeroNotizen, NeroSlides, NeroEdit, NeroCut und NeroPrint wurde nicht verändert;
+  ihre Versionen bleiben 2.0.3 / 2.0.0 / 1.0.0 / 0.3.1 / 1.1.0.
+- Ihre Testsuiten liefen erneut und sind grün (siehe Tabelle Abschnitt 1).
+- Geteilte Änderungen: neuer Ordner `Shared/src/gaming`, neue Datei
+  `Shared/electron/gaming-core.cjs`, additive Erweiterungen in `Tools/apps.json`,
+  `Tools/make-icons.mjs` und `Tools/sync-shared.mjs`. Bestehende Shared-Dateien wurden
+  nicht geändert; `sync-shared` wurde nur auf die Gaming-Apps und den Launcher
+  angewendet, nicht auf die Office-Programme.
+
+## 6. Nicht geprüft / bekannte Einschränkungen
+
+- **Keine reale Controller-Hardware** (Xbox, DualShock 4, DualSense, Switch Pro,
+  Joy-Con, 8BitDo, Logitech, generischer HID): Achsen, Buttons, Trigger, Vibration,
+  Gyro, Verbindungsabbrüche und Latenz sind nur über die Gamepad-API/Logik und den
+  klar gekennzeichneten Simulationsmodus geprüft.
+- **Keine reale Maus-/Tastatur-Hardware:** Polling-Rate, Ghosting, Doppelklick-
+  Hardwareverhalten und Reaktionszeit wurden nicht an physischen Geräten gemessen.
+- **NeroReplay:** keine echte Bildschirm-/Audioaufnahme, kein realer Instant-Replay-
+  Hotkey, kein Trim-/Export-/Mikrofon-Test; Encoderauswahl hängt von Chromium ab.
+- **NeroStorage:** kein echter Laufwerksscan im UI, keine echte Bereinigung/
+  Papierkorb-Wiederherstellung getestet (bewusst keine Daten gelöscht).
+- **NeroGameHub:** kein realer Spielstart, keine Desktop-Verknüpfung, kein Cover-Import
+  im UI getestet; Spielzeit-Erfassung nur per Prozess-Polling, nicht aus
+  Launcher-Datenbanken. Xbox/Battle.net/Riot sind best-effort.
+- **NeroMonitor:** kein In-Game-Overlay für fremde Spiele; CPU-Temperatur/Lüfter ohne
+  Treiber nicht verfügbar; FPS nur eigenes Fenster.
+- **NeroPing:** keine Langzeit-/Abbruchmessungen über Stunden, kein WLAN-Signalstärken-
+  test an mehreren Adaptern.
+- **Oberflächen:** keine visuelle Sichtprüfung durch einen Menschen, kein Klicktest
+  der einzelnen Gaming-Seiten; nur Smoke (Rendering/`.n-app`) und Build/Typprüfung.
+- **Keine Gaming-APKs** gebaut (Android nur als spätere Erweiterung vorbereitet).
+- **Keine Code-Signatur** der Installer (Windows SmartScreen kann warnen).
+- **E2E-Launcher-Test** für Installieren/Starten/Deinstallieren über den Launcher
+  wurde mit 2.1.0 nicht wiederholt; Einzel-Smokes und Installationsprüfungen siehe oben.

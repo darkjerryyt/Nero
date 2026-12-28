@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import {
+  Activity,
   AppWindow,
   Archive,
   ArrowRightLeft,
@@ -9,7 +10,10 @@ import {
   FileText,
   FolderKanban,
   Gamepad2,
+  HardDrive,
+  Keyboard,
   LayoutDashboard,
+  Library,
   NotebookPen,
   Paintbrush,
   Play,
@@ -18,6 +22,8 @@ import {
   Star,
   Table2,
   Trash2,
+  Video,
+  Wifi,
   X,
 } from 'lucide-react';
 import { formatBytes, formatDate, type RecentEntry } from '@nero/platform';
@@ -75,9 +81,23 @@ export function GlyphIcon({ iconKey, size = 22 }: { iconKey: GlyphKey; size?: nu
                 ? Clapperboard
                 : iconKey === 'print'
                   ? Boxes
-                  : iconKey === 'launcher'
-                    ? LayoutDashboard
-                    : AppWindow;
+                  : iconKey === 'control'
+                    ? Gamepad2
+                    : iconKey === 'monitor'
+                      ? Activity
+                      : iconKey === 'ping'
+                        ? Wifi
+                        : iconKey === 'input'
+                          ? Keyboard
+                          : iconKey === 'gamehub'
+                            ? Library
+                            : iconKey === 'storage'
+                              ? HardDrive
+                              : iconKey === 'replay'
+                                ? Video
+                                : iconKey === 'launcher'
+                                  ? LayoutDashboard
+                                  : AppWindow;
   return <Icon size={size} />;
 }
 
@@ -153,6 +173,12 @@ export const NEWS = [
     tag: 'Update-Center',
     title: 'Updates, Prüfsummen und Rollback',
     text: 'Installationspakete aus dem Release-Ordner werden mit SHA-256 geprüft. Frühere Versionen bleiben erhalten und lassen sich als Rollback installieren. Der Update-Verlauf bleibt lokal.',
+  },
+  {
+    date: 'Dezember 2026',
+    tag: 'Gaming Suite',
+    title: 'NERO GAMING SUITE 1.0 – sieben neue Gaming-Programme',
+    text: 'NeroControl, NeroMonitor, NeroPing, NeroInput, NeroGameHub, NeroStorage und NeroReplay erscheinen als eigenständige Windows-Programme mit einheitlichem Gaming-Design und sind im Launcher unter GAMING gebündelt.',
   },
   {
     date: 'Dezember 2026',
@@ -402,6 +428,7 @@ export const NAV_META: Record<string, { label: string; icon: ReactNode }> = {
   switch: { label: 'NeroSwitch', icon: <ArrowRightLeft size={17} /> },
   projects: { label: 'Projekte', icon: <FolderKanban size={17} /> },
   extras: { label: 'Spiele & Programme', icon: <Gamepad2 size={17} /> },
+  gaming: { label: 'Gaming', icon: <Gamepad2 size={17} /> },
   backup: { label: 'Backup', icon: <Archive size={17} /> },
   settings: { label: 'Einstellungen', icon: <Boxes size={17} /> },
 };

@@ -1,5 +1,17 @@
 # Installation und Bedienung – NERO ECOSYSTEM 2.0
 
+> **NERO GAMING SUITE (2.1.0, Dezember 2026):** Zusätzlich zu den bestehenden Programmen gibt es
+> sieben eigenständige Gaming-Installer in `Releases/Windows/`:
+> `NeroControl-Setup-1.0.0.exe`, `NeroMonitor-Setup-1.0.0.exe`, `NeroPing-Setup-1.0.0.exe`,
+> `NeroInput-Setup-1.0.0.exe`, `NeroGameHub-Setup-1.0.0.exe`, `NeroStorage-Setup-1.0.0.exe`,
+> `NeroReplay-Setup-1.0.0.exe` sowie `NeroLauncher-Setup-2.1.0.exe`. Installation direkt starten
+> (still mit `/S`; in Git Bash `MSYS2_ARG_CONV_EXCL='*'` setzen) oder über den Launcher unter
+> **GAMING** verwalten. Ziel: `%LOCALAPPDATA%\Programs\<Name>\`; Einstellungen/Profile liegen in
+> `%APPDATA%\NeroEcosystem`, Statusdateien unter `%APPDATA%\NeroEcosystem\gaming\state\`.
+> Deinstallation über Windows-Einstellungen → Apps oder
+> `Uninstall <Name>.exe /S`. Gaming-APKs werden in diesem Release nicht angeboten. SHA-256-Werte:
+> `Releases/SHA256SUMS.txt` und `Documentation/NERO-GAMING-RELEASE-MANIFEST.md`.
+
 ## Windows
 
 ### Voraussetzungen
@@ -8,7 +20,7 @@ Windows 10/11 x64. Keine Internetverbindung nötig.
 
 ### Empfohlener Weg über den Nero Launcher
 
-1. `Releases/Windows/NeroLauncher-Setup-2.0.0.exe` doppelt anklicken. Der Installer installiert
+1. `Releases/Windows/NeroLauncher-Setup-2.1.0.exe` doppelt anklicken. Der Installer installiert
    ohne Rückfragen nach `%LOCALAPPDATA%\Programs\nerolauncher` und legt Verknüpfungen auf Desktop
    und im Startmenü an. (Die Installer sind nicht mit einem gekauften Zertifikat signiert; Windows
    SmartScreen kann deshalb nachfragen → „Weitere Informationen“ → „Trotzdem ausführen“.)
