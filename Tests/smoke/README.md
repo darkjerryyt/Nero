@@ -22,6 +22,24 @@ NERO_SMOKE_EVAL_FILE="$(cd ../../Tests/smoke && pwd)/nerocontrol-1.1-eval.js" \
 
 Für die verpackte EXE `../../Apps/NeroControl/release/win-unpacked/NeroControl.exe` statt des Electron-Binaries verwenden. Ergebnis: 20/20 Prüfungen (Entwicklung und verpackt). Die App setzt die Drosselungs-Schalter selbst (`backgroundThrottling: false` + Chromium-Schalter); die früher nötigen Kommandozeilen-Schalter sind nicht mehr erforderlich.
 
+# Smoke-Test NeroRetro 1.0.0
+
+`neroretro-1.0-eval.js` prüft die verpackte App unsichtbar über die echte IPC, **ohne**
+Spiele zu importieren oder zu starten. Ergebnis: 49/49.
+
+```bash
+cd NeroEcosystem
+rm -f "$TEMP/neroretro-smoke.json"
+NERO_SMOKE_OUT="$(cygpath -w "$TEMP/neroretro-smoke.json")" \
+NERO_SMOKE_EVAL_FILE="$(cygpath -w "$PWD/Tests/smoke/neroretro-1.0-eval.js")" \
+timeout 180 "$PWD/Apps/NeroRetro/release/win-unpacked/NeroRetro.exe" --user-data-dir="$(cygpath -w "$TEMP/neroretro-smoke-profile")"
+node -e "const j=require(process.env.TEMP+'/neroretro-smoke.json'); const e=j.evalResult||{}; console.log(j.ok, e.passed+'/'+e.total)"
+```
+
+Der Test legt beim ersten Start leere Datenordner unter `%APPDATA%\NeroEcosystem\NeroRetro`
+an. Vorhandene echte Daten vorher sichern; für einen sauberen Lauf den Ordner danach
+wiederherstellen bzw. entfernen. Das Chromium-Profil in `%TEMP%` danach löschen.
+
 # Launcher-Tests (Smoke 2.0 und Integrationstest)
 
 ## Smoke-Test NERO Launcher 2.0

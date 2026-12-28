@@ -2,6 +2,32 @@
 
 Format angelehnt an „Keep a Changelog“. Die neuen Anwendungen folgen SemVer.
 
+## [NeroRetro 1.0.0 / Nero Launcher 2.6.0] – 2026-12-28
+
+### Hinzugefügt
+- **NeroRetro 1.0.0 – Retro-Gaming-Emulatorplattform:** Import per Datei, Ordner, ZIP, ISO/IMG/CUE, APK und Drag-and-drop als verwaltete Arbeitskopie (Originale bleiben unverändert); Analyse von Plattform, Architektur, Startdatei und Hinweisen (DirectX, Kopierschutz, CD, APK-ABIs) mit Bestätigungspflicht bei unklaren Dateien.
+- **Bibliothek und Profile:** Kachel-/Listenansicht, Suche, Filter, Favoriten, Cover, Notizen, Tags; Systemprofile je Spiel mit Vorschlägen, Duplizieren, Zurücksetzen, mehreren Profilen, alternativer Technik und automatischen Profilsicherungen.
+- **Emulatoren:** DOSBox Staging, DOSBox-X, 86Box, QEMU und Android-Emulator (Android SDK) mit Erkennung, Versionsabfrage, eigenem Pfad, Installation per winget-Katalogpaket, AVD-Liste und -Anlage; Windows-Kompatibilität (Host) als eigene Startart. Keine Emulator-Binaries, Windows-Medien oder Android-Systemabbilder mitgeliefert.
+- **Sitzungen:** echte Startprüfung (Prozess und Fenster), Fokus, randloses Vollbild, Fenstergröße, Screenshot, Zurück, weiches Beenden und harter Stopp über PowerShell/C#-Fensterhelfer; QEMU mit `-nic none` und QMP nur auf `127.0.0.1`; Android-VMs ohne Netzwerk.
+- **Spielstände, Snapshots, Kompatibilität:** Dateisicherungen mit Sicherung vor Wiederherstellung, QEMU-qcow2-Snapshots, Android-AVD-Snapshots über ADB, Screenshots, lokale Kompatibilitätsdatenbank mit Ergebnis, Empfehlung und Export.
+- **Ehrliche Markierung:** nicht unterstützte Plattformen und nicht verfügbare Funktionen (FPS, Filter, VSync, Emulator-Lautstärke außer Android über ADB) werden als nicht verfügbar angezeigt; kein vorgetäuschter Erfolg.
+- **Nero Launcher 2.6.0:** NeroRetro in der GAMING-Suite (8 Programmkarten, Schnellzugriff „Alte Spiele starten“, Icon, Hinweis in der Seitenleiste, Release-Notizen, Update-Center mit 16 Einträgen); Gaming-Zähler dynamisch. NeroRetro wird ohne Android-APK geführt.
+- **Update-Portal:** Worker- und App-Liste um NeroRetro ergänzt (nichts veröffentlicht).
+- **Dokumentation:** `Documentation/NERO-RETRO.md`, `Documentation/NERO-RETRO-TEST-REPORT.md`.
+
+### Geprüft
+- NeroRetro: Typprüfung und Build grün; Vitest **49/49** (40 Kernlogik, 9 IPC/Integration); echte Laufzeitprüfung mit WinForms-Testfenster bestanden (Start, Fenstererkennung, randloses Vollbild, Größe 640×480 → 656×519, Screenshot 6160 Bytes, Zurück, weiches Beenden 1088 ms, Spielzeit 8011 ms, `START_VERIFIED`); verpackter Smoke **49/49**.
+- Launcher 2.6.0: Typprüfung grün, Vitest **58/58**, verpackter Smoke **84/84** (8 Programmkarten, 16 Update-Center-Einträge, PC-Erkennung mit NeroRetro); Update-Portal-Tests **7/7**.
+
+### Installer (unsigniert)
+- `NeroRetro-Setup-1.0.0.exe`: 102.044.709 Bytes, SHA-256 `02e6a90a9c2f8b49b34714c0246b3bd5313407a8ccb86ee08dab23d07d469e01`.
+- `NeroLauncher-Setup-2.6.0.exe`: 102.133.704 Bytes, SHA-256 `5e2b8b624d2690cf7f639d8f4581dea0228fda4df70a5c64b60ba623ef70e1d3`.
+- Beide in `Releases/Windows/`, Prüfsummen in `Releases/SHA256SUMS.txt` (59 Einträge: 46 Windows-Installer, 13 Android-APKs).
+
+### Nicht geprüft / offen
+- Kein realer Start mit DOSBox Staging, DOSBox-X, 86Box oder QEMU (nicht installiert), kein echter Android-Spielstart (AVD des Nutzers nur lesend erkannt), keine echten alten Spiele, keine winget-Installation, keine Sichtprüfung aller Oberflächenbereiche, kein realer Controller; NeroRetro-Installer nicht installiert/deinstalliert. Details: `Documentation/NERO-RETRO-TEST-REPORT.md`.
+- **Nicht veröffentlicht:** Launcher 2.6.0, NeroRetro 1.0.0 sowie die zuvor gebauten Pakete warten auf Freigabe durch den Nutzer; Produktion führt weiterhin Launcher 2.2.0 und die bisherigen Versionen (15 Pakete).
+
 ## [Design & Hintergrund für alle Programme – Launcher 2.5.0] – 2026-12-28
 
 ### Hinzugefügt

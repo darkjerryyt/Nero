@@ -184,4 +184,17 @@ module.exports = [
     portable: false,
     description: 'Gameplay-Aufnahme – Bildschirm, Audio, Instant Replay, Clips, Timeline und Export.',
   },
+  {
+    id: 'neroretro',
+    name: 'NeroRetro',
+    productName: 'NeroRetro',
+    packageName: 'app.nero.retro',
+    version: '1.0.0',
+    androidVersion: '',
+    installer: 'NeroRetro-Setup-1.0.0.exe',
+    apk: '',
+    extensions: [],
+    portable: false,
+    description: 'Retro-Gaming-Emulatorplattform – Spielebibliothek, Plattform-Erkennung, Systemprofile, DOSBox/86Box/QEMU/Android-Emulator, Spielstände und Kompatibilitätsdatenbank.',
+  },
 ];

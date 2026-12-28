@@ -6,7 +6,7 @@ const require = createRequire(import.meta.url);
 const electronManifest = require('../electron/apps.cjs') as Array<Record<string, unknown>>;
 
 describe('Launcher-Manifest', () => {
-  it('enthält die sieben Office-/Bestandsprogramme und die sieben Gaming-Programme', () => {
+  it('enthält die sieben Office-/Bestandsprogramme und die acht Gaming-Programme', () => {
     expect(APPS.map((a) => a.id)).toEqual([
       'nerotext',
       'nerotabelle',
@@ -22,15 +22,16 @@ describe('Launcher-Manifest', () => {
       'nerogamehub',
       'nerostorage',
       'neroreplay',
+      'neroretro',
     ]);
   });
 
   it('führt die Gaming-Programme mit passenden Versionen und Installern', () => {
-    const id = ['nerocontrol', 'neromonitor', 'neroping', 'neroinput', 'nerogamehub', 'nerostorage', 'neroreplay'];
+    const id = ['nerocontrol', 'neromonitor', 'neroping', 'neroinput', 'nerogamehub', 'nerostorage', 'neroreplay', 'neroretro'];
     for (const appId of id) {
       const app = APP_BY_ID[appId];
       expect(app, appId).toBeTruthy();
-      const expectedVersion = appId === 'nerocontrol' || appId === 'neromonitor' ? '1.2.0' : '1.1.0';
+      const expectedVersion = appId === 'nerocontrol' || appId === 'neromonitor' ? '1.2.0' : appId === 'neroretro' ? '1.0.0' : '1.1.0';
       expect(app.version, appId).toBe(expectedVersion);
       expect(app.packageName, appId).toMatch(/^app\.nero\./);
       expect(app.installer, appId).toBe(`Nero${appId === 'nerocontrol' ? 'Control' : app.name.replace(/^Nero/, '')}-Setup-${expectedVersion}.exe`);

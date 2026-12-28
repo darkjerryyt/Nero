@@ -110,7 +110,7 @@ const PALETTE_PAGES: { id: PageId; label: string; hint: string }[] = [
   { id: 'apps', label: 'Programme', hint: 'Installieren, starten, reparieren, deinstallieren' },
   { id: 'discovery', label: 'PC-Erkennung', hint: 'Vorhandene Nero-Programme und Projekte finden' },
   { id: 'updates', label: 'Update-Center', hint: 'Updates, Prüfsummen, Rollback, Verlauf' },
-  { id: 'gaming', label: 'Gaming Suite', hint: 'GAMING: NeroControl, NeroMonitor, NeroPing, NeroInput, NeroGameHub, NeroStorage, NeroReplay' },
+  { id: 'gaming', label: 'Gaming Suite', hint: 'GAMING: NeroControl, NeroMonitor, NeroPing, NeroInput, NeroGameHub, NeroStorage, NeroReplay, NeroRetro' },
   { id: 'switch', label: 'NeroSwitch', hint: 'Dateien umwandeln: Nero-Dateien als DOCX/XLSX/PPTX, Dokumente, Tabellen, Bilder' },
   { id: 'projects', label: 'Projekte', hint: 'Zuletzt verwendete Projekte und Dateisuche' },
   { id: 'extras', label: 'Spiele & Programme', hint: 'Eigene Starts verwalten' },
@@ -199,7 +199,7 @@ function Splash({ leaving, onDismiss }: { leaving: boolean; onDismiss: () => voi
         <div className="splash-bar">
           <span />
         </div>
-        <div className="splash-version">Launcher 2.5.0 · lokal · Cloud-Updates voreingestellt</div>
+        <div className="splash-version">Launcher 2.6.0 · lokal · Cloud-Updates voreingestellt</div>
       </div>
     </div>
   );
@@ -1055,7 +1055,7 @@ export default function App() {
   const pendingUpdates = updates?.pendingUpdates ?? 0;
   const platformLabel = host.isDesktop ? 'Windows' : host.isAndroid ? 'Android' : 'Web-Vorschau';
   const initials = (settings.userName.trim().charAt(0) || 'N').toUpperCase();
-  const launcherVersion = apps.find((a) => a.id === 'nerolauncher')?.version || '2.5.0';
+  const launcherVersion = apps.find((a) => a.id === 'nerolauncher')?.version || '2.6.0';
 
   const navGroups: { title: string; items: { id: PageId; label: string; icon: React.ReactNode; badge?: string | number; accent?: boolean }[] }[] = [
     {

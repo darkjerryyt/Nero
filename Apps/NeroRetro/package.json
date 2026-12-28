@@ -1,0 +1,38 @@
+{
+  "name": "neroretro",
+  "productName": "NeroRetro",
+  "version": "1.0.0",
+  "description": "NeroRetro – Retro-Gaming-Emulatorplattform (NERO GAMING).",
+  "author": {
+    "name": "Nero Ecosystem"
+  },
+  "private": true,
+  "type": "module",
+  "main": "electron/main.cjs",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "sync:shared": "node ../../Tools/sync-shared.mjs .",
+    "electron": "npm run sync:shared && npm run build && electron .",
+    "dist:win": "npm run sync:shared && npm run build && electron-builder --win nsis --x64 --config electron-builder.yml"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "@types/react": "^18.3.18",
+    "@types/react-dom": "^18.3.5",
+    "@vitejs/plugin-react": "^4.3.4",
+    "electron": "38.8.6",
+    "electron-builder": "^26.0.12",
+    "fflate": "^0.8.2",
+    "jsdom": "^25.0.1",
+    "lucide-react": "^0.468.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "typescript": "^5.7.2",
+    "vite": "^6.0.5",
+    "vitest": "^2.1.8",
+    "zustand": "^5.0.2"
+  }
+}

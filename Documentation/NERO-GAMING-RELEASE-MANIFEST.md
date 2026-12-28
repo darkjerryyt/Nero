@@ -1,16 +1,16 @@
 # NERO GAMING SUITE – Release-Manifest
 
-Release: **NERO ECOSYSTEM 2.5.0 – Design & Hintergrund für alle Programme** · Datum: 28.12.2026
+Release: **NERO ECOSYSTEM 2.6.0 – NeroRetro 1.0.0 & Nero Launcher 2.6.0** · Datum: 28.12.2026
 
 ## Windows-Installer (NSIS x64, unsigniert)
 
 Alle Dateien liegen in `Releases/Windows/`. Prüfsummen: `Releases/SHA256SUMS.txt`
-(57 Einträge: 44 Windows-Installer und 13 Android-APKs, Format `<sha256> *<Ordner>/<Datei>`; neu: Launcher 2.5.0 und alle zwölf aktualisierten Programme, dazu die Vorgängerversionen für Rollback).
+(59 Einträge: 46 Windows-Installer und 13 Android-APKs, Format `<sha256> *<Ordner>/<Datei>`; neu in 2.6.0: NeroRetro 1.0.0 und Launcher 2.6.0; davor neu in 2.5.0: Launcher 2.5.0 und zwölf aktualisierte Programme, dazu die Vorgängerversionen für Rollback).
 
 | App-ID | Programm | Version | Installer | Bytes | SHA-256 |
 | --- | --- | --- | --- | ---: | --- |
-| `nerolauncher` | Nero Launcher | 2.5.0 | `NeroLauncher-Setup-2.5.0.exe` | 102.132.717 | `708dc63840d8d3e6a009702f81bca23a4cd563abbccd3b186008dfba2b2bd1c6` |
-| `nerolauncher` | Nero Launcher (Rollback) | 2.2.0 | `NeroLauncher-Setup-2.2.0.exe` | 102.125.122 | `3bb1e51c2dc4b732a116411d1be1fae2ae723323bccc32d828524ac46c929cfd` |
+| `nerolauncher` | Nero Launcher | 2.6.0 | `NeroLauncher-Setup-2.6.0.exe` | 102.133.704 | `5e2b8b624d2690cf7f639d8f4581dea0228fda4df70a5c64b60ba623ef70e1d3` |
+| `nerolauncher` | Nero Launcher (Rollback) | 2.5.0 | `NeroLauncher-Setup-2.5.0.exe` | 102.132.717 | `708dc63840d8d3e6a009702f81bca23a4cd563abbccd3b186008dfba2b2bd1c6` |
 | `nerotext` | NeroText | 2.1.0 | `NeroText-Setup-2.1.0.exe` | 102.017.238 | `0375939029c22a07185edd48056fcd9e730d7ae442b438e541cafb72709883ff` |
 | `nerotext` | NeroText (Rollback) | 2.0.3 | `NeroText-Setup-2.0.3.exe` | 102.008.847 | `3bb7fca0ec164e9965ce93d903456396780a519476b256d7afc36f7219413b0a` |
 | `nerotabelle` | NeroTabelle | 2.1.0 | `NeroTabelle-Setup-2.1.0.exe` | 102.037.164 | `91531a41fbbc0dc43d3e1dcafc4463a0038bbabe2b0981a558bd8785af8b84de` |
@@ -35,8 +35,9 @@ Alle Dateien liegen in `Releases/Windows/`. Prüfsummen: `Releases/SHA256SUMS.tx
 | `nerostorage` | NeroStorage (Rollback) | 1.0.0 | `NeroStorage-Setup-1.0.0.exe` | 101.974.401 | `b67ac8d63c6d30bf2eba77d3e73425791bb77973114e01355b599a711b603bc5` |
 | `neroreplay` | NeroReplay | 1.1.0 | `NeroReplay-Setup-1.1.0.exe` | 101.991.958 | `793b5f316b1c9a3d3a342cf6567075c8ac176bfdcfd2a33be5ed46b95dce6441` |
 | `neroreplay` | NeroReplay (Rollback) | 1.0.0 | `NeroReplay-Setup-1.0.0.exe` | 101.987.521 | `c05258856ff65aa75e8dc50b3ebef1c5cddbbb9206668cd3a0ed955bd19c0020` |
+| `neroretro` | NeroRetro | 1.0.0 | `NeroRetro-Setup-1.0.0.exe` | 102.044.709 | `02e6a90a9c2f8b49b34714c0246b3bd5313407a8ccb86ee08dab23d07d469e01` |
 
-`CompanyName`: Nero Ecosystem · Produktversionen: 1.1.0 / 1.2.0 (NeroControl, NeroMonitor) / 2.1.0 (Office) / 2.5.0 (Launcher).
+`CompanyName`: Nero Ecosystem · Produktversionen: 1.0.0 (NeroRetro) / 1.1.0 / 1.2.0 (NeroControl, NeroMonitor) / 2.1.0 (Office) / 2.6.0 (Launcher).
 NeroControl enthält den Helfer `NeroViGEmBridge.exe` als `extraResources` (`resources/NeroViGEmBridge.exe`) und nutzt den separat installierten ViGEmBus-Treiber (nicht gebündelt).
 
 ## Unveränderte Bestandsprogramme
@@ -52,16 +53,17 @@ NeroCut und NeroPrint haben keine Quellen im Repository und wurden deshalb nicht
 
 Keine neuen Gaming-APKs in diesem Release. Die Gaming-Einträge in `Tools/apps.json` und
 im Launcher-Manifest führen Paketnamen und Android-Version 1.0.0 für eine spätere
-Erweiterung; gebaut wurden nur Windows-Installer. Bestehende Android-APKs bleiben
-unverändert auf 2.0.0 (NeroCut 0.1.1, NeroPrint 1.1.0).
+Erweiterung; gebaut wurden nur Windows-Installer. **NeroRetro** bildet die Ausnahme: Es
+wird ohne Android-App geführt (`androidVersion: ''`, `apk: ''`), weil seine
+Emulatorintegration Windows-basiert ist. Bestehende Android-APKs bleiben unverändert auf
+2.0.0 (NeroCut 0.1.1, NeroPrint 1.1.0).
 
 ## Veröffentlichung / Update-Quelle
 
-- **Lokal:** alle 13 neuen Installer in `Releases/Windows/`, Prüfsummen in
-  `Releases/SHA256SUMS.txt`; der Launcher findet sie im Update-Center.
+- **Lokal:** NeroRetro 1.0.0 und Launcher 2.6.0 (2 neue Installer) sowie die 13 Installer aus 2.5.0 in `Releases/Windows/`, Prüfsummen in `Releases/SHA256SUMS.txt` (59 Einträge); der Launcher findet sie im Update-Center.
 - **Portal Production:** `https://nero-update-portal-64gh6w.freebuff.site`
   - Stand der letzten Veröffentlichung: Launcher **2.2.0** (Vorgänger 2.1.0), NeroControl 1.1.0, NeroMonitor 1.0.0, übrige Programme in den bisherigen Versionen (15 Pakete).
-  - **Das Update (Launcher 2.5.0, zwölf Programme) ist lokal gebaut und geprüft, aber noch nicht im Portal veröffentlicht** (Freigabe des Nutzers ausstehend). Nach Freigabe werden Launcher 2.5.0 mit Vorgänger 2.2.0 und die zwölf Programme mit ihren Vorgängerversionen hochgeladen.
+  - **Nicht veröffentlicht (Freigabe des Nutzers ausstehend):** Launcher 2.6.0 mit Vorgänger 2.5.0, NeroRetro 1.0.0 sowie aus 2.5.0 Launcher 2.5.0 (Vorgänger 2.2.0) und die zwölf Programme mit ihren Vorgängerversionen.
 - **Installation:** Installer starten (stille Installation `/S` möglich; in Git Bash
   `MSYS2_ARG_CONV_EXCL='*'` setzen). Installationsziel pro Benutzer:
   `%LOCALAPPDATA%\Programs\<Name>\`.

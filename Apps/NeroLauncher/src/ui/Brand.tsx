@@ -11,6 +11,7 @@ import {
   FolderKanban,
   Gamepad2,
   HardDrive,
+  Joystick,
   Keyboard,
   LayoutDashboard,
   Library,
@@ -95,7 +96,9 @@ export function GlyphIcon({ iconKey, size = 22 }: { iconKey: GlyphKey; size?: nu
                               ? HardDrive
                               : iconKey === 'replay'
                                 ? Video
-                                : iconKey === 'launcher'
+                                : iconKey === 'retro'
+                                  ? Joystick
+                                  : iconKey === 'launcher'
                                   ? LayoutDashboard
                                   : AppWindow;
   return <Icon size={size} />;

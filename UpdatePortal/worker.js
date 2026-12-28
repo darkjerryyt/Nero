@@ -41,6 +41,7 @@ const APPS = {
   nerogamehub: 'NeroGameHub',
   nerostorage: 'NeroStorage',
   neroreplay: 'NeroReplay',
+  neroretro: 'NeroRetro',
 };
 
 const STATE_KEY = 'portal.json';

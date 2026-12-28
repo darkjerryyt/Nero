@@ -7,6 +7,7 @@ import {
   Download,
   Gamepad2,
   HardDrive,
+  Joystick,
   Keyboard,
   Library,
   Play,
@@ -203,7 +204,7 @@ export function GamingPage({ ctx }: { ctx: LauncherCtx }) {
       <PageHead
         kicker="NERO GAMING SUITE"
         title="Gaming"
-        description="Sieben eigenständige Gaming-Programme mit gemeinsamem Design, einheitlicher Versionsverwaltung und zentraler Aktualisierung. Statuswerte stammen aus den installierten Programmen; fehlende Messungen werden nicht erfunden."
+        description="Acht eigenständige Gaming-Programme mit gemeinsamem Design, einheitlicher Versionsverwaltung und zentraler Aktualisierung. Statuswerte stammen aus den installierten Programmen; fehlende Messungen werden nicht erfunden."
         actions={
           <>
             <button type="button" className="n-btn" onClick={() => ctx.navigate('apps')}>
@@ -235,9 +236,9 @@ export function GamingPage({ ctx }: { ctx: LauncherCtx }) {
       <div className="gp-metrics">
         <MetricCard
           label="Gaming-Programme"
-          value={`${installedCount}/7`}
-          sub={installedCount === 7 ? 'Alle Programme verfügbar' : `${7 - installedCount} nicht installiert`}
-          tone={installedCount === 7 ? 'ok' : 'default'}
+          value={`${installedCount}/${gamingApps.length}`}
+          sub={installedCount === gamingApps.length ? 'Alle Programme verfügbar' : `${gamingApps.length - installedCount} nicht installiert`}
+          tone={installedCount === gamingApps.length ? 'ok' : 'default'}
         />
         <MetricCard
           label="Controller"
@@ -433,6 +434,7 @@ export function GamingPage({ ctx }: { ctx: LauncherCtx }) {
             { id: 'nerogamehub', label: 'Spielebibliothek öffnen', hint: 'Spiele erkennen und starten', icon: <Library size={16} /> },
             { id: 'nerostorage', label: 'Speicher analysieren', hint: 'Laufwerke und Caches', icon: <HardDrive size={16} /> },
             { id: 'neroreplay', label: 'Aufnahme starten', hint: 'Screenshot und Instant Replay', icon: <Video size={16} /> },
+            { id: 'neroretro', label: 'Alte Spiele starten', hint: 'DOS, Windows, Android', icon: <Joystick size={16} /> },
           ].map((q) => {
             const app = ctx.apps.find((a) => a.id === q.id);
             return (

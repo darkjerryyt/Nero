@@ -28,14 +28,14 @@
       gamingNav.click();
       await sleep(900);
       chk('gaming: Seite gerendert', !!document.querySelector('.gaming-page'));
-      chk('gaming: 7 Programmkarten', document.querySelectorAll('.gp-program-card').length === 7, document.querySelectorAll('.gp-program-card').length);
+      chk('gaming: 8 Programmkarten', document.querySelectorAll('.gp-program-card').length === 8, document.querySelectorAll('.gp-program-card').length);
       chk('gaming: Systemstatus zeigt RAM aus Geräteinfo', /RAM\s+\d+([.,]\d+)?\s*(B|KB|MB|GB|TB)/.test(document.body.innerText || ''), (document.body.innerText || '').slice(0, 200));
       const stateRes = await invoke('nero:gaming:states');
       chk('gaming: States IPC liefert Objekt', !!(stateRes && typeof stateRes === 'object' && stateRes.states && typeof stateRes.states === 'object'), stateRes && Object.keys(stateRes));
       const devRes = await invoke('nero:gaming:devices', { classes: ['HIDClass'] });
       chk('gaming: Geräte IPC liefert Liste', Array.isArray(devRes), devRes && typeof devRes);
       const infoRes = await invoke('nero:gaming:info');
-      chk('gaming: Info IPC (Launcher)', !!(infoRes && infoRes.appId === 'nerolauncher' && infoRes.version === '2.5.0'), infoRes);
+      chk('gaming: Info IPC (Launcher)', !!(infoRes && infoRes.appId === 'nerolauncher' && infoRes.version === '2.6.0'), infoRes);
       out.gaming = { programCards: document.querySelectorAll('.gp-program-card').length, deviceCount: Array.isArray(devRes) ? devRes.length : null };
       const homeBtn = Array.from(document.querySelectorAll('.sidebar button')).find((b) => /Dashboard/i.test(b.textContent || ''));
       if (homeBtn) homeBtn.click();
@@ -136,7 +136,7 @@
         unconfirmed: res.unconfirmed.length,
       };
       const ids = res.apps.map((a) => a.appId);
-      for (const id of ['nerolauncher', 'nerotext', 'nerotabelle', 'neronotizen', 'neroslides', 'neroedit', 'nerocut', 'neroprint', 'nerocontrol', 'neromonitor', 'neroping', 'neroinput', 'nerogamehub', 'nerostorage', 'neroreplay']) {
+      for (const id of ['nerolauncher', 'nerotext', 'nerotabelle', 'neronotizen', 'neroslides', 'neroedit', 'nerocut', 'neroprint', 'nerocontrol', 'neromonitor', 'neroping', 'neroinput', 'nerogamehub', 'nerostorage', 'neroreplay', 'neroretro']) {
         chk(`discovery: Eintrag ${id}`, ids.includes(id), ids);
       }
       chk('discovery: Summary konsistent', res.summary && res.summary.projects === res.projects.count, res.summary);
@@ -187,11 +187,11 @@
     if (uc && uc.ok) {
       chk('update-center: Release-Ordner gefunden', uc.releaseDirExists === true, uc.releaseDir);
       chk('update-center: Prüfsummen verfügbar', uc.checksumsAvailable === true);
-      chk('update-center: 15 Einträge (Launcher + 7 Office + 7 Gaming)', uc.apps.length === 15, uc.apps.length);
+      chk('update-center: 16 Einträge (Launcher + 7 Office + 8 Gaming)', uc.apps.length === 16, uc.apps.length);
       const self = uc.apps.find((a) => a.appId === 'nerolauncher');
-      chk('update-center: Launcher-Eintrag mit Selbstupdate', !!(self && self.selfUpdate === true && self.latestVersion === '2.5.0'), self);
+      chk('update-center: Launcher-Eintrag mit Selbstupdate', !!(self && self.selfUpdate === true && self.latestVersion === '2.6.0'), self);
       chk('update-center: Cloud-Quelle voreingestellt', !!(uc.cloud && uc.cloud.configured === true && String(uc.cloud.url).includes('nero-update-portal-64gh6w.freebuff.site/updates.json')), uc.cloud);
-      const expectedGamingVersions = { nerocontrol: '1.2.0', neromonitor: '1.2.0', neroping: '1.1.0', neroinput: '1.1.0', nerogamehub: '1.1.0', nerostorage: '1.1.0', neroreplay: '1.1.0' };
+      const expectedGamingVersions = { nerocontrol: '1.2.0', neromonitor: '1.2.0', neroping: '1.1.0', neroinput: '1.1.0', nerogamehub: '1.1.0', nerostorage: '1.1.0', neroreplay: '1.1.0', neroretro: '1.0.0' };
       for (const [id, expectedVersion] of Object.entries(expectedGamingVersions)) {
         const a = uc.apps.find((x) => x.appId === id);
         chk(
@@ -239,7 +239,7 @@
       chk('update-check: keine Auto-Installation bei force', !!(check && check.updated.length === 0), check && check.updated);
 
       const selfUp = await invoke('nero:launcher:run-self-update');
-      chk('run-self-update: 2.5.0 ist aktuell (kein Installer geöffnet)', !!(selfUp && selfUp.ok && selfUp.upToDate === true), selfUp);
+      chk('run-self-update: 2.6.0 ist aktuell (kein Installer geöffnet)', !!(selfUp && selfUp.ok && selfUp.upToDate === true), selfUp);
 
       const textApp = uc.apps.find((a) => a.appId === 'nerotext');
       if (textApp && !textApp.installed) {

@@ -6,7 +6,7 @@ keine Abos, keine API-Schlüssel, keine Telemetrie.
 
 | Bestandteil | Version | Windows | Android | Art |
 | --- | --- | --- | --- | --- |
-| **Nero Launcher** | 2.2.0 (Android 2.0.0) | `NeroLauncher-Setup-2.2.0.exe` | `NeroLauncher-2.0.0-android.apk` | Zentrale Plattform: Dashboard, Programmseiten, PC-Erkennung, Update-Center (Cloud-Quelle voreingestellt), Backup, Spiele & Programme, NeroSwitch, **GAMING** |
+| **Nero Launcher** | 2.6.0 (Android 2.0.0) | `NeroLauncher-Setup-2.6.0.exe` | `NeroLauncher-2.0.0-android.apk` | Zentrale Plattform: Dashboard, Programmseiten, PC-Erkennung, Update-Center (Cloud-Quelle voreingestellt), Backup, Spiele & Programme, NeroSwitch, **GAMING** |
 | **NeroText** | 2.0.3 (Android 2.0.0) | `NeroText-Setup-2.0.3.exe` | `NeroText-2.0.0-android.apk` | Textverarbeitung: Abschnitte, wissenschaftliche Dokumente, Serienbrief, DOCX/ODT/RTF/PDF |
 | **NeroTabelle** | 2.0.3 (Android 2.0.0) | `NeroTabelle-Setup-2.0.3.exe` | `NeroTabelle-2.0.0-android.apk` | Tabellenkalkulation: 100+ Funktionen, dynamische Arrays, Analyse, Diagramme, XLSX/ODS |
 | **NeroNotizen** | 2.0.0 | `NeroNotizen-Setup-2.0.0.exe` | `NeroNotizen-2.0.0-android.apk` | Digitales Notizbuch: Aufgaben, Lernkarten, Wiki-Links, Papierkorb, Schutz, Zeichnen |
@@ -21,6 +21,7 @@ keine Abos, keine API-Schlüssel, keine Telemetrie.
 | **NeroGameHub** | 1.0.0 | `NeroGameHub-Setup-1.0.0.exe` | — (keine APK) | Spielebibliothek: Steam/Epic/GOG/Ubisoft/EA/Xbox/Battle.net/Riot (read-only), Verwaltung, Suite-Integration |
 | **NeroStorage** | 1.0.0 | `NeroStorage-Setup-1.0.0.exe` | — (keine APK) | Speicheranalyse: Laufwerke, Ordnergrößen, Caches, Schutzpfade, Papierkorb nach Vorschau |
 | **NeroReplay** | 1.0.0 | `NeroReplay-Setup-1.0.0.exe` | — (keine APK) | Gameplay-Aufnahme: Bildschirm/Audio, Instant Replay, Clips, Timeline, Export |
+| **NeroRetro** | 1.0.0 | `NeroRetro-Setup-1.0.0.exe` | — (keine APK) | Retro-Gaming-Emulatorplattform: Spielebibliothek, Plattform-Erkennung, Systemprofile, DOSBox/86Box/QEMU/Android-Emulator, Spielstände, Kompatibilitätsdatenbank |
 
 Alle fertigen Pakete liegen in `Releases/Windows` und `Releases/Android`, Prüfsummen in
 `Releases/SHA256SUMS.txt`. Die früheren 1.0.0-Pakete bleiben als Rollback-Kandidaten daneben liegen.
@@ -30,6 +31,13 @@ Seite werden neue Installer hochgeladen und `updates.json` bereitgestellt; der L
 über die Adresse `<Website>/updates.json` (Update-Center → Cloud-Update-Quelle). Live-Seite:
 `https://nero-update-portal-64gh6w.freebuff.site`, Vorschau: `https://nero-update-portal-64gh6w-preview.freebuff.site`.
 Details in `UpdatePortal/README.md`.
+
+## NeroRetro 1.0.0 und Nero Launcher 2.6.0 (28.12.2026)
+
+- **NeroRetro 1.0.0** ist das achte Programm der GAMING-Suite: Import als verwaltete Arbeitskopie (Originale bleiben unverändert), Analyse, Bibliothek, Systemprofile, Emulatorverwaltung (DOSBox Staging, DOSBox-X, 86Box, QEMU, Android-Emulator), echte Sitzungssteuerung mit Startprüfung, Spielstände/Snapshots, Kompatibilitätsdatenbank. Keine Emulator-Binaries, Windows-Medien oder Android-Systemabbilder mitgeliefert; nicht unterstützte Plattformen sind markiert. Details: `Documentation/NERO-RETRO.md`.
+- **Nero Launcher 2.6.0:** NeroRetro in der GAMING-Suite (8 Programmkarten, Schnellzugriff, Update-Center 16 Einträge); Update-Portal-Metadaten ergänzt, nichts veröffentlicht.
+- **Nachweisstand:** NeroRetro Typprüfung/Build grün, 49/49 Vitest, verpackter Smoke 49/49, echte Fenster-Laufzeitprüfung mit WinForms-Testfenster bestanden; Launcher 2.6.0 Typprüfung grün, 58/58 Vitest, verpackter Smoke 84/84; Portal-Tests 7/7. Installer: `NeroRetro-Setup-1.0.0.exe` (102.044.709 Bytes, SHA-256 `02e6a90a9c2f8b49b34714c0246b3bd5313407a8ccb86ee08dab23d07d469e01`), `NeroLauncher-Setup-2.6.0.exe` (102.133.704 Bytes, SHA-256 `5e2b8b624d2690cf7f639d8f4581dea0228fda4df70a5c64b60ba623ef70e1d3`), unsigniert, in `Releases/Windows/`, Prüfsummen in `Releases/SHA256SUMS.txt` (59 Einträge).
+- **Nicht real geprüft:** Starts mit DOSBox/86Box/QEMU (nicht installiert), echter Android-Spielstart, echte alte Spiele, winget-Installation, Sichtprüfung aller Oberflächenbereiche; NeroRetro-Installer nicht installiert/deinstalliert. **Veröffentlichung im Portal noch offen** (Freigabe des Nutzers ausstehend). Details: `Documentation/NERO-RETRO-TEST-REPORT.md`.
 
 ## Nero Launcher 2.2.0 und Update-Portal (28.12.2026)
 
@@ -142,11 +150,12 @@ NeroEcosystem/
 │  ├─ NeroGameHub/            Spielebibliothek 1.0.0
 │  ├─ NeroStorage/            Speicheranalyse 1.0.0
 │  ├─ NeroReplay/             Gameplay-Aufnahme und Instant Replay 1.0.0
+│  ├─ NeroRetro/              Retro-Gaming-Emulatorplattform 1.0.0 (Windows)
 ├─ Tools/                     APK-Builder, Icons, gemeinsame Android-Brücke, Manifest (apps.json)
 ├─ Releases/                  Fertige Installer/APKs (2.0.3 + 2.0.0/1.0.0-Bestand; Android 2.0.0) + SHA256SUMS.txt
 ├─ Documentation/             Architektur, Installation, Changelog, Testbericht, Funktionsmatrix,
 │                             NERO-GAMING-{ARCHITECTURE,ROADMAP,FEATURE-MATRIX,TEST-REPORT,
-│                             DEVICE-COMPATIBILITY,RELEASE-MANIFEST}.md
+│                             DEVICE-COMPATIBILITY,RELEASE-MANIFEST}.md, NERO-RETRO*.md
 ├─ Tests/smoke/               Starttests, Launcher-2.0-Smoke, Launcher-Integrationstest
 └─ Backups/                   Quelldatei-Backups von NeroCut 0.3.1 und NeroPrint 1.1.0
 ```
@@ -161,6 +170,10 @@ ursprünglichen Orten. NeroEdit bleibt auf dem Stand 1.0.0.
 - Android-SDK 35 + JDK 11+ für APKs (SDK-Pfad über `Tools/.android-sdk` bzw. `ANDROID_SDK_ROOT`)
 
 ## Ehrlicher Status
+
+**Aktueller Nachtrag (28.12.2026, NeroRetro 1.0.0 / Launcher 2.6.0):** NeroRetro: Typprüfung und Build grün, 49/49 Vitest, verpackter Smoke 49/49, echte Laufzeitprüfung mit WinForms-Testfenster bestanden (nur Windows-Kompatibilität; kein realer DOSBox-/86Box-/QEMU- oder Android-Spielstart, keine echten alten Spiele). Launcher 2.6.0: Typprüfung grün, 58/58 Vitest, verpackter Smoke 84/84; Update-Portal-Tests 7/7. Installer unsigniert in `Releases/Windows/` (59 Prüfsummen-Einträge); nichts im Portal veröffentlicht (Freigabe ausstehend). Vollständig: `Documentation/NERO-RETRO-TEST-REPORT.md`.
+
+**Stand 2.1.0 (historisch):**
 
 - **Automatisierte Tests (28.12.2026, Stand 2.1.0 / Gaming 1.0.0 / NeroControl 1.1.0):** 552 Vitest-Tests in 39 Dateien
   (NeroText 65, NeroTabelle 78, NeroNotizen 72, NeroSlides 86, NeroEdit 67, NeroLauncher 58,

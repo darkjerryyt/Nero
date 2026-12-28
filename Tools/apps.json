@@ -6,7 +6,7 @@
       "productName": "NeroLauncher",
       "dir": "NeroLauncher",
       "package": "app.nero.launcher",
-      "version": "2.5.0",
+      "version": "2.6.0",
       "androidVersion": "2.0.0",
       "versionCode": 200,
       "apk": "NeroLauncher-2.0.0-android.apk",
@@ -212,6 +212,17 @@
       "androidVersion": "1.0.0",
       "icon": "replay",
       "description": "Gameplay-Aufnahme und Instant Replay: Bildschirm, Audio, Puffer, Clips und Timeline."
+    },
+    {
+      "id": "neroretro",
+      "name": "NeroRetro",
+      "productName": "NeroRetro",
+      "dir": "NeroRetro",
+      "package": "app.nero.retro",
+      "version": "1.0.0",
+      "androidVersion": "",
+      "icon": "retro",
+      "description": "Retro-Gaming-Emulatorplattform: Spielebibliothek, Plattform-Erkennung, Systemprofile, DOSBox/86Box/QEMU/Android-Emulator, Spielstände und Kompatibilitätsdatenbank."
     }
   ]
 }

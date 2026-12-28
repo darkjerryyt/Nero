@@ -105,4 +105,11 @@ export const APPS = [
     accent: '#ff4d4d',
     glyph: 'RE',
   },
+  {
+    id: 'neroretro',
+    name: 'NeroRetro',
+    description: 'Retro-Gaming-Emulatorplattform: Spielebibliothek, Plattform-Erkennung, Systemprofile, Emulatorverwaltung, Spielstände und Kompatibilitätsdatenbank.',
+    accent: '#00ff00',
+    glyph: 'RR',
+  },
 ];

@@ -11,7 +11,7 @@ export interface AppDefinition {
   extensions: string[];
   portable: boolean;
   description: string;
-  iconKey: 'text' | 'table' | 'notes' | 'slides' | 'edit' | 'cut' | 'print' | 'control' | 'monitor' | 'ping' | 'input' | 'gamehub' | 'storage' | 'replay';
+  iconKey: 'text' | 'table' | 'notes' | 'slides' | 'edit' | 'cut' | 'print' | 'control' | 'monitor' | 'ping' | 'input' | 'gamehub' | 'storage' | 'replay' | 'retro';
   accent: string;
 }
 
@@ -228,9 +228,24 @@ export const APPS: AppDefinition[] = [
     iconKey: 'replay',
     accent: '#FF4D4D',
   },
+  {
+    id: 'neroretro',
+    name: 'NeroRetro',
+    productName: 'NeroRetro',
+    packageName: 'app.nero.retro',
+    version: '1.0.0',
+    androidVersion: '',
+    installer: 'NeroRetro-Setup-1.0.0.exe',
+    apk: '',
+    extensions: [],
+    portable: false,
+    description: 'Retro-Gaming-Emulatorplattform – Spielebibliothek, Plattform-Erkennung, Systemprofile, DOSBox/86Box/QEMU/Android-Emulator, Spielstände und Kompatibilitätsdatenbank.',
+    iconKey: 'retro',
+    accent: '#00FF00',
+  },
 ];
 
-export const GAMING_IDS = ['nerocontrol', 'neromonitor', 'neroping', 'neroinput', 'nerogamehub', 'nerostorage', 'neroreplay'];
+export const GAMING_IDS = ['nerocontrol', 'neromonitor', 'neroping', 'neroinput', 'nerogamehub', 'nerostorage', 'neroreplay', 'neroretro'];
 
 export const APP_BY_ID: Record<string, AppDefinition> = Object.fromEntries(APPS.map((a) => [a.id, a]));
 

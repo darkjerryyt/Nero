@@ -4,6 +4,17 @@
 module.exports = {
   nerolauncher: [
     {
+      version: '2.6.0',
+      date: 'Dezember 2026',
+      title: 'Nero Launcher 2.6.0 – NeroRetro integriert',
+      notes: [
+        'NeroRetro 1.0.0 ist Teil der GAMING-Suite: Retro-Gaming-Emulatorplattform mit Spielebibliothek, Plattform-Erkennung, Systemprofilen, Emulatorverwaltung und Spielstandssicherung.',
+        'Gaming-Seite zeigt jetzt acht Programmkarten; NeroRetro erscheint außerdem als Schnellzugriff „Alte Spiele starten“.',
+        'NeroRetro wird als Windows-Programm verteilt (kein Android-APK); die Gaming-Seite zählt die Karten dynamisch.',
+        'Enthält alle Funktionen aus 2.5.0 (Design & Hintergrund für alle Programme) unverändert.',
+      ],
+    },
+    {
       version: '2.5.0',
       date: 'Dezember 2026',
       title: 'Nero Launcher 2.5.0 – Design & Hintergrund für alle Programme',
@@ -106,6 +117,23 @@ module.exports = {
       notes: [
         'Programmverwaltung für die gesamte Suite (Installieren, Starten, Schließen, Reparieren, Deinstallieren).',
         'Backup und Wiederherstellung, Dateisuche, Spiele- & Programm-Launcher.',
+      ],
+    },
+  ],
+  neroretro: [
+    {
+      version: '1.0.0',
+      date: 'Dezember 2026',
+      title: 'NeroRetro 1.0.0 – Retro-Gaming-Emulatorplattform',
+      notes: [
+        'Spielebibliothek mit Import per Datei, Ordner, ZIP, ISO/IMG/CUE, APK und Drag-and-drop; Originaldateien bleiben unverändert.',
+        'Automatische Analyse (Plattform, Architektur, Startdatei, Laufzeiten, DirectX-, Kopierschutz- und CD-Hinweise) mit ausdrücklicher Bestätigung bei unklaren Fällen.',
+        'Emulatorverwaltung für DOSBox Staging, DOSBox-X, 86Box, QEMU und Android-Emulator (Erkennung, winget-Installation, eigene Pfade, AVD-Liste und -Anlage) sowie Windows-Kompatibilitätsschicht.',
+        'Systemprofile je Spiel: Vorschläge, Anpassen, Duplizieren, Zurücksetzen, mehrere Profile, alternative Technik, automatische Profil-Sicherungen.',
+        'Eigene, von NeroRetro verwaltete Emulatorfenster (Fokus, Größe, randloses Vollbild, Screenshot, Beenden) mit ehrlicher Startprüfung; keine vorgetäuschte Einbettung, keine erfundenen FPS.',
+        'Spielstände und Snapshots: Dateisicherungen, QEMU-qcow2-Snapshots, Android-AVD-Snapshots, Sicherung vor Wiederherstellung und Profiländerung.',
+        'Lokale Kompatibilitätsdatenbank mit Emulatorversion, Ergebnis, Fehlerbericht und Alternativvorschlägen; Eingabe- und Controllerübersicht.',
+        'Grenzen: Windows-Installationsmedien und Android-Systemabbilder werden nicht mitgeliefert; DOSBox/86Box/QEMU-Startwege sind ohne echte Spiele getestet (Unit-Tests und Laufzeitprüfung der Fensterverwaltung).',
       ],
     },
   ],
