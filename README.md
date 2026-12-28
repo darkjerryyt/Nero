@@ -14,7 +14,7 @@ keine Abos, keine API-Schlüssel, keine Telemetrie.
 | **NeroEdit** | 1.0.0 | `NeroEdit-Setup-1.0.0.exe` | `NeroEdit-1.0.0-android.apk` | Bildbearbeitung (Ebenen, Auswahl, Pinsel, Filter) – unverändert aus 1.0 |
 | **NeroCut** | 0.3.1 (Android 0.1.1) | `NeroCut-0.3.1-win-x64.exe` (portabel) | `NeroCut-0.1.1-android.apk` | Bestehendes KI-Videoschnittprogramm (unverändert übernommen) |
 | **NeroPrint** | 1.1.0 | `NeroPrint-Setup-1.1.0.exe` | `NeroPrint-1.1.0-android-debug.apk` | Bestehendes Foto-zu-3D-Programm (unverändert übernommen) |
-| **NeroControl** | 1.0.0 | `NeroControl-Setup-1.0.0.exe` | — (keine APK) | Controller-Toolkit: Drift-Diagnose, Software-Kalibrierung, Button-/Trigger-/Vibrationstest, Profile |
+| **NeroControl** | 1.1.0 | `NeroControl-Setup-1.1.0.exe` | — (keine APK) | Controller-Kalibrierung und systemweite Stick-Drift-Korrektur: virtueller Xbox-360-Controller (ViGEmBus), Ruhe-Kalibrierung, dynamische Deadzone, Live-Diagramme, Spielprofile, Gerätetests |
 | **NeroMonitor** | 1.0.0 | `NeroMonitor-Setup-1.0.0.exe` | — (keine APK) | PC-Monitoring: FPS/Frametime (eigenes Fenster), CPU/GPU/RAM, Temperaturen, Overlay, Benchmarks |
 | **NeroPing** | 1.0.0 | `NeroPing-Setup-1.0.0.exe` | — (keine APK) | Netzwerkdiagnose: Ping, Jitter, Verlust, DNS, TCP, Adapter, Spielprofile, Export |
 | **NeroInput** | 1.0.0 | `NeroInput-Setup-1.0.0.exe` | — (keine APK) | Maus-/Tastaturdiagnose: Tastentest, Klicks, Polling, Ghosting, Reaktionszeit, Berichte |
@@ -30,6 +30,13 @@ Seite werden neue Installer hochgeladen und `updates.json` bereitgestellt; der L
 über die Adresse `<Website>/updates.json` (Update-Center → Cloud-Update-Quelle). Live-Seite:
 `https://nero-update-portal-64gh6w.freebuff.site`, Vorschau: `https://nero-update-portal-64gh6w-preview.freebuff.site`.
 Details in `UpdatePortal/README.md`.
+
+## NeroControl 1.1.0 (28.12.2026)
+
+- **Systemweite Stick-Drift-Korrektur** über einen virtuellen Xbox-360-Controller (ViGEmBus, bereits installierter signierter Treiber; keine Treiberinstallation, keine Adminrechte), inkl. Not-Aus (`Strg+Alt+F12`), Watchdog, sicherem Rückfall und Deinstallationsmöglichkeit.
+- **Erweiterte Kalibrierung:** automatische Ruhe-Kalibrierung über mehrere Zeitabschnitte, Erkennung von konstanter Drift, Rauschen und X/Y-Ungleichmäßigkeit, dynamische Deadzone, Vorher/Nachher-Vergleich, Bewegungsbereichstest, Profile speichern/importieren/exportieren.
+- **Oberfläche:** Übersicht, Drift-Diagnose, Kalibrierung, Virtueller Controller, Profile, Gerätetest, Einstellungen; zwei große Live-Diagramme (Original links, korrigiert rechts).
+- **Nachweisstand:** virtueller Controller in XInput real geprüft (10/10), Electron-Smoke 20/20, 32 Kernlogik-Tests; **nicht** geprüft: realer Controller, Drift-Korrektur in einem externen Spiel, HidHide-Ausblendung. Details: `Documentation/NEROCONTROL-1.1.0.md`.
 
 ## Was ist neu in 2.1.0 (NERO GAMING SUITE)
 
@@ -121,7 +128,7 @@ NeroEcosystem/
 │  ├─ NeroNotizen/            Notizen 2.0
 │  ├─ NeroSlides/             Präsentationen 2.0
 │  ├─ NeroEdit/               Bildbearbeitung 1.0 (unverändert)
-│  ├─ NeroControl/            Controller-Toolkit 1.0.0
+│  ├─ NeroControl/            Controller-Kalibrierung & Drift-Korrektur 1.1.0
 │  ├─ NeroMonitor/            PC-Performance-Monitoring 1.0.0
 │  ├─ NeroPing/               Netzwerkdiagnose 1.0.0
 │  ├─ NeroInput/              Maus- und Tastaturdiagnose 1.0.0
@@ -148,13 +155,15 @@ ursprünglichen Orten. NeroEdit bleibt auf dem Stand 1.0.0.
 
 ## Ehrlicher Status
 
-- **Automatisierte Tests (28.12.2026, Stand 2.1.0 / Gaming 1.0.0):** 540 Vitest-Tests in 39 Dateien
+- **Automatisierte Tests (28.12.2026, Stand 2.1.0 / Gaming 1.0.0 / NeroControl 1.1.0):** 552 Vitest-Tests in 39 Dateien
   (NeroText 65, NeroTabelle 78, NeroNotizen 72, NeroSlides 86, NeroEdit 67, NeroLauncher 58,
-  NeroControl 20, NeroMonitor 11, NeroPing 22, NeroInput 18, NeroGameHub 14, NeroStorage 13,
+  NeroControl 32, NeroMonitor 11, NeroPing 22, NeroInput 18, NeroGameHub 14, NeroStorage 13,
   NeroReplay 16), alle bestanden. Typprüfung aller Gaming-Programme und des Launchers grün.
-- **Builds:** Windows-Installer (NSIS, x64, unsigniert) für alle sieben Gaming-Programme 1.0.0 und
-  NeroLauncher 2.1.0 gebaut; die Office-Installer bleiben 2.0.3 (NeroNotizen 2.0.0, NeroEdit 1.0.0,
-  NeroCut 0.3.1, NeroPrint 1.1.0). SHA-256 in `Releases/SHA256SUMS.txt` (40 Einträge).
+  Zusätzlich für NeroControl 1.1.0: Helfer/XInput-Prüfung 10/10 und Electron-Smoke 20/20 (Entwicklung und verpackt);
+  die Drift-Korrektur in einem externen Spiel ist nicht nachgewiesen (kein realer Controller auf dem Test-PC).
+- **Builds:** Windows-Installer (NSIS, x64, unsigniert) für alle sieben Gaming-Programme 1.0.0,
+  **NeroControl 1.1.0** und NeroLauncher 2.1.0 gebaut; die Office-Installer bleiben 2.0.3 (NeroNotizen 2.0.0, NeroEdit 1.0.0,
+  NeroCut 0.3.1, NeroPrint 1.1.0). SHA-256 in `Releases/SHA256SUMS.txt` (41 Einträge).
   Android-APKs bleiben unverändert auf 2.0.0; keine Gaming-APKs gebaut.
 - **Starttests/Installation:** Gaming-Apps verpackt und installiert ohne JavaScript-Fehler; Launcher
   2.1.0 verpackt und installiert mit 81/81 Smoke-Prüfungen (Gaming-Seite mit 7 Programmkarten

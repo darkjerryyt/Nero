@@ -1,4 +1,157 @@
-import type { PadSnapshot } from '../core/control';
+import { normalizeStick, type PadSnapshot, type StickCalibration } from '../core/control';
+
+export function StickDiagram({
+  label,
+  x,
+  y,
+  deadzoneX,
+  deadzoneY,
+  outerDeadzone = 1,
+  trail = [],
+  drift = null,
+  driftLabel,
+  color = '#00FF00',
+  size = 300,
+  simulated = false,
+  empty = false,
+  caption,
+}: {
+  label: string;
+  x: number;
+  y: number;
+  deadzoneX: number;
+  deadzoneY?: number;
+  outerDeadzone?: number;
+  trail?: { x: number; y: number }[];
+  drift?: { x: number; y: number } | null;
+  driftLabel?: string;
+  color?: string;
+  size?: number;
+  simulated?: boolean;
+  empty?: boolean;
+  caption?: string;
+}) {
+  const cx = 110;
+  const cy = 110;
+  const R = 88;
+  const dzY = deadzoneY === undefined ? deadzoneX : deadzoneY;
+  const cxg = (v: number) => cx + Math.max(-1, Math.min(1, v)) * R;
+  const cyg = (v: number) => cy + Math.max(-1, Math.min(1, v)) * R;
+  const px = cxg(x);
+  const py = cyg(y);
+  const trailPoints = trail
+    .slice(-140)
+    .map((p) => `${cxg(p.x).toFixed(2)},${cyg(p.y).toFixed(2)}`)
+    .join(' ');
+  const gid = `nc-diag-${label.replace(/[^a-z0-9]/gi, '')}-${color.replace('#', '')}`;
+  const mag = Math.hypot(x, y);
+  const angle = (Math.atan2(y, x) * 180) / Math.PI;
+  const driftMag = drift ? Math.hypot(drift.x, drift.y) : 0;
+  return (
+    <div className="nc-diagram" style={{ width: size }}>
+      <div className="nc-stick-head">
+        <strong>{label}</strong>
+        {simulated && <span className="nc-sim-chip">SIMULATION</span>}
+      </div>
+      <div className="nc-stick-svg">
+        <svg viewBox="0 0 220 220" width="100%" height="100%" role="img" aria-label={`${label}: X ${x.toFixed(3)}, Y ${y.toFixed(3)}`}>
+          <defs>
+            <radialGradient id={gid} cx="50%" cy="42%" r="70%">
+              <stop offset="0" stopColor="#13201d" />
+              <stop offset="1" stopColor="#070b0a" />
+            </radialGradient>
+            <marker id={`${gid}-arrow`} viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 0 L 10 5 L 0 10 z" fill="#ffb020" />
+            </marker>
+          </defs>
+          <circle cx={cx} cy={cy} r={R + 12} fill={`url(#${gid})`} stroke="rgba(255,255,255,0.14)" strokeWidth="1.2" />
+          {[0.25, 0.5, 0.75].map((f) => (
+            <circle key={f} cx={cx} cy={cy} r={R * f} fill="none" stroke="rgba(255,255,255,0.06)" strokeWidth="1" />
+          ))}
+          <line x1={cx - R} y1={cy} x2={cx + R} y2={cy} stroke="rgba(255,255,255,0.12)" strokeWidth="1" />
+          <line x1={cx} y1={cy - R} x2={cx} y2={cy + R} stroke="rgba(255,255,255,0.12)" strokeWidth="1" />
+          <line x1={cx + R * 0.707} y1={cy - R * 0.707} x2={cx - R * 0.707} y2={cy + R * 0.707} stroke="rgba(255,255,255,0.04)" strokeWidth="1" />
+          <line x1={cx - R * 0.707} y1={cy - R * 0.707} x2={cx + R * 0.707} y2={cy + R * 0.707} stroke="rgba(255,255,255,0.04)" strokeWidth="1" />
+          {/* Bewegungsradius (Außengrenze) */}
+          <circle cx={cx} cy={cy} r={Math.max(1, Math.min(1, outerDeadzone) * R)} fill="none" stroke="rgba(255,176,32,0.45)" strokeWidth="1.2" strokeDasharray="2 4" />
+          {/* Deadzone-Kreis/-Ellipse */}
+          <ellipse
+            cx={cx}
+            cy={cy}
+            rx={Math.max(1, Math.min(1, deadzoneX) * R)}
+            ry={Math.max(1, Math.min(1, dzY) * R)}
+            fill="rgba(0,255,0,0.05)"
+            stroke="rgba(0,255,0,0.6)"
+            strokeWidth="1.4"
+            strokeDasharray="5 4"
+          />
+          {/* Mittelpunkt */}
+          <line x1={cx - 5} y1={cy} x2={cx + 5} y2={cy} stroke="rgba(255,255,255,0.55)" strokeWidth="1.2" />
+          <line x1={cx} y1={cy - 5} x2={cx} y2={cy + 5} stroke="rgba(255,255,255,0.55)" strokeWidth="1.2" />
+          {/* Verlauf */}
+          {trailPoints && <polyline points={trailPoints} fill="none" stroke={color} strokeOpacity="0.42" strokeWidth="1.8" strokeLinejoin="round" />}
+          {/* Drift-Richtung */}
+          {drift && driftMag > 0.002 && (
+            <>
+              <line x1={cx} y1={cy} x2={cxg(drift.x)} y2={cyg(drift.y)} stroke="#ffb020" strokeWidth="2" strokeDasharray="4 3" markerEnd={`url(#${gid}-arrow)`} />
+              <circle cx={cxg(drift.x)} cy={cyg(drift.y)} r="4" fill="#ffb020" />
+            </>
+          )}
+          {!empty && (
+            <>
+              <circle cx={px} cy={py} r="17" fill={color} fillOpacity="0.12" />
+              <circle cx={px} cy={py} r="8.5" fill={color} stroke="#04130b" strokeWidth="1.8" />
+              <line x1={cx} y1={cy} x2={px} y2={py} stroke={color} strokeOpacity="0.55" strokeWidth="1.8" />
+            </>
+          )}
+        </svg>
+      </div>
+      <div className="nc-stick-values g-mono">
+        {empty ? (
+          <span className="g-muted">—</span>
+        ) : (
+          <>
+            <span>X {x >= 0 ? '+' : ''}{x.toFixed(3)}</span>
+            <span>Y {y >= 0 ? '+' : ''}{y.toFixed(3)}</span>
+            <span>|r| {mag.toFixed(3)}</span>
+            <span>{mag > 0.001 ? `${angle.toFixed(0)}°` : '—'}</span>
+          </>
+        )}
+      </div>
+      <div className="nc-diagram-meta g-small g-muted g-mono">
+        <span>Deadzone {Math.round(deadzoneX * 100)} % / {Math.round(dzY * 100)} %</span>
+        <span>Radius {Math.round(outerDeadzone * 100)} %</span>
+        <span>Drift {driftMag > 0.002 ? `${(driftMag).toFixed(3)}${driftLabel ? ` · ${driftLabel}` : ''}` : '—'}</span>
+      </div>
+      {caption && <div className="nc-stick-caption g-small g-muted">{caption}</div>}
+    </div>
+  );
+}
+
+export function CurvePreview({ cfg, color = '#00FF00', height = 110, label }: { cfg: StickCalibration; color?: string; height?: number; label?: string }) {
+  const width = 220;
+  const points: string[] = [];
+  for (let i = 0; i <= 40; i++) {
+    const v = i / 40;
+    const out = normalizeStick(v, 0, cfg).x;
+    const px = 14 + v * (width - 28);
+    const py = height - 12 - Math.max(0, Math.min(1, out)) * (height - 24);
+    points.push(`${px.toFixed(1)},${py.toFixed(1)}`);
+  }
+  const dzLineX = 14 + Math.min(1, cfg.innerDeadzoneX) * (width - 28);
+  return (
+    <div className="nc-curve-preview">
+      <svg viewBox={`0 0 ${width} ${height}`} width="100%" height={height} role="img" aria-label={label || 'Sensitivitätskurve'}>
+        <rect x="14" y="12" width={width - 28} height={height - 24} fill="rgba(255,255,255,0.02)" stroke="rgba(255,255,255,0.12)" />
+        <line x1={dzLineX} y1="12" x2={dzLineX} y2={height - 12} stroke="rgba(0,255,0,0.4)" strokeDasharray="3 3" strokeWidth="1" />
+        <polyline points={points.join(' ')} fill="none" stroke={color} strokeWidth="2" strokeLinejoin="round" />
+        <text x="16" y={height - 2} fontSize="9" fill="rgba(255,255,255,0.5)">0</text>
+        <text x={width - 26} y={height - 2} fontSize="9" fill="rgba(255,255,255,0.5)">1.0</text>
+      </svg>
+      {label && <div className="g-small g-muted">{label}</div>}
+    </div>
+  );
+}
 
 export function StickPad({
   label,

@@ -4,17 +4,24 @@ import {
   AlertTriangle,
   CheckCircle2,
   Copy,
+  Cpu,
   Crosshair,
   Download,
+  ExternalLink,
   FileJson,
   Gamepad2,
   Gauge,
   History,
+  Play,
   Plug,
   Plus,
+  Power,
   RefreshCw,
   RotateCcw,
   Save,
+  Settings,
+  ShieldAlert,
+  ShieldCheck,
   SlidersHorizontal,
   Square,
   Target,
@@ -50,8 +57,15 @@ import {
   BUTTON_LABELS_DE,
   BUTTON_LABELS_EN,
   activeConnectionLabel,
+  analyzeMovementRange,
+  analyzeRestCalibration,
   analyzeReturn,
   analyzeTriggerSamples,
+  buildVirtualReport,
+  calibrationFromAnalysis,
+  compareCorrection,
+  effectiveDeadzone,
+  filterSourcePads,
   assessDrift,
   buildDriftReport,
   builtinProfiles,
@@ -70,9 +84,12 @@ import {
   snapshotFromGamepad,
   summarizeLatency,
   validateProfile,
+  type CalibrationAnalysis,
   type ControllerCalibration,
   type ControlProfile,
+  type CorrectionComparison,
   type DriftReport,
+  type RangeAnalysis,
   type LatencySummary,
   type PadSnapshot,
   type ReturnAnalysis,
@@ -82,30 +99,66 @@ import {
   type TriggerStats,
   clamp,
 } from './core/control';
-import { ControllerSchematic, StickPad, TriggerBar } from './components/visuals';
+import { ControllerSchematic, CurvePreview, StickDiagram, StickPad, TriggerBar } from './components/visuals';
 
 const log = createLogger('nerocontrol');
 const PROFILES_KEY = 'nerocontrol:profiles:v1';
 const ACTIVE_KEY = 'nerocontrol:active:v1';
 const HISTORY_KEY = 'nerocontrol:history:v1';
-const APP_VERSION = '1.0.0';
+const APP_VERSION = '1.1.0';
 
-type Section =
-  | 'overview'
-  | 'drift'
-  | 'calibration'
-  | 'buttons'
-  | 'triggers'
-  | 'vibration'
-  | 'gyro'
-  | 'latency'
-  | 'profiles'
-  | 'integration'
-  | 'history';
+type Section = 'overview' | 'drift' | 'calibration' | 'virtual' | 'profiles' | 'devicetest' | 'settings';
+type DeviceTab = 'buttons' | 'triggers' | 'vibration' | 'gyro' | 'latency';
+
+interface DriverInfo {
+  ok: boolean;
+  isWindows: boolean;
+  checkedAt: number;
+  vigem: {
+    installed: boolean;
+    running: boolean;
+    version: string | null;
+    deviceName: string | null;
+    serviceStatus: string;
+    startType?: string | null;
+    license: string;
+    project: string;
+    sourceUrl: string;
+    uninstallCommand: string | null;
+    uninstallGuid: string | null;
+  };
+  hidhide: {
+    installed: boolean;
+    running: boolean;
+    version: string | null;
+    serviceStatus: string | null;
+    cliPath: string | null;
+    license: string;
+    docsUrl: string;
+  };
+  helper: { available: boolean; kind: string };
+  canCreate: boolean;
+  error: string | null;
+}
+
+interface VirtualStatus {
+  active: boolean;
+  starting: boolean;
+  userIndex: number | null;
+  serial: number | null;
+  startedAt: number | null;
+  updates: number;
+  lastUpdateAt: number | null;
+  lastError: string | null;
+  helperAvailable: boolean;
+  shortcut: string;
+  shortcutLabel: string;
+  shortcutRegistered: boolean;
+}
 
 interface HistoryEntry {
   id: string;
-  kind: 'drift' | 'latency' | 'return';
+  kind: 'drift' | 'latency' | 'return' | 'calibration' | 'range';
   at: number;
   model: string;
   simulated: boolean;
@@ -175,6 +228,8 @@ function SliderField({
 export default function App() {
   const { lang, t, prefs, setLang, setTheme, ready } = useGamingPrefs();
   const [section, setSection] = useState<Section>('overview');
+  const [deviceTab, setDeviceTab] = useState<DeviceTab>('buttons');
+  const [profileTab, setProfileTab] = useState<'profiles' | 'integration'>('profiles');
   const [simulation, setSimulation] = useState(false);
   const simulationRef = useRef(simulation);
   simulationRef.current = simulation;
@@ -192,6 +247,8 @@ export default function App() {
   const [pads, setPads] = useState<PadSnapshot[]>([]);
   const [activePadId, setActivePadId] = useState<string>('');
   const allLatestRef = useRef<PadSnapshot[]>([]);
+  const virtualActiveRef = useRef(false);
+  const virtualUserIndexRef = useRef<number | null>(null);
   const [connectionHistory, setConnectionHistory] = useState<
     { at: number; type: 'connected' | 'disconnected'; name: string; connection: string }[]
   >([]);
@@ -210,6 +267,7 @@ export default function App() {
         raw = [];
       }
       let snaps = raw.map((g) => snapshotFromGamepad(g, ts));
+      snaps = filterSourcePads(snaps, { virtualActive: virtualActiveRef.current, virtualUserIndex: virtualUserIndexRef.current });
       if (simulationRef.current) snaps = [simulateSnapshot(ts), ...snaps];
       allLatestRef.current = snaps;
       if (ts - lastPush > 50) {
@@ -309,6 +367,8 @@ export default function App() {
     () => profiles.find((p) => p.id === activeProfileId) || profiles[0],
     [profiles, activeProfileId],
   );
+  const activeProfileRef = useRef<ControlProfile | undefined>(activeProfile);
+  activeProfileRef.current = activeProfile;
 
   const persistProfiles = useCallback((next: ControlProfile[]) => {
     setProfiles(next);
@@ -367,13 +427,28 @@ export default function App() {
     left: [],
     right: [],
   });
+  const [correctedTrail, setCorrectedTrail] = useState<{ left: { x: number; y: number }[]; right: { x: number; y: number }[] }>({
+    left: [],
+    right: [],
+  });
   useEffect(() => {
     const timer = setInterval(() => {
       const pad = activePadRef.current;
       if (!pad) return;
+      const lx = pad.axes[0] ?? 0;
+      const ly = pad.axes[1] ?? 0;
+      const rx = pad.axes[2] ?? 0;
+      const ry = pad.axes[3] ?? 0;
       setLiveTrail((prev) => ({
-        left: [...prev.left.slice(-70), { x: pad.axes[0] ?? 0, y: pad.axes[1] ?? 0 }],
-        right: [...prev.right.slice(-70), { x: pad.axes[2] ?? 0, y: pad.axes[3] ?? 0 }],
+        left: [...prev.left.slice(-70), { x: lx, y: ly }],
+        right: [...prev.right.slice(-70), { x: rx, y: ry }],
+      }));
+      const cal = activeProfileRef.current?.calibration ?? defaultCalibration();
+      const cl = normalizeStick(lx, ly, cal.left);
+      const cr = normalizeStick(rx, ry, cal.right);
+      setCorrectedTrail((prev) => ({
+        left: [...prev.left.slice(-70), { x: cl.x, y: cl.y }],
+        right: [...prev.right.slice(-70), { x: cr.x, y: cr.y }],
       }));
     }, 100);
     return () => clearInterval(timer);
@@ -389,6 +464,10 @@ export default function App() {
     () => normalizeStick(rightRaw.x, rightRaw.y, activeProfile?.calibration.right ?? defaultStickCalibration()),
     [rightRaw.x, rightRaw.y, activeProfile],
   );
+  const [vizSide, setVizSide] = useState<'left' | 'right'>('left');
+  const vizRaw = vizSide === 'left' ? leftRaw : rightRaw;
+  const vizCorrected = vizSide === 'left' ? leftCorrected : rightCorrected;
+  const vizCfg = activeProfile?.calibration[vizSide] ?? defaultStickCalibration();
 
   /* ------------------------- PnP-Geräte ------------------------- */
 
@@ -574,6 +653,339 @@ export default function App() {
     return () => clearInterval(timer);
   }, [returnSession, pushHistory]);
 
+  /* ------------------------- Virtueller Controller ------------------------- */
+
+  const [driverInfo, setDriverInfo] = useState<DriverInfo | null>(null);
+  const [driverLoading, setDriverLoading] = useState(false);
+  const [vcStatus, setVcStatus] = useState<VirtualStatus | null>(null);
+  const [vcBusy, setVcBusy] = useState(false);
+
+  useEffect(() => {
+    virtualActiveRef.current = !!vcStatus?.active;
+    virtualUserIndexRef.current = vcStatus?.userIndex ?? null;
+  }, [vcStatus?.active, vcStatus?.userIndex]);
+
+  const loadDriverInfo = useCallback(async (force = false) => {
+    if (!host.isDesktop) return;
+    setDriverLoading(true);
+    try {
+      const info = await gamingInvoke<DriverInfo>('nero:control:driver-info', { force });
+      setDriverInfo(info);
+    } catch (e) {
+      log.warn('Treiberstatus fehlgeschlagen', e);
+    } finally {
+      setDriverLoading(false);
+    }
+  }, []);
+
+  const refreshVcStatus = useCallback(async () => {
+    if (!host.isDesktop) return;
+    try {
+      const s = await gamingInvoke<VirtualStatus>('nero:control:virtual-status');
+      setVcStatus(s);
+    } catch {
+      /* Statusabfrage ist optional */
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!host.isDesktop) return;
+    void loadDriverInfo();
+    void refreshVcStatus();
+    const bridge = (window as unknown as { neroDesktop?: { on?: (ch: string, cb: (data: unknown) => void) => () => void } }).neroDesktop;
+    const off = bridge?.on?.('nero:control:virtual-event', (data) => {
+      const evt = data as { type?: string; message?: string };
+      void refreshVcStatus();
+      if (evt?.type === 'emergency-stop') {
+        notify(evt.message || t('Not-Aus ausgelöst.', 'Emergency stop triggered.'), 'warn');
+      } else if (evt?.type === 'exited') {
+        notify(evt.message || t('Virtueller Controller beendet – Originaleingabe ist wieder aktiv.', 'Virtual controller stopped – original input is active again.'), 'err');
+      }
+    });
+    return () => {
+      try {
+        off?.();
+      } catch {
+        /* ignore */
+      }
+    };
+  }, [loadDriverInfo, refreshVcStatus, notify, t]);
+
+  useEffect(() => {
+    if (!vcStatus?.active) return;
+    const timer = setInterval(() => void refreshVcStatus(), 1000);
+    return () => clearInterval(timer);
+  }, [vcStatus?.active, refreshVcStatus]);
+
+  // Korrigierte Eingaben ~60 Hz an den virtuellen Controller senden.
+  useEffect(() => {
+    if (!vcStatus?.active || !activePad) return;
+    let cancelled = false;
+    const send = () => {
+      if (cancelled) return;
+      const pad = activePadRef.current;
+      const prof = activeProfileRef.current;
+      if (!pad || !prof) return;
+      const report = buildVirtualReport(pad, prof.calibration);
+      void gamingInvoke('nero:control:virtual-update', report).catch(() => undefined);
+    };
+    send();
+    const timer = setInterval(send, 16);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, [vcStatus?.active, activePad?.id, activeProfileId]);
+
+  const startVirtual = async () => {
+    if (vcBusy || !host.isDesktop) return;
+    if (!activePad) {
+      notify(t('Kein Controller verbunden. Verbinde einen Controller oder aktiviere die Simulation.', 'No controller connected. Connect a controller or enable simulation.'), 'warn');
+      return;
+    }
+    setVcBusy(true);
+    try {
+      const res = await gamingInvoke<{ ok: boolean; userIndex?: number | null; error?: string }>('nero:control:virtual-start');
+      await refreshVcStatus();
+      if (res.ok) {
+        notify(t(`Virtueller Controller aktiv (XInput-Slot ${res.userIndex ?? '—'}).`, `Virtual controller active (XInput slot ${res.userIndex ?? '—'}).`), 'ok');
+      } else {
+        notify(res.error || t('Start des virtuellen Controllers fehlgeschlagen.', 'Virtual controller start failed.'), 'err');
+      }
+    } catch (e) {
+      notify(String((e as Error)?.message || e), 'err');
+    } finally {
+      setVcBusy(false);
+    }
+  };
+
+  const stopVirtual = async (reason: 'user' | 'emergency' = 'user') => {
+    if (!host.isDesktop) return;
+    try {
+      const res = await gamingInvoke<{ ok: boolean; wasActive?: boolean }>('nero:control:virtual-stop');
+      await refreshVcStatus();
+      if (reason === 'emergency') {
+        notify(t('Not-Aus: Virtueller Controller gestoppt. Originaleingabe ist wieder direkt aktiv.', 'Emergency stop: virtual controller stopped. Original input is active again.'), 'warn');
+      } else if (res.wasActive) {
+        notify(t('Virtueller Controller deaktiviert – Originaleingabe ist wieder direkt aktiv.', 'Virtual controller disabled – original input is active again.'), 'ok');
+      }
+    } catch (e) {
+      notify(String((e as Error)?.message || e), 'err');
+    }
+  };
+
+  const openExternal = (url: string) => {
+    try {
+      void gamingInvoke('nero:open-external', { url }).catch(() => undefined);
+    } catch {
+      /* ignore */
+    }
+  };
+
+  const uninstallDriver = async () => {
+    if (!driverInfo?.vigem.uninstallGuid) {
+      notify(t('Kein Deinstallationseintrag für ViGEmBus gefunden.', 'No ViGEmBus uninstall entry found.'), 'warn');
+      return;
+    }
+    try {
+      const res = await gamingInvoke<{ ok: boolean; error?: string }>('nero:control:driver-uninstall', { confirm: true });
+      if (res.ok) notify(t('Windows-Deinstallation von ViGEmBus gestartet. Bestätige die Abfrage von Windows.', 'Windows uninstall of ViGEmBus started. Confirm the Windows prompt.'), 'ok');
+      else notify(res.error || t('Deinstallation konnte nicht gestartet werden.', 'Uninstall could not be started.'), 'err');
+    } catch (e) {
+      notify(String((e as Error)?.message || e), 'err');
+    }
+  };
+
+  /* ------------------------- Automatische Ruhe-Kalibrierung ------------------------- */
+
+  const REST_PERIOD_MS = 2000;
+  const [restPeriods, setRestPeriods] = useState(3);
+  const [restSession, setRestSession] = useState<{ active: boolean; startedAt: number; targetMs: number; model: string; simulated: boolean } | null>(null);
+  const restLeftRef = useRef<StickSample[]>([]);
+  const restRightRef = useRef<StickSample[]>([]);
+  const restStartRef = useRef(0);
+  const restDurationRef = useRef(0);
+  const restDoneRef = useRef(false);
+  const [restElapsed, setRestElapsed] = useState(0);
+  const [restResult, setRestResult] = useState<{
+    left: CalibrationAnalysis;
+    right: CalibrationAnalysis;
+    model: string;
+    simulated: boolean;
+    at: number;
+    samplesLeft: StickSample[];
+    samplesRight: StickSample[];
+  } | null>(null);
+
+  const finalizeRest = useCallback(
+    (model: string, simulated: boolean) => {
+      if (restDoneRef.current) return;
+      restDoneRef.current = true;
+      setRestSession(null);
+      const leftSamples = restLeftRef.current;
+      const rightSamples = restRightRef.current;
+      if (leftSamples.length < 10 && rightSamples.length < 10) {
+        notify(t('Keine Messwerte aufgezeichnet.', 'No measurements recorded.'), 'warn');
+        return;
+      }
+      const left = analyzeRestCalibration(leftSamples, { side: 'left', periodMs: REST_PERIOD_MS });
+      const right = analyzeRestCalibration(rightSamples, { side: 'right', periodMs: REST_PERIOD_MS });
+      setRestResult({ left, right, model, simulated, at: Date.now(), samplesLeft: leftSamples.slice(), samplesRight: rightSamples.slice() });
+      pushHistory({
+        kind: 'calibration',
+        model,
+        simulated,
+        summaryDe: `Ruhe-Kalibrierung: links ${left.labelDe} (Offset ${left.offset.toFixed(3)}, RMS ${left.noiseRms.toFixed(3)}), rechts ${right.labelDe} (Offset ${right.offset.toFixed(3)}, RMS ${right.noiseRms.toFixed(3)}).`,
+        summaryEn: `Rest calibration: left ${left.labelEn} (offset ${left.offset.toFixed(3)}, RMS ${left.noiseRms.toFixed(3)}), right ${right.labelEn} (offset ${right.offset.toFixed(3)}, RMS ${right.noiseRms.toFixed(3)}).`,
+        data: { left, right },
+      });
+      notify(t('Automatische Ruhe-Kalibrierung abgeschlossen.', 'Automatic rest calibration complete.'), 'ok');
+    },
+    [notify, pushHistory, t],
+  );
+
+  const startRestTest = () => {
+    const pad = activePadRef.current;
+    if (!pad) {
+      notify(t('Kein Controller verbunden.', 'No controller connected.'), 'warn');
+      return;
+    }
+    const periods = clamp(Math.round(restPeriods), 2, 6);
+    restLeftRef.current = [];
+    restRightRef.current = [];
+    restStartRef.current = performance.now();
+    restDurationRef.current = periods * REST_PERIOD_MS;
+    restDoneRef.current = false;
+    setRestElapsed(0);
+    setRestResult(null);
+    setRestSession({ active: true, startedAt: Date.now(), targetMs: periods * REST_PERIOD_MS, model: pad.name, simulated: pad.simulated });
+  };
+
+  const stopRestTest = () => {
+    if (!restSession) return;
+    const pad = activePadRef.current;
+    finalizeRest(restSession.model || pad?.name || '—', restSession.simulated);
+  };
+
+  useEffect(() => {
+    if (!restSession?.active) return;
+    let cancelled = false;
+    const timer = setInterval(() => {
+      if (cancelled || restDoneRef.current) return;
+      const pad = activePadRef.current;
+      if (!pad) return;
+      const elapsed = performance.now() - restStartRef.current;
+      restLeftRef.current.push({ t: elapsed, x: pad.axes[0] ?? 0, y: pad.axes[1] ?? 0 });
+      restRightRef.current.push({ t: elapsed, x: pad.axes[2] ?? 0, y: pad.axes[3] ?? 0 });
+      setRestElapsed(elapsed);
+      if (elapsed >= restDurationRef.current) finalizeRest(restSession.model, restSession.simulated);
+    }, 50);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, [restSession, finalizeRest]);
+
+  const applyRestResult = (side: 'left' | 'right' | 'both') => {
+    if (!restResult) return;
+    updateCalibration((cal) => ({
+      ...cal,
+      ...(side === 'left' || side === 'both' ? { left: calibrationFromAnalysis(cal.left, restResult.left) } : {}),
+      ...(side === 'right' || side === 'both' ? { right: calibrationFromAnalysis(cal.right, restResult.right) } : {}),
+    }));
+    notify(
+      t(
+        'Kalibrierung ins aktive Profil übernommen (Mittelpunkt, Deadzone X/Y, dynamische Deadzone).',
+        'Calibration applied to the active profile (center, X/Y deadzone, dynamic deadzone).',
+      ),
+      'ok',
+    );
+  };
+
+  const saveCalibrationAsProfile = () => {
+    if (!restResult || !activeProfile) {
+      notify(t('Zuerst eine Ruhe-Kalibrierung durchführen.', 'Run a rest calibration first.'), 'warn');
+      return;
+    }
+    const copy = cloneProfile(activeProfile);
+    copy.id = `custom-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+    const stamp = new Date(restResult.at).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+    copy.name = `${t('Kalibriert', 'Calibrated')} ${stamp}`;
+    copy.builtin = false;
+    copy.gameProcesses = [];
+    copy.calibration = {
+      ...copy.calibration,
+      left: calibrationFromAnalysis(copy.calibration.left, restResult.left),
+      right: calibrationFromAnalysis(copy.calibration.right, restResult.right),
+    };
+    persistProfiles([...profiles, copy]);
+    applyActiveProfile(copy.id);
+    notify(t(`Kalibrierungsprofil „${copy.name}“ gespeichert und aktiviert.`, `Calibration profile “${copy.name}” saved and activated.`), 'ok');
+  };
+
+  /* ------------------------- Bewegungsbereich-Test ------------------------- */
+
+  const [rangeSide, setRangeSide] = useState<'left' | 'right'>('left');
+  const [rangeSession, setRangeSession] = useState<{ active: boolean; startedAt: number; targetMs: number; model: string; simulated: boolean; side: 'left' | 'right' } | null>(null);
+  const rangeSamplesRef = useRef<StickSample[]>([]);
+  const rangeStartRef = useRef(0);
+  const rangeDoneRef = useRef(false);
+  const [rangeElapsed, setRangeElapsed] = useState(0);
+  const [rangeResult, setRangeResult] = useState<{ side: 'left' | 'right'; analysis: RangeAnalysis; model: string; simulated: boolean; at: number } | null>(null);
+
+  const startRangeTest = () => {
+    const pad = activePadRef.current;
+    if (!pad) {
+      notify(t('Kein Controller verbunden.', 'No controller connected.'), 'warn');
+      return;
+    }
+    rangeSamplesRef.current = [];
+    rangeStartRef.current = performance.now();
+    rangeDoneRef.current = false;
+    setRangeElapsed(0);
+    setRangeResult(null);
+    setRangeSession({ active: true, startedAt: Date.now(), targetMs: 5000, model: pad.name, simulated: pad.simulated, side: rangeSide });
+  };
+
+  useEffect(() => {
+    if (!rangeSession) return;
+    const timer = setInterval(() => {
+      if (rangeDoneRef.current) return;
+      const pad = activePadRef.current;
+      if (!pad) return;
+      const elapsed = performance.now() - rangeStartRef.current;
+      const side = rangeSession.side;
+      rangeSamplesRef.current.push({ t: elapsed, x: side === 'left' ? pad.axes[0] ?? 0 : pad.axes[2] ?? 0, y: side === 'left' ? pad.axes[1] ?? 0 : pad.axes[3] ?? 0 });
+      setRangeElapsed(elapsed);
+      if (elapsed >= rangeSession.targetMs) {
+        rangeDoneRef.current = true;
+        const analysis = analyzeMovementRange(rangeSamplesRef.current);
+        setRangeResult({ side, analysis, model: rangeSession.model, simulated: rangeSession.simulated, at: Date.now() });
+        setRangeSession(null);
+        pushHistory({
+          kind: 'range',
+          model: rangeSession.model,
+          simulated: rangeSession.simulated,
+          summaryDe: `Bewegungsbereich ${side === 'left' ? 'links' : 'rechts'}: ${analysis.labelDe} (X ${analysis.rangeX.toFixed(2)}, Y ${analysis.rangeY.toFixed(2)}, Balance ${analysis.balance.toFixed(2)}).`,
+          summaryEn: `Movement range ${side}: ${analysis.labelEn} (X ${analysis.rangeX.toFixed(2)}, Y ${analysis.rangeY.toFixed(2)}, balance ${analysis.balance.toFixed(2)}).`,
+          data: analysis,
+        });
+        notify(t('Bewegungsbereich-Test abgeschlossen.', 'Movement range test complete.'), 'ok');
+      }
+    }, 50);
+    return () => clearInterval(timer);
+  }, [rangeSession, pushHistory, t, notify]);
+
+  const applyRangeCenter = () => {
+    if (!rangeResult || !rangeResult.analysis.rangeOk) {
+      notify(t('Zuerst einen vollständigen Bewegungsbereich messen.', 'Measure a complete movement range first.'), 'warn');
+      return;
+    }
+    const a = rangeResult.analysis;
+    updateStick(rangeResult.side, { centerOffsetX: clamp(a.spanCenterX, -0.4, 0.4), centerOffsetY: clamp(a.spanCenterY, -0.4, 0.4) });
+    notify(t('Mittelpunkt aus dem Bewegungsbereich ins Profil übernommen.', 'Center from the movement range applied to the profile.'), 'ok');
+  };
+
   /* ------------------------- Button-Test ------------------------- */
 
   const [pressCounts, setPressCounts] = useState<Record<number, number>>({});
@@ -630,7 +1042,7 @@ export default function App() {
   const [triggerTrace, setTriggerTrace] = useState<{ left: number[]; right: number[] }>({ left: [], right: [] });
 
   useEffect(() => {
-    if (section !== 'triggers') return;
+    if (!(section === 'devicetest' && deviceTab === 'triggers')) return;
     const timer = setInterval(() => {
       const pad = activePadRef.current;
       if (!pad) return;
@@ -648,7 +1060,7 @@ export default function App() {
       setTriggerTrace((prev) => ({ left: [...prev.left.slice(-119), lv], right: [...prev.right.slice(-119), rv] }));
     }, 50);
     return () => clearInterval(timer);
-  }, [section, activeProfile?.calibration.triggerLeft.deadzone, activeProfile?.calibration.triggerRight.deadzone]);
+  }, [section, deviceTab, activeProfile?.calibration.triggerLeft.deadzone, activeProfile?.calibration.triggerRight.deadzone]);
 
   const resetTriggerTest = () => {
     triggerLeftRef.current = [];
@@ -878,6 +1290,8 @@ export default function App() {
       connected: pads.some((p) => !p.simulated),
       simulated: simulation,
       activeProfile: activeProfile?.name ?? null,
+      virtualController: !!vcStatus?.active,
+      virtualSlot: vcStatus?.userIndex ?? null,
       lastDiagnosis: driftReport
         ? {
             at: driftReport.createdAt,
@@ -888,7 +1302,7 @@ export default function App() {
           }
         : null,
     });
-  }, [activePad?.id, activePad?.name, simulation, driftReport, activeProfile?.name]);
+  }, [activePad?.id, activePad?.name, simulation, driftReport, activeProfile?.name, vcStatus?.active, vcStatus?.userIndex]);
 
   /* ------------------------- Export / Import ------------------------- */
 
@@ -916,6 +1330,9 @@ export default function App() {
         lastDriftReport: driftReport,
         returnResult,
         latency: latencySummary,
+        restCalibration: restResult ? { left: restResult.left, right: restResult.right, model: restResult.model, simulated: restResult.simulated, at: restResult.at } : null,
+        rangeAnalysis: rangeResult,
+        virtualController: { status: vcStatus, driver: driverInfo },
       });
       const res = await exportGamingJson(`NeroControl-Diagnose-${nowStamp()}.json`, diag);
       if (!res.cancelled) notify(t('Diagnosebericht exportiert.', 'Diagnostics report exported.'), 'ok');
@@ -1060,14 +1477,10 @@ export default function App() {
     { id: 'overview', label: t('Übersicht', 'Overview'), icon: <Gauge size={15} /> },
     { id: 'drift', label: t('Drift-Diagnose', 'Drift diagnosis'), icon: <Crosshair size={15} /> },
     { id: 'calibration', label: t('Kalibrierung', 'Calibration'), icon: <SlidersHorizontal size={15} /> },
-    { id: 'buttons', label: t('Button-Test', 'Button test'), icon: <Gamepad2 size={15} /> },
-    { id: 'triggers', label: t('Trigger-Test', 'Trigger test'), icon: <Activity size={15} /> },
-    { id: 'vibration', label: t('Vibration', 'Vibration'), icon: <Vibrate size={15} /> },
-    { id: 'gyro', label: t('Gyro & Sensoren', 'Gyro & sensors'), icon: <Target size={15} /> },
-    { id: 'latency', label: t('Latenz', 'Latency'), icon: <Timer size={15} /> },
+    { id: 'virtual', label: t('Virtueller Controller', 'Virtual controller'), icon: <Cpu size={15} />, badge: vcStatus?.active ? t('AN', 'ON') : undefined },
     { id: 'profiles', label: t('Profile', 'Profiles'), icon: <Save size={15} /> },
-    { id: 'integration', label: t('Spielintegration', 'Game integration'), icon: <Plug size={15} /> },
-    { id: 'history', label: t('Verlauf & Bericht', 'History & report'), icon: <History size={15} /> },
+    { id: 'devicetest', label: t('Gerätetest', 'Device test'), icon: <Gamepad2 size={15} /> },
+    { id: 'settings', label: t('Einstellungen', 'Settings'), icon: <Settings size={15} /> },
   ];
   const sectionIcons: Record<string, React.ReactNode> = Object.fromEntries(sections.map((s) => [s.id, s.icon]));
 
@@ -1091,8 +1504,8 @@ export default function App() {
         kicker="NERO GAMING"
         title="NeroControl"
         description={t(
-          'Controller-Toolkit: Live-Diagnose, Software-Kalibrierung, Button-, Trigger-, Vibrations- und Latenztests, Profile und Spielintegration.',
-          'Controller toolkit: live diagnosis, software calibration, button, trigger, vibration and latency tests, profiles and game integration.',
+          'Controller-Kalibrierung und systemweite Stick-Drift-Korrektur: Live-Diagnose, automatische Ruhe-Kalibrierung, dynamische Deadzone, virtueller Xbox-360-Controller, Spielprofile und Gerätetests.',
+          'Controller calibration and system-wide stick drift correction: live diagnosis, automatic rest calibration, dynamic deadzone, virtual Xbox 360 controller, game profiles and device tests.',
         )}
         actions={
           <>
@@ -1114,6 +1527,17 @@ export default function App() {
           )}
         </Notice>
       )}
+      {vcStatus?.active ? (
+        <Notice tone="ok">
+          <span>
+            {t(
+              `Virtueller Controller aktiv (XInput-Slot ${vcStatus.userIndex ?? '—'}), Quelle: ${activePad?.name || '—'}, Profil: ${activeProfile?.name || '—'}. Korrekturen wirken systemweit auf die Ausgabe.`,
+              `Virtual controller active (XInput slot ${vcStatus.userIndex ?? '—'}), source: ${activePad?.name || '—'}, profile: ${activeProfile?.name || '—'}. Corrections apply system-wide to the output.`,
+            )}
+          </span>
+          <button type="button" className="g-btn sm" onClick={() => setSection('virtual')}>{t('Öffnen', 'Open')}</button>
+        </Notice>
+      ) : null}
 
       <div className="g-grid g-grid-4">
         <MetricCard label={t('Verbundene Controller', 'Connected controllers')} value={pads.filter((p) => !p.simulated).length} tone={pads.some((p) => !p.simulated) ? 'ok' : 'default'} sub={simulation ? t('Simulation zusätzlich aktiv', 'Simulation also active') : t('Gamepad-API', 'Gamepad API')} />
@@ -1151,11 +1575,15 @@ export default function App() {
       )}
 
       <div className="g-grid g-grid-2">
-        <Panel title={t('Live-Sticks (Rohdaten)', 'Live sticks (raw data)')} hint={activePad ? `${t('Deadzone aus Profil', 'Deadzone from profile')}: ${Math.round((activeProfile?.calibration.left.innerDeadzoneX ?? 0) * 100)} %` : undefined}>
+        <Panel
+          title={t('Live-Sticks (Rohdaten)', 'Live sticks (raw data)')}
+          hint={activePad ? `${t('Deadzone aus Profil', 'Deadzone from profile')}: ${Math.round((activeProfile?.calibration.left.innerDeadzoneX ?? 0) * 100)} %` : undefined}
+          actions={<button type="button" className="g-btn sm ghost" onClick={() => setSection('drift')}><Crosshair size={12} /> {t('Große Live-Ansicht', 'Large live view')}</button>}
+        >
           {activePad ? (
             <div className="nc-stick-pair">
-              <StickPad label={t('Linker Stick', 'Left stick')} x={leftRaw.x} y={leftRaw.y} deadzone={activeProfile?.calibration.left.innerDeadzoneX ?? 0} outerDeadzone={(activeProfile?.calibration.left.outerDeadzone ?? 1) * 100} trail={liveTrail.left} size={225} simulated={activePad.simulated} />
-              <StickPad label={t('Rechter Stick', 'Right stick')} x={rightRaw.x} y={rightRaw.y} deadzone={activeProfile?.calibration.right.innerDeadzoneX ?? 0} outerDeadzone={(activeProfile?.calibration.right.outerDeadzone ?? 1) * 100} trail={liveTrail.right} size={225} simulated={activePad.simulated} />
+              <StickPad label={t('Linker Stick', 'Left stick')} x={leftRaw.x} y={leftRaw.y} deadzone={effectiveDeadzone(activeProfile?.calibration.left ?? defaultStickCalibration(), 'x')} outerDeadzone={(activeProfile?.calibration.left.outerDeadzone ?? 1) * 100} trail={liveTrail.left} size={225} simulated={activePad.simulated} />
+              <StickPad label={t('Rechter Stick', 'Right stick')} x={rightRaw.x} y={rightRaw.y} deadzone={effectiveDeadzone(activeProfile?.calibration.right ?? defaultStickCalibration(), 'x')} outerDeadzone={(activeProfile?.calibration.right.outerDeadzone ?? 1) * 100} trail={liveTrail.right} size={225} simulated={activePad.simulated} />
             </div>
           ) : (
             <EmptyState title={t('Keine Stickdaten', 'No stick data')} text={t('Controller verbinden oder Simulation starten.', 'Connect a controller or start the simulation.')} />
@@ -1209,7 +1637,7 @@ export default function App() {
               <dt>{t('Verbindung', 'Connection')}</dt><dd>{activeConnectionLabel(activePad)}</dd>
               <dt>{t('Achsen', 'Axes')}</dt><dd className="g-mono">{activePad.axes.map((a) => a.toFixed(3)).join(' · ') || '—'}</dd>
               <dt>{t('Trigger', 'Triggers')}</dt><dd>LT {Math.round((activePad.buttons[6]?.value ?? 0) * 100)} % · RT {Math.round((activePad.buttons[7]?.value ?? 0) * 100)} %</dd>
-              <dt>{t('Rohdaten', 'Raw data')}</dt><dd>{t('Gamepad-API liefert Rohwerte; die Kalibrierung wirkt nur in der Software (Vorschau/Profil), nicht im Systemtreiber.', 'Gamepad API provides raw values; calibration acts only in software (preview/profile), not in the system driver.')}</dd>
+              <dt>{t('Rohdaten', 'Raw data')}</dt><dd>{t('Gamepad-API liefert Rohwerte. Die Kalibrierung wirkt in der Vorschau und – bei aktivem virtuellem Controller – auf die Ausgabe an Spiele. Der Treiber des Originalcontrollers wird nicht verändert.', 'Gamepad API provides raw values. Calibration applies to the preview and – with the virtual controller active – to the output sent to games. The original controller driver is not modified.')}</dd>
             </dl>
           ) : (
             <EmptyState title={t('Kein Controller ausgewählt', 'No controller selected')} />
@@ -1222,6 +1650,22 @@ export default function App() {
   const renderDrift = () => {
     const liveLeft = liveDrift?.left;
     const liveRight = liveDrift?.right;
+    const liveSide = vizSide === 'left' ? liveLeft : liveRight;
+    const driftVector = liveSide
+      ? { x: liveSide.meanX, y: liveSide.meanY }
+      : vizSide === 'left'
+        ? driftReport
+          ? { x: driftReport.left.meanX, y: driftReport.left.meanY }
+          : restResult
+            ? { x: restResult.left.meanX, y: restResult.left.meanY }
+            : null
+        : driftReport
+          ? { x: driftReport.right.meanX, y: driftReport.right.meanY }
+          : restResult
+            ? { x: restResult.right.meanX, y: restResult.right.meanY }
+            : null;
+    const driftVectorMag = driftVector ? Math.hypot(driftVector.x, driftVector.y) : 0;
+    const driftVectorLabel = driftVector && driftVectorMag > 0.002 ? driftDirectionLabel((Math.atan2(driftVector.y, driftVector.x) * 180) / Math.PI, lang) : undefined;
     const durationButtons = [
       { s: 10, l: '10 s' },
       { s: 30, l: '30 s' },
@@ -1261,8 +1705,8 @@ export default function App() {
           kicker="NERO CONTROL"
           title={t('Stick-Drift-Diagnose', 'Stick drift diagnosis')}
           description={t(
-            'Misst die tatsächliche Ruheposition beider Analogsticks über die Gamepad-API. Der Controller wird dabei nicht verändert.',
-            'Measures the actual rest position of both analog sticks through the Gamepad API. The controller is not modified.',
+            'Misst die tatsächliche Ruheposition beider Analogsticks über die Gamepad-API und vergleicht Originalcontroller mit der korrigierten Ausgabe. Der Originalcontroller wird dabei nicht verändert.',
+            'Measures the actual rest position of both analog sticks through the Gamepad API and compares the original controller with the corrected output. The original controller is not modified.',
           )}
         />
         <Notice tone="info">
@@ -1298,6 +1742,61 @@ export default function App() {
             </div>
           )}
           {!driftSession && !activePad && <Notice tone="warn">{t('Kein Controller verbunden. Controller anschließen oder Simulationsmodus in der Übersicht aktivieren.', 'No controller connected. Connect a controller or enable simulation mode in the overview.')}</Notice>}
+        </Panel>
+
+        <Panel
+          title={t('Live-Visualisierung: Original vs. korrigierte Ausgabe', 'Live visualisation: original vs. corrected output')}
+          hint={activePad ? `${activePad.name} · ${vizSide === 'left' ? t('Linker Stick', 'Left stick') : t('Rechter Stick', 'Right stick')} · ${t('echte Gamepad-API-Daten', 'real Gamepad API data')}` : undefined}
+          actions={
+            <>
+              <button type="button" className={`g-btn sm ${vizSide === 'left' ? 'active' : ''}`} onClick={() => setVizSide('left')}>{t('Linker Stick', 'Left stick')}</button>
+              <button type="button" className={`g-btn sm ${vizSide === 'right' ? 'active' : ''}`} onClick={() => setVizSide('right')}>{t('Rechter Stick', 'Right stick')}</button>
+            </>
+          }
+        >
+          {activePad ? (
+            <>
+              <div className="nc-live-compare">
+                <StickDiagram
+                  label={t('LINKS: Originalcontroller', 'LEFT: Original controller')}
+                  x={vizRaw.x}
+                  y={vizRaw.y}
+                  deadzoneX={vizCfg.innerDeadzoneX}
+                  deadzoneY={vizCfg.innerDeadzoneY}
+                  outerDeadzone={vizCfg.outerDeadzone}
+                  trail={liveTrail[vizSide]}
+                  drift={driftVector}
+                  driftLabel={driftVectorLabel}
+                  color="#5db6ff"
+                  size={330}
+                  simulated={activePad.simulated}
+                  caption={t('Rohdaten der Gamepad-API mit Deadzone und Drift-Richtung', 'Gamepad API raw data with deadzone and drift direction')}
+                />
+                <div className="nc-live-arrow" aria-hidden="true">→</div>
+                <StickDiagram
+                  label={t('RECHTS: Korrigierte Ausgabe', 'RIGHT: Corrected output')}
+                  x={vizCorrected.x}
+                  y={vizCorrected.y}
+                  deadzoneX={0}
+                  deadzoneY={0}
+                  outerDeadzone={1}
+                  trail={correctedTrail[vizSide]}
+                  color="#00FF00"
+                  size={330}
+                  simulated={activePad.simulated}
+                  caption={t('Ausgabe nach Profil-Korrektur (Mittelpunkt, Deadzone X/Y, Kurve)', 'Output after profile correction (center, X/Y deadzone, curve)')}
+                />
+              </div>
+              <div className="g-grid g-grid-4" style={{ marginTop: 12 }}>
+                <MetricCard label={t('Original X / Y', 'Original X / Y')} value={`${vizRaw.x.toFixed(3)} / ${vizRaw.y.toFixed(3)}`} />
+                <MetricCard label={t('Korrigiert X / Y', 'Corrected X / Y')} value={`${vizCorrected.x.toFixed(3)} / ${vizCorrected.y.toFixed(3)}`} tone="accent" sub={`|r| ${vizCorrected.magnitudeOut.toFixed(3)}`} />
+                <MetricCard label={t('Wirksame Deadzone X / Y', 'Effective deadzone X / Y')} value={`${(effectiveDeadzone(vizCfg, 'x') * 100).toFixed(0)} / ${(effectiveDeadzone(vizCfg, 'y') * 100).toFixed(0)} %`} sub={vizCfg.dynamicDeadzone ? t('dynamisch aktiv', 'dynamic active') : t('statisch', 'static')} />
+                <MetricCard label={t('Drift-Richtung', 'Drift direction')} value={driftVector && driftVectorMag > 0.002 ? driftVectorLabel || '—' : '—'} sub={driftVector && driftVectorMag > 0.002 ? `${driftVectorMag.toFixed(3)} · ${driftVector.x.toFixed(3)} / ${driftVector.y.toFixed(3)}` : t('noch keine Messung', 'no measurement yet')} />
+              </div>
+            </>
+          ) : (
+            <EmptyState title={t('Keine Stickdaten', 'No stick data')} text={t('Controller verbinden oder Simulation starten.', 'Connect a controller or start the simulation.')} />
+          )}
         </Panel>
 
         <div className="g-grid g-grid-2">
@@ -1430,20 +1929,193 @@ export default function App() {
     );
   };
 
-  const renderCalibration = () => (
+  const renderCalibration = () => {
+    const rawPass: StickCalibration = {
+      ...defaultStickCalibration(),
+      innerDeadzoneX: 0,
+      innerDeadzoneY: 0,
+      outerDeadzone: 1,
+      curve: 'linear',
+      antiDeadzone: 0,
+      centerOffsetX: 0,
+      centerOffsetY: 0,
+      dynamicDeadzone: false,
+      noiseEstimate: 0,
+    };
+    const restSidePanel = (side: 'left' | 'right') => {
+      if (!restResult) return null;
+      const a = side === 'left' ? restResult.left : restResult.right;
+      const samples = side === 'left' ? restResult.samplesLeft : restResult.samplesRight;
+      if (!a || a.count === 0) return null;
+      const rec = a.recommendation;
+      const current = activeProfile?.calibration[side] ?? defaultStickCalibration();
+      const after = calibrationFromAnalysis(current, a);
+      const cmp: CorrectionComparison = compareCorrection(samples, rawPass, after);
+      return (
+        <Panel
+          key={side}
+          title={side === 'left' ? t('Ergebnis linker Stick', 'Left stick result') : t('Ergebnis rechter Stick', 'Right stick result')}
+          hint={`${a.count} ${t('Messwerte', 'samples')} · ${a.periodCount} ${t('Zeitabschnitte', 'periods')} · ${(a.durationMs / 1000).toFixed(1)} s · ${t('Konfidenz', 'confidence')} ${Math.round(a.confidence * 100)} %`}
+          actions={<Pill tone={a.classification === 'clean' ? 'ok' : a.classification === 'mixed' || a.classification === 'constant-drift' ? 'warn' : 'err'}>{lang === 'de' ? a.labelDe : a.labelEn}</Pill>}
+        >
+          <div className="g-grid g-grid-4">
+            <MetricCard label={t('Mittellage X / Y', 'Mean X / Y')} value={`${a.meanX.toFixed(4)} / ${a.meanY.toFixed(4)}`} sub={`Offset ${a.offset.toFixed(4)} · ${driftDirectionLabel((Math.atan2(a.meanY, a.meanX) * 180) / Math.PI, lang)}`} />
+            <MetricCard label={t('Rauschen RMS', 'Noise RMS')} value={a.noiseRms.toFixed(4)} tone={a.randomNoise ? 'warn' : 'ok'} sub={`X ${a.noiseRmsX.toFixed(4)} · Y ${a.noiseRmsY.toFixed(4)}`} />
+            <MetricCard label={t('Konstante Drift', 'Constant drift')} value={a.constantDrift ? t('Ja', 'Yes') : t('Nein', 'No')} tone={a.constantDrift ? 'warn' : 'default'} sub={`${t('Stabilität', 'Consistency')} ${(a.driftConsistency * 100).toFixed(0)} %`} />
+            <MetricCard label={t('Ungleichmäßig X/Y', 'Uneven X/Y')} value={a.uneven ? t('Ja', 'Yes') : t('Nein', 'No')} tone={a.uneven ? 'warn' : 'default'} sub={`${t('Faktor', 'Factor')} ${a.unevenness.toFixed(2)} · ${t('Streuung', 'Spread')} ${a.spreadX.toFixed(3)} / ${a.spreadY.toFixed(3)}`} />
+          </div>
+          <div className="g-grid g-grid-2" style={{ marginTop: 12 }}>
+            <div className="g-table-wrap">
+              <table className="g-table">
+                <thead><tr><th>{t('Empfehlung', 'Recommendation')}</th><th>{t('Wert', 'Value')}</th></tr></thead>
+                <tbody>
+                  <tr><td>{t('Mittelpunkt-Korrektur X / Y', 'Center correction X / Y')}</td><td className="g-mono">{rec.centerOffsetX.toFixed(4)} / {rec.centerOffsetY.toFixed(4)}</td></tr>
+                  <tr><td>{t('Deadzone X / Y', 'Deadzone X / Y')}</td><td className="g-mono">{Math.round(rec.deadzoneX * 100)} % / {Math.round(rec.deadzoneY * 100)} %</td></tr>
+                  <tr><td>{t('Dynamische Deadzone', 'Dynamic deadzone')}</td><td>{rec.dynamicDeadzone ? t('empfohlen', 'recommended') : t('nicht nötig', 'not needed')} · max +{Math.round(rec.dynamicDeadzoneMax * 100)} % · RMS {rec.noiseEstimate.toFixed(4)}</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div className="g-table-wrap">
+              <table className="g-table">
+                <thead><tr><th>{t('Vorher/Nachher (Rohdaten)', 'Before/after (raw samples)')}</th><th>{t('Roh', 'Raw')}</th><th>{t('Korrigiert', 'Corrected')}</th></tr></thead>
+                <tbody>
+                  <tr><td>{t('Mittelpunkt-Offset', 'Center offset')}</td><td className="g-mono">{cmp.before.offset.toFixed(4)}</td><td className="g-mono">{cmp.after.offset.toFixed(4)}</td></tr>
+                  <tr><td>RMS</td><td className="g-mono">{cmp.before.rms.toFixed(4)}</td><td className="g-mono">{cmp.after.rms.toFixed(4)}</td></tr>
+                  <tr><td>{t('Max. Ausgabe', 'Max output')}</td><td className="g-mono">{cmp.before.maxAbs.toFixed(4)}</td><td className="g-mono">{cmp.after.maxAbs.toFixed(4)}</td></tr>
+                  <tr><td>{t('Ausgabe in Deadzone', 'Output in deadzone')}</td><td className="g-mono">{cmp.improvement.outputZeroPctBefore.toFixed(1)} %</td><td className="g-mono">{cmp.improvement.outputZeroPctAfter.toFixed(1)} %</td></tr>
+                  <tr><td>{t('Reduktion Offset / RMS', 'Reduction offset / RMS')}</td><td className="g-mono" colSpan={2}>{cmp.improvement.offsetReductionPct.toFixed(1)} % / {cmp.improvement.rmsReductionPct.toFixed(1)} %</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <details className="nc-details">
+            <summary>{t('Zeitabschnitte anzeigen', 'Show time periods')}</summary>
+            <div className="g-table-wrap" style={{ marginTop: 6 }}>
+              <table className="g-table">
+                <thead><tr><th>#</th><th>{t('Messwerte', 'Samples')}</th><th>{t('Mittel X', 'Mean X')}</th><th>{t('Mittel Y', 'Mean Y')}</th><th>RMS</th></tr></thead>
+                <tbody>
+                  {a.periods.map((p) => (
+                    <tr key={p.index}><td className="g-mono">{p.index + 1}</td><td className="g-mono">{p.count}</td><td className="g-mono">{p.meanX.toFixed(4)}</td><td className="g-mono">{p.meanY.toFixed(4)}</td><td className="g-mono">{p.rms.toFixed(4)}</td></tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </details>
+          <div className="g-row" style={{ marginTop: 10 }}>
+            <button type="button" className="g-btn sm primary" onClick={() => applyRestResult(side)}><Target size={13} /> {t('Empfehlung übernehmen', 'Apply recommendation')}</button>
+            <button type="button" className="g-btn sm" onClick={saveCalibrationAsProfile}><Save size={13} /> {t('Als Profil speichern', 'Save as profile')}</button>
+          </div>
+        </Panel>
+      );
+    };
+    return (
     <>
       {simulation && <SimBanner text={t('Simulationsmodus: Korrektur wird an synthetischen Stickdaten demonstriert.', 'Simulation mode: correction is demonstrated on synthetic stick data.')} />}
       <PageHead
         kicker="NERO CONTROL"
-        title={t('Stick-Kalibrierung (Software)', 'Stick calibration (software)')}
-        description={t('Deadzones, Kurven, Anti-Deadzone und Mittelpunkt-Feinjustierung wirken ausschließlich in NeroControl und in Profilen – nicht im Controller oder Systemtreiber.', 'Deadzones, curves, anti-deadzone and center fine-tuning act only inside NeroControl and profiles – not in the controller or system driver.')}
+        title={t('Stick-Kalibrierung & Drift-Korrektur', 'Stick calibration & drift correction')}
+        description={t('Softwarekorrektur der Gamepad-API-Werte: automatische Ruhe-Kalibrierung, X/Y-Deadzone, dynamische Deadzone, Kurven, Anti-Deadzone und Mittelpunkt. Mit aktivem virtuellem Controller wirkt die Korrektur auf die Ausgabe an Spiele.', 'Software correction of Gamepad API values: automatic rest calibration, X/Y deadzone, dynamic deadzone, curves, anti-deadzone and center. With the virtual controller active, the correction applies to the output sent to games.')}
+        actions={<button type="button" className="g-btn sm" disabled={!restResult} onClick={saveCalibrationAsProfile}><Save size={13} /> {t('Kalibrierung als Profil speichern', 'Save calibration as profile')}</button>}
       />
       <Notice tone="warn">
         {t(
-          'Wichtig: Das ist eine Softwarekorrektur der von der Gamepad-API gelieferten Werte. Der Controller wird nicht neu kalibriert und mechanischer Verschleiß (z. B. Potentiometer-Drift) wird nicht repariert. Hardware-Kalibrierung wird von der Gamepad-API nicht bereitgestellt.',
-          'Important: this is a software correction of values delivered by the Gamepad API. The controller is not recalibrated and mechanical wear (e.g. potentiometer drift) is not repaired. Hardware calibration is not exposed by the Gamepad API.',
+          'Wichtig: Das ist eine Softwarekorrektur der von der Gamepad-API gelieferten Werte. Der Controller wird nicht neu kalibriert und mechanischer Verschleiß (z. B. Potentiometer-Drift) wird nicht repariert. Hardware-Kalibrierung wird von der Gamepad-API nicht bereitgestellt. Systemweite Wirkung nur bei aktivem virtuellem Controller (Bereich „Virtueller Controller“).',
+          'Important: this is a software correction of values delivered by the Gamepad API. The controller is not recalibrated and mechanical wear (e.g. potentiometer drift) is not repaired. Hardware calibration is not exposed by the Gamepad API. System-wide effect only with the virtual controller active (see “Virtual controller”).',
         )}
       </Notice>
+
+      <Panel
+        title={t('Automatische Ruhe-Kalibrierung (mehrere Zeitabschnitte)', 'Automatic rest calibration (multiple periods)')}
+        hint={t('Controller flach halten und Sticks nicht berühren. Messung über 2–6 Zeitabschnitte je 2 s; erkennt konstante Drift, Rauschen und X/Y-Ungleichmäßigkeit.', 'Keep the controller flat and do not touch the sticks. Measurement over 2–6 periods of 2 s each; detects constant drift, noise and X/Y unevenness.')}
+        actions={
+          restSession ? (
+            <button type="button" className="g-btn danger" onClick={stopRestTest}><Square size={13} /> {t('Stoppen & auswerten', 'Stop & evaluate')}</button>
+          ) : (
+            <button type="button" className="g-btn primary" onClick={startRestTest} disabled={!activePad}><Crosshair size={14} /> {t('Ruhe-Kalibrierung starten', 'Start rest calibration')}</button>
+          )
+        }
+      >
+        <div className="g-row">
+          <label className="g-row g-small" style={{ gap: 6 }}>
+            {t('Zeitabschnitte', 'Periods')}
+            <select className="g-select" style={{ width: 84 }} value={restPeriods} disabled={!!restSession} onChange={(e) => setRestPeriods(clamp(Number(e.target.value) || 3, 2, 6))}>
+              {[2, 3, 4, 5, 6].map((n) => <option key={n} value={n}>{n} × 2 s</option>)}
+            </select>
+          </label>
+          {restSession && (
+            <span className="g-small g-muted">{restSession.model} {restSession.simulated && <span className="nc-sim-chip">SIMULATION</span>}</span>
+          )}
+        </div>
+        {restSession && (
+          <div className="nc-progress-wrap">
+            <div className="g-row g-between g-small">
+              <span>{t('Messung läuft – Sticks nicht berühren', 'Measurement running – do not touch the sticks')}</span>
+              <span className="g-mono">{(restElapsed / 1000).toFixed(1)} s / {(restSession.targetMs / 1000).toFixed(1)} s</span>
+            </div>
+            <div className="g-bar"><div className="g-bar-fill" style={{ width: `${Math.min(100, (restElapsed / restSession.targetMs) * 100)}%` }} /></div>
+          </div>
+        )}
+        {!activePad && !restSession && <Notice tone="warn">{t('Kein Controller verbunden. Controller anschließen oder Simulationsmodus aktivieren.', 'No controller connected. Connect a controller or enable simulation mode.')}</Notice>}
+        {restResult && (
+          <>
+            {restResult.simulated && <SimBanner text={t('Diese Kalibrierung basiert auf simulierten Daten.', 'This calibration is based on simulated data.')} />}
+            <div className="g-small g-muted" style={{ marginBottom: 8 }}>
+              {t('Messung', 'Measurement')}: {formatLocalTime(restResult.at)} · {restResult.model} · {t('Empfehlungen', 'Recommendations')}: {t('Links', 'Left')} {Math.round(restResult.left.recommendation.deadzone * 100)} % / {t('Rechts', 'Right')} {Math.round(restResult.right.recommendation.deadzone * 100)} %
+            </div>
+            <div className="g-row" style={{ marginBottom: 10 }}>
+              <button type="button" className="g-btn sm primary" onClick={() => applyRestResult('both')}><Target size={13} /> {t('Beide Empfehlungen übernehmen', 'Apply both recommendations')}</button>
+              <button type="button" className="g-btn sm" onClick={() => applyRestResult('left')}>{t('Nur links', 'Left only')}</button>
+              <button type="button" className="g-btn sm" onClick={() => applyRestResult('right')}>{t('Nur rechts', 'Right only')}</button>
+              <button type="button" className="g-btn sm" onClick={saveCalibrationAsProfile}><Save size={13} /> {t('Als neues Profil speichern', 'Save as new profile')}</button>
+            </div>
+            <div className="g-col">
+              {restSidePanel('left')}
+              {restSidePanel('right')}
+            </div>
+          </>
+        )}
+      </Panel>
+
+      <Panel
+        title={t('Bewegungsbereich & Gleichmäßigkeit', 'Movement range & evenness')}
+        hint={t('5-Sekunden-Test: Stick langsam im Kreis bis an den Anschlag bewegen. Erkennt Hub, Symmetrie und X/Y-Balance.', '5 second test: move the stick slowly in a circle to the limit. Detects range, symmetry and X/Y balance.')}
+        actions={
+          rangeSession ? (
+            <span className="g-small g-mono">{(rangeElapsed / 1000).toFixed(1)} / 5,0 s</span>
+          ) : (
+            <>
+              <button type="button" className={`g-btn sm ${rangeSide === 'left' ? 'active' : ''}`} onClick={() => setRangeSide('left')}>{t('Links', 'Left')}</button>
+              <button type="button" className={`g-btn sm ${rangeSide === 'right' ? 'active' : ''}`} onClick={() => setRangeSide('right')}>{t('Rechts', 'Right')}</button>
+              <button type="button" className="g-btn sm primary" onClick={startRangeTest} disabled={!activePad}><Play size={13} /> {t('Bewegung messen', 'Measure movement')}</button>
+            </>
+          )
+        }
+      >
+        {rangeSession && (
+          <div className="nc-progress-wrap">
+            <div className="g-row g-between g-small">
+              <span>{t('Stick im Kreis bewegen', 'Move the stick in a circle')} ({rangeSession.side === 'left' ? t('links', 'left') : t('rechts', 'right')}) {rangeSession.simulated && <span className="nc-sim-chip">SIMULATION</span>}</span>
+            </div>
+            <div className="g-bar"><div className="g-bar-fill" style={{ width: `${Math.min(100, (rangeElapsed / rangeSession.targetMs) * 100)}%` }} /></div>
+          </div>
+        )}
+        {rangeResult && (
+          <>
+            <div className="g-grid g-grid-4">
+              <MetricCard label={t('Bewertung', 'Assessment')} value={lang === 'de' ? rangeResult.analysis.labelDe : rangeResult.analysis.labelEn} tone={rangeResult.analysis.uneven ? 'warn' : rangeResult.analysis.rangeOk ? 'ok' : 'default'} sub={rangeResult.side === 'left' ? t('Linker Stick', 'Left stick') : t('Rechter Stick', 'Right stick')} />
+              <MetricCard label={t('Hub X / Y', 'Range X / Y')} value={`${rangeResult.analysis.rangeX.toFixed(3)} / ${rangeResult.analysis.rangeY.toFixed(3)}`} sub={`${t('Messwerte', 'Samples')} ${rangeResult.analysis.count}`} />
+              <MetricCard label={t('Asymmetrie X / Y', 'Asymmetry X / Y')} value={`${rangeResult.analysis.asymmetryX.toFixed(2)} / ${rangeResult.analysis.asymmetryY.toFixed(2)}`} tone={rangeResult.analysis.asymmetryX >= 0.3 || rangeResult.analysis.asymmetryY >= 0.3 ? 'warn' : 'default'} sub={t('0 = symmetrisch', '0 = symmetric')} />
+              <MetricCard label={t('Balance X/Y', 'Balance X/Y')} value={rangeResult.analysis.balance.toFixed(2)} tone={rangeResult.analysis.balance < 0.7 ? 'warn' : 'ok'} sub={t('1 = gleichmäßig', '1 = even')} />
+            </div>
+            <div className="g-row" style={{ marginTop: 10 }}>
+              <button type="button" className="g-btn sm" disabled={!rangeResult.analysis.rangeOk} onClick={applyRangeCenter}><Target size={13} /> {t('Mittelpunkt übernehmen', 'Apply center')}</button>
+              <span className="g-small g-muted">{t('Mittelpunkt aus min/max', 'Center from min/max')}: {rangeResult.analysis.spanCenterX.toFixed(3)} / {rangeResult.analysis.spanCenterY.toFixed(3)}</span>
+            </div>
+          </>
+        )}
+        {!rangeResult && !rangeSession && <div className="g-small g-muted">{t('Ungleichmäßig: Asymmetrie ≥ 0,30 oder X/Y-Balance < 0,70 bei vollständigem Hub (≥ 0,60 je Achse).', 'Uneven: asymmetry ≥ 0.30 or X/Y balance < 0.70 with complete range (≥ 0.60 per axis).')}</div>}
+      </Panel>
+
       <Panel
         title={t('Vorher / Nachher', 'Before / after')}
         hint={`${t('Profil', 'Profile')}: ${activeProfile?.name || '—'}`}
@@ -1492,6 +2164,18 @@ export default function App() {
             <SliderField label={t('Exponent (nur exponentiell)', 'Exponent (exponential only)')} value={calStick.exponent} min={0.5} max={3.5} step={0.05} onChange={(v) => updateStick(calSide, { exponent: clamp(v, 0.5, 4) })} format={(v) => v.toFixed(2)} />
             <SliderField label={t('Mittelpunkt-Offset X', 'Center offset X')} value={calStick.centerOffsetX} min={-0.4} max={0.4} step={0.005} onChange={(v) => updateStick(calSide, { centerOffsetX: clamp(v, -0.5, 0.5) })} format={(v) => v.toFixed(3)} />
             <SliderField label={t('Mittelpunkt-Offset Y', 'Center offset Y')} value={calStick.centerOffsetY} min={-0.4} max={0.4} step={0.005} onChange={(v) => updateStick(calSide, { centerOffsetY: clamp(v, -0.5, 0.5) })} format={(v) => v.toFixed(3)} />
+            <SliderField label={t('Dynamische Deadzone: max. Erweiterung', 'Dynamic deadzone: max extension')} value={calStick.dynamicDeadzoneMax} min={0} max={0.2} step={0.01} onChange={(v) => updateStick(calSide, { dynamicDeadzoneMax: clamp(v, 0, 0.3) })} format={(v) => `+${Math.round(v * 100)} %`} />
+            <label className="g-row g-small" style={{ gap: 8, alignSelf: 'end', minHeight: 34 }}>
+              <input type="checkbox" checked={calStick.dynamicDeadzone} onChange={(e) => updateStick(calSide, { dynamicDeadzone: e.target.checked })} />
+              {t('Dynamische Deadzone aktiv', 'Dynamic deadzone active')}
+            </label>
+          </div>
+          <div className="g-small g-muted" style={{ marginTop: 8 }}>
+            {t('Wirksame Deadzone', 'Effective deadzone')}: X {(effectiveDeadzone(calStick, 'x') * 100).toFixed(0)} % · Y {(effectiveDeadzone(calStick, 'y') * 100).toFixed(0)} % · {t('Rauschwert (RMS)', 'Noise value (RMS)')} {calStick.noiseEstimate.toFixed(4)}
+            {calStick.dynamicDeadzone && calStick.noiseEstimate === 0 && <span> – {t('Rauschwert zuerst über die automatische Ruhe-Kalibrierung messen.', 'measure the noise value with the automatic rest calibration first.')}</span>}
+          </div>
+          <div style={{ maxWidth: 300, marginTop: 10 }}>
+            <CurvePreview cfg={calStick} label={`${t('Sensitivitätskurve', 'Response curve')} · ${calSide === 'left' ? t('links', 'left') : t('rechts', 'right')}`} />
           </div>
           <div className="g-row" style={{ marginTop: 12 }}>
             <button type="button" className="g-btn sm" disabled={!driftReport} onClick={() => applyRecommendation(calSide)}><Target size={13} /> {t('Empfohlene Deadzone übernehmen', 'Apply recommended deadzone')}</button>
@@ -1525,7 +2209,8 @@ export default function App() {
         </Panel>
       </div>
     </>
-  );
+    );
+  };
 
   const renderButtons = () => (
     <>
@@ -1761,8 +2446,8 @@ export default function App() {
             </Notice>
             <div className="g-small g-muted" style={{ marginTop: 10 }}>
               {t(
-                'Für echte Sensordaten wäre ein herstellerspezifischer HID-Zugriff (z. B. WebHID mit DualSense/HID-Berichten) oder eine native Bibliothek nötig. Das ist in NeroControl 1.0.0 nicht implementiert; der Simulationsmodus zeigt klar gekennzeichnete synthetische Demo-Werte.',
-                'Real sensor data would require vendor-specific HID access (e.g. WebHID with DualSense/HID reports) or a native library. This is not implemented in NeroControl 1.0.0; simulation mode shows clearly labelled synthetic demo values.',
+                'Für echte Sensordaten wäre ein herstellerspezifischer HID-Zugriff (z. B. WebHID mit DualSense/HID-Berichten) oder eine native Bibliothek nötig. Das ist in NeroControl 1.1.0 nicht implementiert; der Simulationsmodus zeigt klar gekennzeichnete synthetische Demo-Werte.',
+                'Real sensor data would require vendor-specific HID access (e.g. WebHID with DualSense/HID reports) or a native library. This is not implemented in NeroControl 1.1.0; simulation mode shows clearly labelled synthetic demo values.',
               )}
             </div>
           </Panel>
@@ -1879,6 +2564,8 @@ export default function App() {
                     <dt>{t('Äußere Deadzone', 'Outer deadzone')}</dt><dd className="g-mono">{Math.round(activeProfile.calibration.left.outerDeadzone * 100)} %</dd>
                     <dt>{t('Kurve', 'Curve')}</dt><dd>{activeProfile.calibration.left.curve} {activeProfile.calibration.left.curve === 'exponential' ? `· ^${activeProfile.calibration.left.exponent}` : ''}</dd>
                     <dt>Anti-Deadzone</dt><dd className="g-mono">{Math.round(activeProfile.calibration.left.antiDeadzone * 100)} %</dd>
+                    <dt>{t('Mittelpunkt X / Y', 'Center X / Y')}</dt><dd className="g-mono">{activeProfile.calibration.left.centerOffsetX.toFixed(3)} / {activeProfile.calibration.left.centerOffsetY.toFixed(3)}</dd>
+                    <dt>{t('Dynamische Deadzone', 'Dynamic deadzone')}</dt><dd>{activeProfile.calibration.left.dynamicDeadzone ? `${t('aktiv', 'active')} (+${Math.round(activeProfile.calibration.left.dynamicDeadzoneMax * 100)} %)` : t('aus', 'off')} · RMS {activeProfile.calibration.left.noiseEstimate.toFixed(4)}</dd>
                     <dt>Trigger-DZ</dt><dd className="g-mono">{Math.round(activeProfile.calibration.triggerLeft.deadzone * 100)} %</dd>
                   </dl>
                 </div>
@@ -1889,9 +2576,15 @@ export default function App() {
                     <dt>{t('Äußere Deadzone', 'Outer deadzone')}</dt><dd className="g-mono">{Math.round(activeProfile.calibration.right.outerDeadzone * 100)} %</dd>
                     <dt>{t('Kurve', 'Curve')}</dt><dd>{activeProfile.calibration.right.curve} {activeProfile.calibration.right.curve === 'exponential' ? `· ^${activeProfile.calibration.right.exponent}` : ''}</dd>
                     <dt>Anti-Deadzone</dt><dd className="g-mono">{Math.round(activeProfile.calibration.right.antiDeadzone * 100)} %</dd>
+                    <dt>{t('Mittelpunkt X / Y', 'Center X / Y')}</dt><dd className="g-mono">{activeProfile.calibration.right.centerOffsetX.toFixed(3)} / {activeProfile.calibration.right.centerOffsetY.toFixed(3)}</dd>
+                    <dt>{t('Dynamische Deadzone', 'Dynamic deadzone')}</dt><dd>{activeProfile.calibration.right.dynamicDeadzone ? `${t('aktiv', 'active')} (+${Math.round(activeProfile.calibration.right.dynamicDeadzoneMax * 100)} %)` : t('aus', 'off')} · RMS {activeProfile.calibration.right.noiseEstimate.toFixed(4)}</dd>
                     <dt>Trigger-DZ</dt><dd className="g-mono">{Math.round(activeProfile.calibration.triggerRight.deadzone * 100)} %</dd>
                   </dl>
                 </div>
+              </div>
+              <div className="g-grid g-grid-2">
+                <CurvePreview cfg={activeProfile.calibration.left} label={`${t('Kurve links', 'Left curve')} · ${activeProfile.calibration.left.curve}${activeProfile.calibration.left.curve === 'exponential' ? ` ^${activeProfile.calibration.left.exponent}` : ''}`} />
+                <CurvePreview cfg={activeProfile.calibration.right} color="#36E0FF" label={`${t('Kurve rechts', 'Right curve')} · ${activeProfile.calibration.right.curve}${activeProfile.calibration.right.curve === 'exponential' ? ` ^${activeProfile.calibration.right.exponent}` : ''}`} />
               </div>
               <div className="g-row">
                 <button type="button" className="g-btn sm" onClick={() => setSection('calibration')}><SlidersHorizontal size={13} /> {t('Kalibrierung bearbeiten', 'Edit calibration')}</button>
@@ -1903,7 +2596,7 @@ export default function App() {
                 <SliderField label={t('Vibrationsdauer', 'Vibration duration')} value={activeProfile.vibration.durationMs} min={50} max={1500} step={50} onChange={(v) => patchActiveProfile({ vibration: { ...activeProfile.vibration, durationMs: v } })} format={(v) => `${v} ms`} />
               </div>
               <div className="g-small g-muted">
-                {t('Hinweis: Button-Belegung ist in dieser Version nur als Profil-Metadatum gespeichert (Standardbelegung der Gamepad-API); eine systemweite Umbelegung würde einen Eingabetreiber erfordern und ist nicht enthalten. Spielintegration reagiert nur auf Prozessnamen und greift nicht in Spiele ein.', 'Note: button mapping is stored as profile metadata only in this version (standard Gamepad API mapping); system-wide remapping would require an input driver and is not included. Game integration only reacts to process names and does not inject into games.')}
+                {t('Hinweis: Stick-Korrekturen (Mittelpunkt, Deadzone, Kurven, Trigger) wirken auf die Vorschau und bei aktivem virtuellem Controller auf die Ausgabe an Spiele. Die Button-Belegung ist nur Profil-Metadatum (Standardbelegung der Gamepad-API); eine Umbelegung ist nicht enthalten. Die automatische Profilaktivierung reagiert nur auf Prozessnamen und greift nicht in Spiele ein.', 'Note: stick corrections (center, deadzone, curves, triggers) apply to the preview and, with the virtual controller active, to the output sent to games. Button mapping is profile metadata only (standard Gamepad API mapping); remapping is not included. Automatic profile activation only reacts to process names and does not modify games.')}
               </div>
             </div>
           )}
@@ -1920,7 +2613,7 @@ export default function App() {
       <PageHead
         kicker="NERO CONTROL"
         title={t('Spielintegration', 'Game integration')}
-        description={t('Ordnet Profilen Spielprozesse zu. Bei laufendem Spielprozess wird das passende Profil aktiviert und beim Beenden das vorherige Profil wiederhergestellt.', 'Assigns game processes to profiles. When a configured game process runs, the matching profile is activated and the previous profile is restored on exit.')}
+        description={t('Ordnet Profilen Spielprozesse zu. Bei laufendem Spielprozess wird das passende Profil automatisch aktiviert und beim Beenden das vorherige Profil wiederhergestellt. Bei aktivem virtuellem Controller nutzt die Ausgabe sofort das aktive Profil.', 'Assigns game processes to profiles. When a configured game process runs, the matching profile is activated automatically and the previous profile is restored on exit. With the virtual controller active, the output uses the active profile immediately.')}
         actions={
           <>
             <button type="button" className={`g-btn ${autoSwitch ? 'active' : ''}`} onClick={() => setAutoSwitch((v) => !v)}><RefreshCw size={14} /> {autoSwitch ? t('Automatik aktiv', 'Automation on') : t('Automatik aus', 'Automation off')}</button>
@@ -1930,8 +2623,8 @@ export default function App() {
       />
       <Notice tone="info">
         {t(
-          'NeroControl liest nur Prozessnamen (tasklist) und wechselt lokale Profile. Es wird kein Prozessspeicher gelesen, kein Spiel verändert und kein Anti-Cheat-System umgangen. Die Prüfung erfolgt alle 3 Sekunden.',
-          'NeroControl only reads process names (tasklist) and switches local profiles. It does not read process memory, modify games or bypass anti-cheat systems. Polling runs every 3 seconds.',
+          'NeroControl liest nur Prozessnamen (tasklist) und wechselt lokale Profile. Es wird kein Prozessspeicher gelesen, kein Spiel verändert und kein Anti-Cheat-System umgangen. Die Prüfung erfolgt alle 3 Sekunden. Die Korrektur wird nur über den virtuellen Controller ausgegeben, wenn dieser aktiv ist.',
+          'NeroControl only reads process names (tasklist) and switches local profiles. It does not read process memory, modify games or bypass anti-cheat systems. Polling runs every 3 seconds. The correction is only output through the virtual controller when it is active.',
         )}
       </Notice>
       <div className="g-grid g-grid-4">
@@ -1979,12 +2672,12 @@ export default function App() {
     </>
   );
 
-  const renderHistory = () => (
+  const renderHistory = (asSettings = false) => (
     <>
       <PageHead
         kicker="NERO CONTROL"
-        title={t('Verlauf, Diagnose und Firmware', 'History, diagnostics and firmware')}
-        description={t('Lokale Testergebnisse, Supportbericht und Geräteinformationen.', 'Local test results, support report and device information.')}
+        title={asSettings ? t('Einstellungen', 'Settings') : t('Verlauf, Diagnose und Firmware', 'History, diagnostics and firmware')}
+        description={asSettings ? t('Allgemeine Einstellungen, Sicherheit, Diagnose, Verlauf und Geräteinformationen.', 'General settings, safety, diagnostics, history and device information.') : t('Lokale Testergebnisse, Supportbericht und Geräteinformationen.', 'Local test results, support report and device information.')}
         actions={
           <>
             <button type="button" className="g-btn" onClick={() => void exportDiagnostics()} disabled={busy === 'diag'}><Download size={14} /> {t('Diagnose exportieren', 'Export diagnostics')}</button>
@@ -1992,6 +2685,47 @@ export default function App() {
           </>
         }
       />
+      {asSettings && (
+        <div className="g-grid g-grid-2">
+          <Panel title={t('Allgemein', 'General')} hint={t('Sprache und Design werden in der Seitenleiste umgeschaltet.', 'Language and theme are switched in the sidebar.')}>
+            <div className="g-col">
+              <div className="g-row g-between">
+                <div>
+                  <strong>{t('Spielintegration (Auto-Aktivierung)', 'Game integration (auto activation)')}</strong>
+                  <div className="g-small g-muted">{t('Profil automatisch aktivieren, wenn ein zugeordneter Spielprozess läuft.', 'Automatically activate a profile when an assigned game process runs.')}</div>
+                </div>
+                <button type="button" className={`g-btn sm ${autoSwitch ? 'active' : ''}`} onClick={() => setAutoSwitch((v) => !v)}>
+                  {autoSwitch ? t('Aktiv', 'On') : t('Aus', 'Off')}
+                </button>
+              </div>
+              <div className="g-row g-between">
+                <div>
+                  <strong>{t('Simulationsmodus', 'Simulation mode')}</strong>
+                  <div className="g-small g-muted">{t('Synthetische, klar gekennzeichnete Stickdaten ohne Gerät.', 'Synthetic, clearly labelled stick data without a device.')}</div>
+                </div>
+                <button type="button" className={`g-btn sm ${simulation ? 'active' : ''}`} onClick={toggleSimulation}>
+                  {simulation ? t('Aktiv', 'On') : t('Aus', 'Off')}
+                </button>
+              </div>
+              <dl className="g-kv g-small">
+                <dt>{t('Version', 'Version')}</dt><dd>NeroControl {APP_VERSION}</dd>
+                <dt>{t('System', 'System')}</dt><dd>{host.isDesktop ? 'Windows (Desktop)' : 'Browser / Android'}</dd>
+                <dt>{t('Virtueller Controller', 'Virtual controller')}</dt><dd>{vcStatus?.active ? t('aktiv', 'active') : t('inaktiv', 'inactive')}</dd>
+                <dt>{t('Kalibrierungsprofile', 'Calibration profiles')}</dt><dd>{profiles.length}</dd>
+              </dl>
+            </div>
+          </Panel>
+          <Panel title={t('Sicherheit', 'Safety')}>
+            <div className="g-col g-small">
+              <div className="g-row"><ShieldCheck size={14} /> {t('Keine automatische Treiberinstallation, keine Adminrechte nötig.', 'No automatic driver installation, no admin rights needed.')}</div>
+              <div className="g-row"><ShieldCheck size={14} /> {t('Keine Anti-Cheat-Umgehung, keine versteckten Eingabefilter.', 'No anti-cheat bypass, no hidden input filters.')}</div>
+              <div className="g-row"><ShieldAlert size={14} /> {t('Not-Aus für den virtuellen Controller: Strg+Alt+F12 oder Button im Bereich „Virtueller Controller“.', 'Emergency stop for the virtual controller: Ctrl+Alt+F12 or button in the “Virtual controller” section.')}</div>
+              <div className="g-row"><ShieldAlert size={14} /> {t('Bei Absturz wird der virtuelle Controller automatisch entfernt; Originaleingabe bleibt aktiv.', 'On crash the virtual controller is removed automatically; original input stays active.')}</div>
+              <div className="g-row"><button type="button" className="g-btn sm" onClick={() => setSection('virtual')}><Cpu size={13} /> {t('Treiberstatus anzeigen', 'Show driver status')}</button></div>
+            </div>
+          </Panel>
+        </div>
+      )}
       <div className="g-grid g-grid-2">
         <Panel title={t('Gespeicherte Testergebnisse', 'Saved test results')} hint={`${history.length} ${t('Einträge (max. 80)', 'entries (max 80)')}`} actions={history.length > 0 ? <button type="button" className="g-btn sm" onClick={() => { setHistory([]); void saveJsonSetting(HISTORY_KEY, []); }}><Trash2 size={13} /> {t('Leeren', 'Clear')}</button> : undefined}>
           {history.length === 0 ? (
@@ -2000,7 +2734,17 @@ export default function App() {
             <div className="g-list g-scroll" style={{ maxHeight: 420 }}>
               {history.map((h) => (
                 <div key={h.id} className="g-list-row">
-                  <Pill tone={h.kind === 'drift' ? 'accent' : h.kind === 'return' ? 'default' : 'ok'}>{h.kind === 'drift' ? t('Drift', 'Drift') : h.kind === 'return' ? t('Rückkehr', 'Return') : t('Latenz', 'Latency')}</Pill>
+                  <Pill tone={h.kind === 'drift' ? 'accent' : h.kind === 'return' ? 'default' : h.kind === 'calibration' ? 'ok' : h.kind === 'range' ? 'warn' : 'ok'}>
+                    {h.kind === 'drift'
+                      ? t('Drift', 'Drift')
+                      : h.kind === 'return'
+                        ? t('Rückkehr', 'Return')
+                        : h.kind === 'calibration'
+                          ? t('Kalibrierung', 'Calibration')
+                          : h.kind === 'range'
+                            ? t('Bewegung', 'Range')
+                            : t('Latenz', 'Latency')}
+                  </Pill>
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ fontSize: 12 }}>{t(h.summaryDe, h.summaryEn)}</div>
                     <div className="g-small g-muted">{formatLocalTime(h.at)} · {h.model} {h.simulated && <span className="nc-sim-chip">SIMULATION</span>}</div>
@@ -2043,6 +2787,196 @@ export default function App() {
     </>
   );
 
+  const renderVirtual = () => {
+    const drv = driverInfo;
+    const vc = vcStatus;
+    return (
+      <>
+        {simulation && (
+          <SimBanner text={t(
+            'Simulationsmodus: Der simulierte Controller kann als Quelle für den virtuellen Controller dienen. Die Ausgabe am virtuellen Gerät ist real, die Eingabewerte sind synthetisch.',
+            'Simulation mode: the simulated controller can act as the source for the virtual controller. The output on the virtual device is real, the input values are synthetic.',
+          )} />
+        )}
+        <PageHead
+          kicker="NERO CONTROL"
+          title={t('Virtueller Controller', 'Virtual controller')}
+          description={t(
+            'Systemweite Stick-Drift-Korrektur: Der Originalcontroller wird gelesen, das aktive Profil rechnet die Eingaben um, ein virtueller Xbox-360-Controller gibt sie an Spiele aus.',
+            'System-wide stick drift correction: the original controller is read, the active profile transforms the input, and a virtual Xbox 360 controller outputs it to games.',
+          )}
+          actions={
+            <>
+              <button type="button" className="g-btn" disabled={driverLoading} onClick={() => { void loadDriverInfo(true); void refreshVcStatus(); }}>
+                <RefreshCw size={14} className={driverLoading ? 'n-spin' : ''} /> {t('Status aktualisieren', 'Refresh status')}
+              </button>
+              <button type="button" className="g-btn" onClick={() => { void loadDriverInfo(true); void refreshVcStatus(); }}>
+                <Cpu size={14} /> {t('Treiberstatus', 'Driver status')}
+              </button>
+            </>
+          }
+        />
+        <Notice tone="warn">
+          {t(
+            'NeroControl installiert keinen Treiber und benötigt keine Adminrechte. Voraussetzung ist der bereits installierte, signierte ViGEmBus-Treiber. Es gibt keine Anti-Cheat-Umgehung, keine versteckten Eingabefilter und keine Änderungen an Spielen.',
+            'NeroControl does not install a driver and needs no admin rights. Prerequisite is the already installed, signed ViGEmBus driver. There is no anti-cheat bypass, no hidden input filter and no modification of games.',
+          )}
+        </Notice>
+        <div className="g-grid g-grid-3">
+          <Panel title={t('ViGEmBus-Treiber', 'ViGEmBus driver')} actions={<Pill tone={drv?.vigem.installed ? (drv.vigem.running ? 'ok' : 'warn') : 'err'}>{drv?.vigem.installed ? (drv.vigem.running ? t('Aktiv', 'Active') : t('Nicht aktiv', 'Not running')) : t('Nicht installiert', 'Not installed')}</Pill>}>
+            {drv ? (
+              <div className="g-col">
+                <dl className="g-kv g-small">
+                  <dt>{t('Version', 'Version')}</dt><dd className="g-mono">{drv.vigem.version || '—'}</dd>
+                  <dt>{t('Dienst', 'Service')}</dt><dd className="g-mono">{drv.vigem.serviceStatus}</dd>
+                  <dt>{t('Gerät', 'Device')}</dt><dd>{drv.vigem.deviceName || '—'}</dd>
+                  <dt>{t('Lizenz', 'License')}</dt><dd>{drv.vigem.license}</dd>
+                  <dt>{t('Projekt', 'Project')}</dt><dd className="g-small">{drv.vigem.project}</dd>
+                </dl>
+                <div className="g-row">
+                  <button type="button" className="g-btn sm ghost" onClick={() => openExternal(drv.vigem.sourceUrl)}><ExternalLink size={12} /> {t('Offizielle Quelle', 'Official source')}</button>
+                </div>
+              </div>
+            ) : (
+              <Notice tone="warn">{t('Treiberstatus nur in der Windows-App verfügbar.', 'Driver status is available in the Windows app only.')}</Notice>
+            )}
+          </Panel>
+          <Panel title={t('Helfer & Ausgabe', 'Helper & output')}>
+            <dl className="g-kv g-small">
+              <dt>{t('Helfer', 'Helper')}</dt><dd><Pill tone={drv?.helper.available ? 'ok' : 'err'}>{drv?.helper.available ? t('vorhanden', 'available') : t('fehlt', 'missing')}</Pill></dd>
+              <dt>{t('Typ', 'Type')}</dt><dd className="g-small">{drv?.helper.kind || '—'}</dd>
+              <dt>{t('Ausgabe', 'Output')}</dt><dd>Xbox 360 Controller (XUSB / XInput)</dd>
+              <dt>{t('Admin-Rechte', 'Admin rights')}</dt><dd>{t('nicht erforderlich', 'not required')}</dd>
+              <dt>{t('Not-Aus', 'Emergency stop')}</dt><dd><span className="g-mono">{vc?.shortcutLabel || 'Strg+Alt+F12'}</span>{vc?.shortcutRegistered && <> <Pill tone="ok">{t('registriert', 'registered')}</Pill></>}</dd>
+            </dl>
+          </Panel>
+          <Panel title={t('Original ausblenden (HidHide)', 'Hide original (HidHide)')}>
+            <Pill tone={drv?.hidhide.installed ? 'ok' : 'default'}>{drv?.hidhide.installed ? t('HidHide installiert', 'HidHide installed') : t('HidHide nicht installiert', 'HidHide not installed')}</Pill>
+            <div className="g-small g-muted" style={{ marginTop: 8 }}>
+              {t(
+                'Ohne Eingabefilter sehen Spiele Original- und virtuellen Controller gleichzeitig. Das kann doppelte Eingaben erzeugen. HidHide (separates Tool) kann das Originalgerät für ausgewählte Spiele ausblenden, während NeroControl es weiter liest. NeroControl installiert HidHide nicht automatisch.',
+                'Without an input filter, games see the original and the virtual controller at the same time. This can cause duplicate inputs. HidHide (separate tool) can hide the original device for selected games while NeroControl still reads it. NeroControl does not install HidHide automatically.',
+              )}
+            </div>
+            <div className="g-row" style={{ marginTop: 8 }}>
+              <button type="button" className="g-btn sm ghost" onClick={() => openExternal(drv?.hidhide.docsUrl || 'https://docs.nefarius.at/projects/HidHide/')}><ExternalLink size={12} /> {t('HidHide-Doku', 'HidHide docs')}</button>
+            </div>
+          </Panel>
+        </div>
+
+        <Panel
+          title={t('Virtuellen Controller steuern', 'Control virtual controller')}
+          hint={t('Originalcontroller → Profil-Korrektur → virtueller Xbox-360-Controller (XInput)', 'Original controller → profile correction → virtual Xbox 360 controller (XInput)')}
+          actions={
+            <>
+              <button type="button" className="g-btn danger" disabled={!vc?.active} onClick={() => void stopVirtual('emergency')}><Square size={13} /> {t('Not-Aus', 'Emergency stop')}</button>
+              {vc?.active ? (
+                <button type="button" className="g-btn" onClick={() => void stopVirtual('user')}><Power size={14} /> {t('Deaktivieren', 'Disable')}</button>
+              ) : (
+                <button type="button" className="g-btn primary" disabled={vcBusy || !!vc?.starting || !drv?.canCreate || !activePad} onClick={() => void startVirtual()}>
+                  <Play size={14} /> {vcBusy || vc?.starting ? t('Startet …', 'Starting …') : t('Virtuellen Controller starten', 'Start virtual controller')}
+                </button>
+              )}
+            </>
+          }
+        >
+          {drv && !drv.canCreate && <Notice tone="warn">{drv.error || t('Virtueller Controller nicht verfügbar.', 'Virtual controller unavailable.')}</Notice>}
+          {!activePad && <Notice tone="warn">{t('Kein Quellcontroller. Verbinde einen Controller oder aktiviere den Simulationsmodus in der Übersicht.', 'No source controller. Connect a controller or enable simulation mode in the overview.')}</Notice>}
+          {vc?.lastError && <Notice tone="err">{vc.lastError}</Notice>}
+          <div className="g-grid g-grid-4">
+            <MetricCard label={t('Status', 'Status')} value={<span style={{ fontSize: 18 }}>{vc?.active ? t('Aktiv', 'Active') : vc?.starting ? t('Startet', 'Starting') : t('Inaktiv', 'Inactive')}</span>} tone={vc?.active ? 'accent' : 'default'} sub={vc?.active && vc.startedAt ? `${t('seit', 'since')} ${formatLocalTime(vc.startedAt)}` : undefined} />
+            <MetricCard label={t('XInput-Slot', 'XInput slot')} value={vc?.userIndex ?? '—'} sub="Xbox 360 Controller (virtuell)" />
+            <MetricCard label={t('Quellgerät', 'Source device')} value={<span style={{ fontSize: 16 }}>{activePad ? activePad.name : '—'}</span>} sub={activePad ? (activePad.simulated ? t('Simulation', 'Simulation') : activeConnectionLabel(activePad)) : undefined} />
+            <MetricCard label={t('Berichte gesendet', 'Reports sent')} value={vc?.updates ?? 0} sub={vc?.lastUpdateAt ? `${t('Letzter', 'Last')} ${formatLocalTime(vc.lastUpdateAt)}` : undefined} />
+          </div>
+          <dl className="g-kv g-small" style={{ marginTop: 12 }}>
+            <dt>{t('Aktives Profil', 'Active profile')}</dt><dd>{activeProfile?.name || '—'} ({t('Mittelpunkt, Deadzone, Kurve, Trigger', 'center, deadzone, curve, triggers')})</dd>
+            <dt>{t('Rückfall', 'Fallback')}</dt><dd>{t('Bei Fehler, Absturz oder Not-Aus wird das virtuelle Gerät entfernt. Die Originaleingabe bleibt direkt nutzbar; es sind keine Änderungen an Systemtreibern nötig.', 'On error, crash or emergency stop the virtual device is removed. Original input remains directly usable; no system driver changes are needed.')}</dd>
+          </dl>
+          <div className="g-row" style={{ marginTop: 10 }}>
+            {drv?.vigem.installed && (
+              <button type="button" className="g-btn sm danger" onClick={() => void uninstallDriver()}>
+                <Trash2 size={12} /> {t('ViGEmBus deinstallieren (Windows-Abfrage)', 'Uninstall ViGEmBus (Windows prompt)')}
+              </button>
+            )}
+            <button type="button" className="g-btn sm ghost" onClick={() => void gamingInvoke('nero:control:open-apps').catch(() => undefined)}>
+              <ExternalLink size={12} /> {t('Windows-App-Liste öffnen', 'Open Windows app list')}
+            </button>
+          </div>
+          {drv?.vigem.uninstallCommand && <div className="g-small g-muted g-mono" style={{ marginTop: 6 }}>{t('Deinstallationsbefehl', 'Uninstall command')}: {drv.vigem.uninstallCommand}</div>}
+        </Panel>
+
+        <div className="g-grid g-grid-2">
+          <Panel title={t('Ablauf und Zuordnung', 'Flow and routing')}>
+            <div className="g-col g-small">
+              <div>1. {t('Originalcontroller wird über die Gamepad-API gelesen (Quelle).', 'Original controller is read via the Gamepad API (source).')}</div>
+              <div>2. {t('Profil-Korrektur (Mittelpunkt, Deadzone X/Y, dynamische Deadzone, Kurve, Trigger) wirkt auf jeden Bericht.', 'Profile correction (center, X/Y deadzone, dynamic deadzone, curve, triggers) applies to every report.')}</div>
+              <div>3. {t('Korrigierte Werte gehen an den virtuellen Xbox-360-Controller (XInput). Spiele lesen ihn wie einen echten Controller.', 'Corrected values go to the virtual Xbox 360 controller (XInput). Games read it like a real controller.')}</div>
+              <div>4. {t('Der eigene virtuelle Controller wird über seinen XInput-Slot aus der Quellenliste gefiltert (keine Rückkopplung).', 'The own virtual controller is filtered from the source list by its XInput slot (no feedback loop).')}</div>
+              <div>5. {t('Button- und Triggerzustände werden übernommen; die Y-Achse wird für XInput invertiert.', 'Button and trigger states are forwarded; the Y axis is inverted for XInput.')}</div>
+            </div>
+            <Notice tone="info">{t('Hinweis: Das virtuelle Gerät ist ein generischer Xbox-360-Controller. Spiele sehen dessen Geräte-ID, nicht die des Originals. Herstellerspezifische Funktionen (z. B. DualSense-Haptik, Gyro, Touchpad) werden nicht übertragen.', 'Note: the virtual device is a generic Xbox 360 controller. Games see its device ID, not the original one. Vendor-specific features (e.g. DualSense haptics, gyro, touchpad) are not forwarded.')}</Notice>
+          </Panel>
+          <Panel title={t('Sicherheit', 'Safety')}>
+            <div className="g-col g-small">
+              <div className="g-row"><ShieldCheck size={14} /> {t('Keine automatische Treiberinstallation.', 'No automatic driver installation.')}</div>
+              <div className="g-row"><ShieldCheck size={14} /> {t('Keine Adminrechte erforderlich; Deinstallation nur über die Windows-Abfrage.', 'No admin rights required; uninstall only via the Windows prompt.')}</div>
+              <div className="g-row"><ShieldCheck size={14} /> {t('Kein Anti-Cheat-Umgehen, kein Eingriff in Spiele, keine versteckten Filter.', 'No anti-cheat bypass, no game modification, no hidden filters.')}</div>
+              <div className="g-row"><ShieldAlert size={14} /> {t('Not-Aus: Button oben oder global Strg+Alt+F12. Danach ist die Originaleingabe sofort wieder direkt aktiv.', 'Emergency stop: button above or global Ctrl+Alt+F12. Original input is directly active again immediately.')}</div>
+              <div className="g-row"><ShieldAlert size={14} /> {t('Programmabsturz: Windows entfernt den virtuellen Controller automatisch (Watchdog 4 s).', 'Application crash: Windows removes the virtual controller automatically (4 s watchdog).')}</div>
+            </div>
+          </Panel>
+        </div>
+      </>
+    );
+  };
+
+  const renderDeviceTest = () => (
+    <>
+      <PageHead
+        kicker="NERO CONTROL"
+        title={t('Gerätetest', 'Device test')}
+        description={t('Button-, Trigger-, Vibrations-, Gyro- und Latenztests mit echten Live-Daten der Gamepad-API.', 'Button, trigger, vibration, gyro and latency tests with real live data from the Gamepad API.')}
+      />
+      <div className="g-tabs">
+        {(
+          [
+            ['buttons', t('Buttons', 'Buttons')],
+            ['triggers', t('Trigger', 'Triggers')],
+            ['vibration', t('Vibration', 'Vibration')],
+            ['gyro', t('Gyro & Sensoren', 'Gyro & sensors')],
+            ['latency', t('Latenz', 'Latency')],
+          ] as [DeviceTab, string][]
+        ).map(([id, label]) => (
+          <button key={id} type="button" className={`g-tab ${deviceTab === id ? 'active' : ''}`} onClick={() => setDeviceTab(id)}>
+            {label}
+          </button>
+        ))}
+      </div>
+      {deviceTab === 'buttons' && renderButtons()}
+      {deviceTab === 'triggers' && renderTriggers()}
+      {deviceTab === 'vibration' && renderVibration()}
+      {deviceTab === 'gyro' && renderGyro()}
+      {deviceTab === 'latency' && renderLatency()}
+    </>
+  );
+
+  const renderProfilesSection = () => (
+    <>
+      <div className="g-tabs">
+        <button type="button" className={`g-tab ${profileTab === 'profiles' ? 'active' : ''}`} onClick={() => setProfileTab('profiles')}>
+          {t('Profile', 'Profiles')}
+        </button>
+        <button type="button" className={`g-tab ${profileTab === 'integration' ? 'active' : ''}`} onClick={() => setProfileTab('integration')}>
+          <Plug size={12} /> {t('Spielintegration & Auto-Aktivierung', 'Game integration & auto activation')}
+        </button>
+      </div>
+      {profileTab === 'profiles' ? renderProfiles() : renderIntegration()}
+    </>
+  );
+
+  const renderSettings = () => renderHistory(true);
+
   const renderSection = () => {
     switch (section) {
       case 'overview':
@@ -2051,22 +2985,14 @@ export default function App() {
         return renderDrift();
       case 'calibration':
         return renderCalibration();
-      case 'buttons':
-        return renderButtons();
-      case 'triggers':
-        return renderTriggers();
-      case 'vibration':
-        return renderVibration();
-      case 'gyro':
-        return renderGyro();
-      case 'latency':
-        return renderLatency();
+      case 'virtual':
+        return renderVirtual();
       case 'profiles':
-        return renderProfiles();
-      case 'integration':
-        return renderIntegration();
-      case 'history':
-        return renderHistory();
+        return renderProfilesSection();
+      case 'devicetest':
+        return renderDeviceTest();
+      case 'settings':
+        return renderSettings();
       default:
         return renderOverview();
     }

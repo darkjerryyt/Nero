@@ -31,10 +31,14 @@ erhoben (siehe auch Testbericht):
 - Keine sichtbare visuelle Prüfung der Oberflächen (nur Build/Typprüfung/Unit-Tests,
   soweit nicht anders angegeben).
 
-## Controller (NeroControl)
+## Controller (NeroControl 1.1.0)
 
 Unterstützt werden Geräte, die Windows als Gamecontroller meldet und die von der
-Chromium/Electron-Gamepad-API (Standard-Mapping) erkannt werden:
+Chromium/Electron-Gamepad-API (Standard-Mapping) erkannt werden. Als **virtuelle Ausgabe**
+(seit 1.1.0) kann NeroControl einen generischen Xbox-360-Controller über ViGEmBus (XInput)
+bereitstellen. Voraussetzung: ViGEmBus ist installiert (getestet mit 1.22.0, nicht gebündelt);
+auf dem Test-PC war kein physischer Controller angeschlossen, geprüft wurde der virtuelle
+Controller über XInput (10/10). HidHide wird nur erkannt/dokumentiert, nicht installiert.
 
 | Gerätefamilie | Erkennung | Achsen/Buttons/Trigger | Vibration | Gyro | Real getestet |
 | --- | --- | --- | --- | --- | --- |
@@ -49,6 +53,11 @@ Chromium/Electron-Gamepad-API (Standard-Mapping) erkannt werden:
 
 Wichtig:
 
+- **Virtuelles Gerät:** Spiele sehen einen Xbox-360-Controller (`045e:028e`-Klasse), nicht das
+  Originalgerät. Herstellerspezifische Funktionen (DualSense-Haptik, Gyro, Touchpad) werden
+  nicht übertragen; Rumble-Rückkanal vom Spiel zum physischen Controller ist nicht implementiert.
+  Ohne HidHide sehen Spiele Original und virtuellen Controller gleichzeitig (mögliche
+  Doppel-Eingaben). Die Korrektur in einem externen Spiel wurde nicht nachgewiesen.
 - Die Gamepad-API liefert **keine** Rohwerte unterhalb der Windows-/Browser-Deadzone.
   NeroControl kann daher nur die sichtbaren Werte diagnostizieren und per Software
   korrigieren; echte Hardware-Kalibrierung (z. B. im Controller selbst) wird nicht

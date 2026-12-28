@@ -11,6 +11,11 @@ export interface StickCalibration {
   antiDeadzone: number;
   centerOffsetX: number;
   centerOffsetY: number;
+  /** Dynamische Deadzone: erweitert die Deadzone bis dynamicDeadzoneMax um 3 × noiseEstimate. */
+  dynamicDeadzone: boolean;
+  dynamicDeadzoneMax: number;
+  /** Gemessene Ruhe-Rausch-RMS (0..0.5), von analyzeRestCalibration empfohlen. */
+  noiseEstimate: number;
 }
 
 export interface TriggerCalibration {
@@ -205,7 +210,38 @@ export function defaultStickCalibration(): StickCalibration {
     antiDeadzone: 0,
     centerOffsetX: 0,
     centerOffsetY: 0,
+    dynamicDeadzone: false,
+    dynamicDeadzoneMax: 0.08,
+    noiseEstimate: 0,
   };
+}
+
+export function normalizeStickCalibration(raw: Partial<StickCalibration> | undefined | null): StickCalibration {
+  const base = defaultStickCalibration();
+  const src = raw && typeof raw === 'object' ? raw : {};
+  return {
+    ...base,
+    ...src,
+    innerDeadzoneX: clamp(Number.isFinite(Number(src.innerDeadzoneX)) ? Number(src.innerDeadzoneX) : base.innerDeadzoneX, 0, 0.9),
+    innerDeadzoneY: clamp(Number.isFinite(Number(src.innerDeadzoneY)) ? Number(src.innerDeadzoneY) : base.innerDeadzoneY, 0, 0.9),
+    outerDeadzone: clamp(Number.isFinite(Number(src.outerDeadzone)) ? Number(src.outerDeadzone) : base.outerDeadzone, 0.5, 1),
+    exponent: clamp(Number.isFinite(Number(src.exponent)) ? Number(src.exponent) : base.exponent, 0.2, 4),
+    antiDeadzone: clamp(Number.isFinite(Number(src.antiDeadzone)) ? Number(src.antiDeadzone) : base.antiDeadzone, 0, 0.5),
+    centerOffsetX: clamp(Number.isFinite(Number(src.centerOffsetX)) ? Number(src.centerOffsetX) : base.centerOffsetX, -0.5, 0.5),
+    centerOffsetY: clamp(Number.isFinite(Number(src.centerOffsetY)) ? Number(src.centerOffsetY) : base.centerOffsetY, -0.5, 0.5),
+    dynamicDeadzone: src.dynamicDeadzone === true,
+    dynamicDeadzoneMax: clamp(Number.isFinite(Number(src.dynamicDeadzoneMax)) ? Number(src.dynamicDeadzoneMax) : base.dynamicDeadzoneMax, 0, 0.3),
+    noiseEstimate: clamp(Number.isFinite(Number(src.noiseEstimate)) ? Number(src.noiseEstimate) : base.noiseEstimate, 0, 0.5),
+  };
+}
+
+/** Wirksame innere Deadzone je Achse inklusive optionaler dynamischer Erweiterung. */
+export function effectiveDeadzone(cfg: StickCalibration, axis: 'x' | 'y'): number {
+  const base = axis === 'x' ? cfg.innerDeadzoneX : cfg.innerDeadzoneY;
+  if (!cfg.dynamicDeadzone) return base;
+  const noise = clamp(Number.isFinite(cfg.noiseEstimate) ? cfg.noiseEstimate : 0, 0, 0.3);
+  const maxExtra = clamp(Number.isFinite(cfg.dynamicDeadzoneMax) ? cfg.dynamicDeadzoneMax : 0, 0, 0.3);
+  return clamp(base + Math.min(maxExtra, noise * 3), 0, 0.9);
 }
 
 export function defaultTriggerCalibration(): TriggerCalibration {
@@ -318,8 +354,8 @@ export function normalizeStick(rawX: number, rawY: number, cfg: StickCalibration
   const cy = clamp(Number.isFinite(cfg.centerOffsetY) ? cfg.centerOffsetY : 0, -0.5, 0.5);
   const x = clamp(rawX - cx, -1, 1);
   const y = clamp(rawY - cy, -1, 1);
-  const outX = normalizeAxis(x, cfg.innerDeadzoneX, cfg);
-  const outY = normalizeAxis(y, cfg.innerDeadzoneY, cfg);
+  const outX = normalizeAxis(x, effectiveDeadzone(cfg, 'x'), cfg);
+  const outY = normalizeAxis(y, effectiveDeadzone(cfg, 'y'), cfg);
   return { x: outX, y: outY, magnitudeRaw: Math.hypot(x, y), magnitudeOut: Math.hypot(outX, outY) };
 }
 
@@ -602,6 +638,14 @@ export function validateProfile(raw: unknown): { ok: boolean; errors: string[]; 
     if (side.innerDeadzoneY < 0 || side.innerDeadzoneY > 0.9) errors.push(`${name}.innerDeadzoneY außerhalb 0..0.9`);
     if (side.outerDeadzone < 0.5 || side.outerDeadzone > 1) errors.push(`${name}.outerDeadzone außerhalb 0.5..1`);
     if (!['linear', 'exponential', 'smooth'].includes(side.curve)) errors.push(`${name}.curve ungültig`);
+    // Optionale Felder aus Version 1.1.0 (alte Profile bleiben gültig).
+    if (side.dynamicDeadzone !== undefined && typeof side.dynamicDeadzone !== 'boolean') errors.push(`${name}.dynamicDeadzone ungültig`);
+    if (side.dynamicDeadzoneMax !== undefined && (typeof side.dynamicDeadzoneMax !== 'number' || !Number.isFinite(side.dynamicDeadzoneMax) || side.dynamicDeadzoneMax < 0 || side.dynamicDeadzoneMax > 0.3)) {
+      errors.push(`${name}.dynamicDeadzoneMax außerhalb 0..0.3`);
+    }
+    if (side.noiseEstimate !== undefined && (typeof side.noiseEstimate !== 'number' || !Number.isFinite(side.noiseEstimate) || side.noiseEstimate < 0 || side.noiseEstimate > 0.5)) {
+      errors.push(`${name}.noiseEstimate außerhalb 0..0.5`);
+    }
   };
   const checkTrigger = (t: TriggerCalibration | undefined, name: string) => {
     if (!t || typeof t !== 'object') {
@@ -634,8 +678,8 @@ export function validateProfile(raw: unknown): { ok: boolean; errors: string[]; 
       builtin: !!p.builtin,
       gameProcesses: p.gameProcesses as string[],
       calibration: {
-        left: { ...cal!.left! },
-        right: { ...cal!.right! },
+        left: normalizeStickCalibration(cal!.left),
+        right: normalizeStickCalibration(cal!.right),
         triggerLeft: { ...cal!.triggerLeft! },
         triggerRight: { ...cal!.triggerRight! },
       },
@@ -753,4 +797,527 @@ export function cleanGamepadName(id: string): string {
 export function activeConnectionLabel(snapshot: PadSnapshot): string {
   if (snapshot.simulated) return 'Simulation';
   return snapshot.connection;
+}
+
+/* ---------------------- Erweiterte Ruhe-Kalibrierung ---------------------- */
+
+export type CalibrationClassification = 'clean' | 'constant-drift' | 'random-noise' | 'uneven' | 'mixed' | 'insufficient';
+
+export interface CalibrationPeriod {
+  index: number;
+  count: number;
+  meanX: number;
+  meanY: number;
+  rms: number;
+}
+
+export interface CalibrationRecommendation {
+  centerOffsetX: number;
+  centerOffsetY: number;
+  deadzoneX: number;
+  deadzoneY: number;
+  deadzone: number;
+  dynamicDeadzone: boolean;
+  dynamicDeadzoneMax: number;
+  noiseEstimate: number;
+}
+
+export interface CalibrationAnalysis {
+  schema: 'nerocontrol-calibration-1';
+  side: 'left' | 'right';
+  count: number;
+  durationMs: number;
+  periodMs: number;
+  periodCount: number;
+  periods: CalibrationPeriod[];
+  meanX: number;
+  meanY: number;
+  offsetX: number;
+  offsetY: number;
+  offset: number;
+  noiseRms: number;
+  noiseRmsX: number;
+  noiseRmsY: number;
+  maxDeviation: number;
+  spreadX: number;
+  spreadY: number;
+  unevenness: number;
+  uneven: boolean;
+  driftConsistency: number;
+  constantDrift: boolean;
+  randomNoise: boolean;
+  classification: CalibrationClassification;
+  labelDe: string;
+  labelEn: string;
+  recommendation: CalibrationRecommendation;
+  confidence: number;
+}
+
+function emptyAnalysis(side: 'left' | 'right', periodMs: number): CalibrationAnalysis {
+  const rec: CalibrationRecommendation = {
+    centerOffsetX: 0,
+    centerOffsetY: 0,
+    deadzoneX: 0.08,
+    deadzoneY: 0.08,
+    deadzone: 0.08,
+    dynamicDeadzone: false,
+    dynamicDeadzoneMax: 0.08,
+    noiseEstimate: 0,
+  };
+  return {
+    schema: 'nerocontrol-calibration-1',
+    side,
+    count: 0,
+    durationMs: 0,
+    periodMs,
+    periodCount: 0,
+    periods: [],
+    meanX: 0,
+    meanY: 0,
+    offsetX: 0,
+    offsetY: 0,
+    offset: 0,
+    noiseRms: 0,
+    noiseRmsX: 0,
+    noiseRmsY: 0,
+    maxDeviation: 0,
+    spreadX: 0,
+    spreadY: 0,
+    unevenness: 1,
+    uneven: false,
+    driftConsistency: 1,
+    constantDrift: false,
+    randomNoise: false,
+    classification: 'insufficient',
+    labelDe: 'Zu wenige Messwerte',
+    labelEn: 'Not enough samples',
+    recommendation: rec,
+    confidence: 0,
+  };
+}
+
+/**
+ * Analysiert Ruhemesswerte über mehrere Zeitabschnitte:
+ *  - Mittellage (Mittelwert) und Offset je Achse
+ *  - konstante Drift (Offset vorhanden, Abschnittsmittel stabil)
+ *  - zufälliges Rauschen (RMS / Maximalabweichung)
+ *  - ungleichmäßiges Verhalten (X/Y-Anisotropie von Rauschen/Streuung)
+ */
+export function analyzeRestCalibration(
+  samples: StickSample[],
+  opts: { side?: 'left' | 'right'; periodMs?: number } = {},
+): CalibrationAnalysis {
+  const side = opts.side === 'right' ? 'right' : 'left';
+  const periodMs = clamp(Number.isFinite(opts.periodMs) ? Number(opts.periodMs) : 2000, 250, 60000);
+  const nums = samples.filter((s) => Number.isFinite(s.x) && Number.isFinite(s.y) && Number.isFinite(s.t));
+  if (nums.length < 10) return emptyAnalysis(side, periodMs);
+  const t0 = nums[0].t;
+  const n = nums.length;
+  let sumX = 0;
+  let sumY = 0;
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minY = Infinity;
+  let maxY = -Infinity;
+  for (const s of nums) {
+    sumX += s.x;
+    sumY += s.y;
+    minX = Math.min(minX, s.x);
+    maxX = Math.max(maxX, s.x);
+    minY = Math.min(minY, s.y);
+    maxY = Math.max(maxY, s.y);
+  }
+  const meanX = sumX / n;
+  const meanY = sumY / n;
+  let sqX = 0;
+  let sqY = 0;
+  let maxDeviation = 0;
+  const buckets = new Map<number, { sx: number; sy: number; sq: number; count: number }>();
+  for (const s of nums) {
+    const dx = s.x - meanX;
+    const dy = s.y - meanY;
+    sqX += dx * dx;
+    sqY += dy * dy;
+    maxDeviation = Math.max(maxDeviation, Math.hypot(dx, dy));
+    const idx = Math.max(0, Math.floor((s.t - t0) / periodMs));
+    const b = buckets.get(idx) || { sx: 0, sy: 0, sq: 0, count: 0 };
+    b.sx += s.x;
+    b.sy += s.y;
+    b.sq += dx * dx + dy * dy;
+    b.count += 1;
+    buckets.set(idx, b);
+  }
+  const noiseRmsX = Math.sqrt(sqX / n);
+  const noiseRmsY = Math.sqrt(sqY / n);
+  const noiseRms = Math.sqrt((sqX + sqY) / (2 * n));
+  const durationMs = Math.max(0, nums[n - 1].t - t0);
+  const periods: CalibrationPeriod[] = Array.from(buckets.entries())
+    .sort((a, b) => a[0] - b[0])
+    .map(([index, b]) => ({
+      index,
+      count: b.count,
+      meanX: b.sx / b.count,
+      meanY: b.sy / b.count,
+      rms: Math.sqrt(b.sq / b.count),
+    }));
+  // Stabilität der Abschnittsmittel: kleine Abweichung => konstante Drift.
+  let periodDeviation = 0;
+  for (const p of periods) periodDeviation += Math.hypot(p.meanX - meanX, p.meanY - meanY);
+  periodDeviation = periods.length ? periodDeviation / periods.length : 0;
+  const offset = Math.hypot(meanX, meanY);
+  const driftConsistency = offset > 0.001 ? clamp(1 - periodDeviation / offset, 0, 1) : 1;
+  const constantDrift = periods.length >= 2 ? offset >= 0.03 && driftConsistency >= 0.6 : offset >= 0.06 && noiseRms <= 0.015;
+  const randomNoise = noiseRms >= 0.015 || maxDeviation >= 0.06;
+  const spreadX = maxX - minX;
+  const spreadY = maxY - minY;
+  const axisHi = Math.max(noiseRmsX, noiseRmsY);
+  const axisLo = Math.min(noiseRmsX, noiseRmsY);
+  const unevenness = roundTo(axisHi / Math.max(axisLo, 0.002), 2);
+  const uneven = unevenness >= 1.8 && axisHi >= 0.008;
+  const flags = [constantDrift, randomNoise, uneven].filter(Boolean).length;
+  const classification: CalibrationClassification = flags >= 2 ? 'mixed' : constantDrift ? 'constant-drift' : randomNoise ? 'random-noise' : uneven ? 'uneven' : 'clean';
+  const labels: Record<CalibrationClassification, { de: string; en: string }> = {
+    clean: { de: 'Unauffällig', en: 'Normal' },
+    'constant-drift': { de: 'Konstante Drift', en: 'Constant drift' },
+    'random-noise': { de: 'Zufälliges Rauschen', en: 'Random noise' },
+    uneven: { de: 'Ungleichmäßig (X/Y)', en: 'Uneven (X/Y)' },
+    mixed: { de: 'Mehrere Auffälligkeiten', en: 'Multiple findings' },
+    insufficient: { de: 'Zu wenige Messwerte', en: 'Not enough samples' },
+  };
+  const axisDeadzone = (mean: number, rms: number) => roundTo(clamp(Math.max(0.06 + 1.5 * Math.abs(mean) + 3 * rms, 0.06), 0.05, 0.4), 2);
+  const deadzoneX = axisDeadzone(meanX, noiseRmsX);
+  const deadzoneY = axisDeadzone(meanY, noiseRmsY);
+  const recommendation: CalibrationRecommendation = {
+    centerOffsetX: roundTo(clamp(meanX, -0.45, 0.45), 4),
+    centerOffsetY: roundTo(clamp(meanY, -0.45, 0.45), 4),
+    deadzoneX,
+    deadzoneY,
+    deadzone: Math.max(deadzoneX, deadzoneY),
+    dynamicDeadzone: randomNoise,
+    dynamicDeadzoneMax: roundTo(clamp(noiseRms * 3, 0.02, 0.2), 2),
+    noiseEstimate: roundTo(clamp(noiseRms, 0, 0.5), 4),
+  };
+  const confidence = clamp(0.5 * Math.min(1, durationMs / Math.max(1, periodMs * 3)) + 0.5 * Math.min(1, n / 200), 0, 1);
+  return {
+    schema: 'nerocontrol-calibration-1',
+    side,
+    count: n,
+    durationMs,
+    periodMs,
+    periodCount: periods.length,
+    periods,
+    meanX: roundTo(meanX, 5),
+    meanY: roundTo(meanY, 5),
+    offsetX: roundTo(meanX, 5),
+    offsetY: roundTo(meanY, 5),
+    offset: roundTo(offset, 5),
+    noiseRms: roundTo(noiseRms, 5),
+    noiseRmsX: roundTo(noiseRmsX, 5),
+    noiseRmsY: roundTo(noiseRmsY, 5),
+    maxDeviation: roundTo(maxDeviation, 5),
+    spreadX: roundTo(spreadX, 5),
+    spreadY: roundTo(spreadY, 5),
+    unevenness,
+    uneven,
+    driftConsistency: roundTo(driftConsistency, 3),
+    constantDrift,
+    randomNoise,
+    classification,
+    labelDe: labels[classification].de,
+    labelEn: labels[classification].en,
+    recommendation,
+    confidence: roundTo(confidence, 3),
+  };
+}
+
+/** Überträgt die Empfehlung einer Kalibrierungsanalyse in eine Stick-Kalibrierung. */
+export function calibrationFromAnalysis(base: StickCalibration, analysis: CalibrationAnalysis): StickCalibration {
+  const r = analysis.recommendation;
+  return {
+    ...normalizeStickCalibration(base),
+    innerDeadzoneX: clamp(r.deadzoneX, 0.05, 0.4),
+    innerDeadzoneY: clamp(r.deadzoneY, 0.05, 0.4),
+    centerOffsetX: clamp(r.centerOffsetX, -0.5, 0.5),
+    centerOffsetY: clamp(r.centerOffsetY, -0.5, 0.5),
+    dynamicDeadzone: r.dynamicDeadzone,
+    dynamicDeadzoneMax: clamp(r.dynamicDeadzoneMax, 0, 0.3),
+    noiseEstimate: clamp(r.noiseEstimate, 0, 0.5),
+  };
+}
+
+/* ---------------------- Vorher/Nachher-Vergleich ---------------------- */
+
+export interface CorrectionStats {
+  count: number;
+  meanX: number;
+  meanY: number;
+  offset: number;
+  rms: number;
+  maxAbs: number;
+  activeRatio: number;
+}
+
+export interface CorrectionComparison {
+  count: number;
+  before: CorrectionStats;
+  after: CorrectionStats;
+  improvement: {
+    offsetReductionPct: number;
+    rmsReductionPct: number;
+    outputZeroPctBefore: number;
+    outputZeroPctAfter: number;
+  };
+}
+
+function correctionStats(samples: StickSample[], cfg: StickCalibration): CorrectionStats {
+  let sx = 0;
+  let sy = 0;
+  let maxAbs = 0;
+  let active = 0;
+  let zeros = 0;
+  const outs: { x: number; y: number }[] = [];
+  for (const s of samples) {
+    const out = normalizeStick(s.x, s.y, cfg);
+    outs.push({ x: out.x, y: out.y });
+    sx += out.x;
+    sy += out.y;
+    maxAbs = Math.max(maxAbs, Math.abs(out.x), Math.abs(out.y));
+    if (out.x === 0 && out.y === 0) zeros++;
+    else active++;
+  }
+  const n = samples.length || 1;
+  const meanX = sx / n;
+  const meanY = sy / n;
+  let sq = 0;
+  for (const o of outs) sq += (o.x - meanX) ** 2 + (o.y - meanY) ** 2;
+  return {
+    count: samples.length,
+    meanX: roundTo(meanX, 5),
+    meanY: roundTo(meanY, 5),
+    offset: roundTo(Math.hypot(meanX, meanY), 5),
+    rms: roundTo(Math.sqrt(sq / n), 5),
+    maxAbs: roundTo(maxAbs, 5),
+    activeRatio: roundTo(active / n, 3),
+  };
+}
+
+function zeroRatio(samples: StickSample[], cfg: StickCalibration): number {
+  if (!samples.length) return 0;
+  let zeros = 0;
+  for (const s of samples) {
+    const out = normalizeStick(s.x, s.y, cfg);
+    if (out.x === 0 && out.y === 0) zeros++;
+  }
+  return roundTo((zeros / samples.length) * 100, 1);
+}
+
+/** Vergleicht die Ausgabe derselben Ruhemesswerte mit zwei Kalibrierungen. */
+export function compareCorrection(samples: StickSample[], before: StickCalibration, after: StickCalibration): CorrectionComparison {
+  const nums = samples.filter((s) => Number.isFinite(s.x) && Number.isFinite(s.y));
+  const b = correctionStats(nums, normalizeStickCalibration(before));
+  const a = correctionStats(nums, normalizeStickCalibration(after));
+  const pct = (from: number, to: number) => (from > 0.00001 ? roundTo(((from - to) / from) * 100, 1) : 0);
+  return {
+    count: nums.length,
+    before: b,
+    after: a,
+    improvement: {
+      offsetReductionPct: pct(b.offset, a.offset),
+      rmsReductionPct: pct(b.rms, a.rms),
+      outputZeroPctBefore: zeroRatio(nums, normalizeStickCalibration(before)),
+      outputZeroPctAfter: zeroRatio(nums, normalizeStickCalibration(after)),
+    },
+  };
+}
+
+/* ---------------------- Bewegungsbereich / Gleichmäßigkeit ---------------------- */
+
+export interface RangeAnalysis {
+  count: number;
+  minX: number;
+  maxX: number;
+  minY: number;
+  maxY: number;
+  rangeX: number;
+  rangeY: number;
+  spanCenterX: number;
+  spanCenterY: number;
+  asymmetryX: number;
+  asymmetryY: number;
+  balance: number;
+  rangeOk: boolean;
+  uneven: boolean;
+  labelDe: string;
+  labelEn: string;
+}
+
+/** Analysiert eine Bewegungsmessung (Stick kreisen/auslenken) auf Hub, Symmetrie und X/Y-Balance. */
+export function analyzeMovementRange(samples: StickSample[]): RangeAnalysis {
+  const nums = samples.filter((s) => Number.isFinite(s.x) && Number.isFinite(s.y));
+  if (nums.length < 10) {
+    return {
+      count: nums.length,
+      minX: 0,
+      maxX: 0,
+      minY: 0,
+      maxY: 0,
+      rangeX: 0,
+      rangeY: 0,
+      spanCenterX: 0,
+      spanCenterY: 0,
+      asymmetryX: 0,
+      asymmetryY: 0,
+      balance: 0,
+      rangeOk: false,
+      uneven: false,
+      labelDe: 'Zu wenige Messwerte',
+      labelEn: 'Not enough samples',
+    };
+  }
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minY = Infinity;
+  let maxY = -Infinity;
+  for (const s of nums) {
+    minX = Math.min(minX, s.x);
+    maxX = Math.max(maxX, s.x);
+    minY = Math.min(minY, s.y);
+    maxY = Math.max(maxY, s.y);
+  }
+  const rangeX = maxX - minX;
+  const rangeY = maxY - minY;
+  // Asymmetrie: 0 = symmetrisch um 0, 1 = nur eine Richtung.
+  const asymmetryX = rangeX > 0.05 ? clamp(Math.abs(maxX + minX) / rangeX, 0, 1) : 0;
+  const asymmetryY = rangeY > 0.05 ? clamp(Math.abs(maxY + minY) / rangeY, 0, 1) : 0;
+  const balance = Math.max(rangeX, rangeY) > 0.05 ? clamp(Math.min(rangeX, rangeY) / Math.max(rangeX, rangeY), 0, 1) : 0;
+  const rangeOk = rangeX >= 0.6 && rangeY >= 0.6;
+  const uneven = (asymmetryX >= 0.3 || asymmetryY >= 0.3 || balance < 0.7) && rangeOk;
+  const labelDe = !rangeOk ? 'Bewegung unvollständig' : uneven ? 'Ungleichmäßig' : 'Gleichmäßig';
+  const labelEn = !rangeOk ? 'Incomplete movement' : uneven ? 'Uneven' : 'Even';
+  return {
+    count: nums.length,
+    minX: roundTo(minX, 4),
+    maxX: roundTo(maxX, 4),
+    minY: roundTo(minY, 4),
+    maxY: roundTo(maxY, 4),
+    rangeX: roundTo(rangeX, 4),
+    rangeY: roundTo(rangeY, 4),
+    spanCenterX: roundTo((minX + maxX) / 2, 4),
+    spanCenterY: roundTo((minY + maxY) / 2, 4),
+    asymmetryX: roundTo(asymmetryX, 3),
+    asymmetryY: roundTo(asymmetryY, 3),
+    balance: roundTo(balance, 3),
+    rangeOk,
+    uneven,
+    labelDe,
+    labelEn,
+  };
+}
+
+/* ---------------------- Virtueller Controller (XUSB/XInput) ---------------------- */
+
+export const XUSB_BUTTONS = {
+  DPAD_UP: 0x0001,
+  DPAD_DOWN: 0x0002,
+  DPAD_LEFT: 0x0004,
+  DPAD_RIGHT: 0x0008,
+  START: 0x0010,
+  BACK: 0x0020,
+  LEFT_THUMB: 0x0040,
+  RIGHT_THUMB: 0x0080,
+  LEFT_SHOULDER: 0x0100,
+  RIGHT_SHOULDER: 0x0200,
+  GUIDE: 0x0400,
+  A: 0x1000,
+  B: 0x2000,
+  X: 0x4000,
+  Y: 0x8000,
+} as const;
+
+/** Mapping der Standard-Gamepad-API-Button-Indizes auf XUSB-Button-Bits. */
+export const XUSB_BUTTON_INDEX_MAP: Record<number, number> = {
+  0: XUSB_BUTTONS.A,
+  1: XUSB_BUTTONS.B,
+  2: XUSB_BUTTONS.X,
+  3: XUSB_BUTTONS.Y,
+  4: XUSB_BUTTONS.LEFT_SHOULDER,
+  5: XUSB_BUTTONS.RIGHT_SHOULDER,
+  8: XUSB_BUTTONS.BACK,
+  9: XUSB_BUTTONS.START,
+  10: XUSB_BUTTONS.LEFT_THUMB,
+  11: XUSB_BUTTONS.RIGHT_THUMB,
+  12: XUSB_BUTTONS.DPAD_UP,
+  13: XUSB_BUTTONS.DPAD_DOWN,
+  14: XUSB_BUTTONS.DPAD_LEFT,
+  15: XUSB_BUTTONS.DPAD_RIGHT,
+  16: XUSB_BUTTONS.GUIDE,
+};
+
+export interface VirtualReport {
+  buttons: number;
+  lt: number;
+  rt: number;
+  lx: number;
+  ly: number;
+  rx: number;
+  ry: number;
+}
+
+/**
+ * Erzeugt den korrigierten XUSB-Bericht für den virtuellen Xbox-360-Controller.
+ * Achsen: Gamepad-API liefert Y positiv nach unten, XInput erwartet Y positiv nach oben
+ * → Y wird invertiert. Trigger werden über ihre Deadzone/Kurve normalisiert (0..255).
+ */
+export function buildVirtualReport(snapshot: PadSnapshot, calibration: ControllerCalibration): VirtualReport {
+  const cal = calibration || defaultCalibration();
+  const axis = (i: number) => {
+    const v = snapshot.axes[i];
+    return Number.isFinite(v) ? v : 0;
+  };
+  const stick = (x: number, y: number, cfg: StickCalibration) => normalizeStick(x, y, normalizeStickCalibration(cfg));
+  const left = stick(axis(0), axis(1), cal.left);
+  const right = stick(axis(2), axis(3), cal.right);
+  const trigVal = (i: number) => {
+    const b = snapshot.buttons[i];
+    if (!b) return 0;
+    return clamp(Number.isFinite(b.value) ? b.value : b.pressed ? 1 : 0, 0, 1);
+  };
+  const lt = Math.round(normalizeTrigger(trigVal(6), { ...defaultTriggerCalibration(), ...(cal.triggerLeft || {}) }) * 255);
+  const rt = Math.round(normalizeTrigger(trigVal(7), { ...defaultTriggerCalibration(), ...(cal.triggerRight || {}) }) * 255);
+  let buttons = 0;
+  snapshot.buttons.forEach((b, idx) => {
+    const bit = XUSB_BUTTON_INDEX_MAP[idx];
+    if (!bit) return;
+    const pressed = !!b && (b.pressed || (Number.isFinite(b.value) && b.value > 0.5));
+    if (pressed) buttons |= bit;
+  });
+  const toX = (v: number) => {
+    const n = Math.round(clamp(v, -1, 1) * 32767);
+    return n === 0 ? 0 : n;
+  };
+  return {
+    buttons: buttons & 0xffff,
+    lt: clamp(lt, 0, 255),
+    rt: clamp(rt, 0, 255),
+    lx: toX(left.x),
+    ly: toX(-left.y),
+    rx: toX(right.x),
+    ry: toX(-right.y),
+  };
+}
+
+/**
+ * Entfernt den eigenen virtuellen Controller aus der Quellenliste der Gamepad-API,
+ * damit keine Rückkopplung (virtuell → virtuell) und keine Doppelquelle entsteht.
+ */
+export function filterSourcePads(
+  pads: PadSnapshot[],
+  opts: { virtualActive: boolean; virtualUserIndex: number | null },
+): PadSnapshot[] {
+  if (!opts.virtualActive) return pads;
+  return pads.filter((p) => {
+    if (p.simulated) return true;
+    if (opts.virtualUserIndex !== null && typeof opts.virtualUserIndex === 'number') return p.index !== opts.virtualUserIndex;
+    return true;
+  });
 }

@@ -7,6 +7,9 @@ Apps/*/release/
 Apps/*/build-installer.log
 Apps/*/build-renderer.log
 
+# Gebauter Helfer für den virtuellen Controller (wird über Tools/build-vigem-bridge.ps1 gebaut)
+Apps/NeroControl/native/*.exe
+
 # Android-SDK-Verknüpfung und Build-Zwischendateien
 Tools/.android-sdk
 Tools/.apk-build/

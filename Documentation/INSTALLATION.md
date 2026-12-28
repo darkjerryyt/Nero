@@ -1,5 +1,7 @@
 # Installation und Bedienung – NERO ECOSYSTEM 2.0
 
+> **NeroControl 1.1.0:** `Releases/Windows/NeroControl-Setup-1.1.0.exe` (102.016.101 Bytes, SHA-256 `c1f2d216068d1fbd6dd9eab39c937d9a9cbf97af6c7cebc146470ae5ea0e2e0d`) ersetzt 1.0.0. Für den virtuellen Controller ist der separat installierte ViGEmBus-Treiber nötig (nicht gebündelt; Status und Deinstallation zeigt NeroControl unter „Virtueller Controller“). HidHide ist optional und nicht mitgeliefert.
+>
 > **NERO GAMING SUITE (2.1.0, Dezember 2026):** Zusätzlich zu den bestehenden Programmen gibt es
 > sieben eigenständige Gaming-Installer in `Releases/Windows/`:
 > `NeroControl-Setup-1.0.0.exe`, `NeroMonitor-Setup-1.0.0.exe`, `NeroPing-Setup-1.0.0.exe`,

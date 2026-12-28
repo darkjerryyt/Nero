@@ -12,7 +12,7 @@ gemeinsamen Gaming-Core ergänzt.
 
 | Programm | Aufgabe | App-ID | Paket |
 | --- | --- | --- | --- |
-| NeroControl | Controller-Toolkit | `nerocontrol` | `app.nero.control` |
+| NeroControl | Controller-Kalibrierung & Drift-Korrektur | `nerocontrol` | `app.nero.control` |
 | NeroMonitor | PC-Performance-Monitoring | `neromonitor` | `app.nero.monitor` |
 | NeroPing | Netzwerkdiagnose | `neroping` | `app.nero.ping` |
 | NeroInput | Maus- und Tastaturdiagnose | `neroinput` | `app.nero.input` |
@@ -151,9 +151,17 @@ Gemeldete Felder (Auszug):
 - Build je App: `npm run dist:win` (Shared-Sync, Vite-Build, electron-builder NSIS x64).
 - Artefakt: `Apps/<App>/release/<App>-Setup-<Version>.exe`; Kopie nach
   `Releases/Windows/`.
-- Versionierung: Gaming-Apps 1.0.0 (SemVer), Launcher 2.1.0. Bestehende Programme
+- Versionierung: Gaming-Apps 1.0.0 (NeroControl 1.1.0, SemVer), Launcher 2.1.0. Bestehende Programme
   behalten ihre Versionen (NeroText/NeroTabelle/NeroSlides 2.0.3, NeroNotizen 2.0.0,
   NeroEdit 1.0.0, NeroCut 0.3.1, NeroPrint 1.1.0).
+- **NeroControl 1.1.0 – virtueller Controller:** Renderer liest die Gamepad-API, korrigiert mit
+  dem aktiven Profil (`buildVirtualReport`: Mittelpunkt, Deadzone X/Y/dynamisch, Kurve, Trigger,
+  Y-Invertierung für XInput) und sendet den Bericht ~60 Hz per IPC an den Main-Prozess. Der Main-Prozess
+  steuert den C#-Helfer `native/NeroViGEmBridge.exe` (im Installer als `resources/NeroViGEmBridge.exe`),
+  der direkt die dokumentierten ViGEmBus-IOCTLs nutzt. Kein Kernel-Treiber, keine Adminrechte,
+  kein npm-Paket. Quellenfilter entfernt den eigenen virtuellen Controller über den XInput-Slot;
+  Heartbeat/Watchdog/neutraler Bericht und Not-Aus (`Strg+Alt+F12`) sichern den Rückfall.
+  Details: `NEROCONTROL-1.1.0.md`.
 - Prüfsummen: `Releases/SHA256SUMS.txt` (Format `<sha256> *Windows/<Datei>`), vom
   Launcher-Update-Center verifiziert.
 - Android: Die Programme sind als Electron-Desktop-Apps umgesetzt. Die Gaming-Einträge in
@@ -165,7 +173,8 @@ Gemeldete Felder (Auszug):
 
 - Keine hardwarenahe Controller-Kalibrierung im Gerät: NeroControl korrigiert per
   Software (Deadzone, Kurven, Anti-Deadzone, Mittelpunkt) und kennzeichnet das klar.
-  Mechanischer Verschleiß wird nicht repariert.
+  Mechanischer Verschleiß wird nicht repariert. Systemweite Wirkung nur bei aktivem virtuellem
+  Controller (ViGEmBus muss separat installiert sein); Nachweis in einem externen Spiel steht aus.
 - Keine vollständige physische Eingabelatenz-Messung: NeroControl und NeroInput messen
   die im Softwarepfad sichtbare Latenz und dokumentieren die Bedingungen; USB-/Bluetooth-
   Vergleich ist nur so belastbar wie die vorliegenden Messungen.

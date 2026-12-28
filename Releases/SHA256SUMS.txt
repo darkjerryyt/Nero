@@ -31,6 +31,7 @@ fcfc2994ec50fb2471a1ad8c7b55c223a9396d68503656f27c3144fd851c0e2d *Windows/NeroSl
 4c50549e618290425b9660219f8dd194e8e7c77e0e4af72c3e11351a13000aac *Windows/NeroTabelle-Setup-2.0.3.exe
 3bb7fca0ec164e9965ce93d903456396780a519476b256d7afc36f7219413b0a *Windows/NeroText-Setup-2.0.3.exe
 82b60099c154a643552478e40dc2f4dd2780c7775828b3b325de97667d9c8fcd *Windows/NeroControl-Setup-1.0.0.exe
+c1f2d216068d1fbd6dd9eab39c937d9a9cbf97af6c7cebc146470ae5ea0e2e0d *Windows/NeroControl-Setup-1.1.0.exe
 a5f7afbae62914a95823452782c7f046d2ed929a85e931efec369b3c6a2dac2e *Windows/NeroMonitor-Setup-1.0.0.exe
 17b6ddaaad05296a53853656c9c87d38ab4878e07be892de2067c3b77e468a77 *Windows/NeroPing-Setup-1.0.0.exe
 19422e4c860aa02ad0c3158730339a0da0f7b756dbcb12e7c38754ac23a06cbc *Windows/NeroInput-Setup-1.0.0.exe

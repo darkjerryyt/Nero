@@ -21,14 +21,21 @@ Hardware/Plattform abhängig oder nicht real getestet; **nein** = nicht enthalte
 | Launcher-Statusmeldung | ja | `publishGamingState` → State-JSON |
 | Barrierefreie Bedienung | teilweise | Fokus/Semantik und Tastaturgrundlagen; keine systematische Screenreader-Prüfung |
 
-## NeroControl (Controller-Toolkit)
+## NeroControl 1.1.0 (Controller-Kalibrierung & Stick-Drift-Korrektur)
 
 | Funktion | Status | Hinweis |
 | --- | --- | --- |
 | Controller-Erkennung (Gamepad-API + PnP) | teilweise | Xbox, PlayStation, Switch Pro, 8BitDo, Logitech, generische HID soweit von Windows/Chromium gemeldet; keine reale Hardwareprüfung |
 | Achsen/Buttons/Trigger live | teilweise | über Gamepad API; Geräteabhängig |
-| Stick-Drift-Diagnose mit Rechenweg | ja | 10 s/30 s/1 min/5 min/eigene Dauer, Mittelwert/Min/Max/Schwankung, Rückkehr, Sprünge/Aussetzer, Radius, Stabilität, Bewertung; Kernlogik getestet (20 Tests) |
-| Software-Kalibrierung | ja | Deadzones je Stick/X/Y, äußere Deadzone, lineare/exponentielle/Reaktionskurven, Anti-Deadzone, Mittelpunkt; roh vs. korrigiert; keine Hardware-Kalibrierung |
+| Stick-Drift-Diagnose mit Rechenweg | ja | 10 s/30 s/1 min/5 min/eigene Dauer, Mittelwert/Min/Max/Schwankung, Rückkehr, Sprünge/Aussetzer, Radius, Stabilität, Bewertung; Kernlogik getestet |
+| Automatische Ruhe-Kalibrierung | ja | 2–6 Zeitabschnitte je 2 s; erkennt konstante Drift, zufälliges Rauschen, X/Y-Ungleichmäßigkeit, Mischbefund; Empfehlung je Achse; mit simulierten Daten im Smoke-Test geprüft |
+| Dynamische Deadzone | ja | optional, max. Erweiterung 3 × Rausch-RMS (begrenzt durch `dynamicDeadzoneMax`); Kernlogik getestet |
+| Vorher/Nachher-Vergleich | ja | Offset, RMS, Maximalausgabe, Ausgabe in Deadzone; Kernlogik getestet |
+| Bewegungsbereichstest | ja | Hub X/Y, Symmetrie, Balance, Bewertung; nur mit simulierten Daten geprüft |
+| Live-Visualisierung (Original/Korrigiert) | ja | zwei große Diagramme mit Mittelpunkt, Position, Deadzone, Radius, Drift-Richtung, Verlauf, Messwerten; DOM im Smoke-Test geprüft, keine Sichtprüfung |
+| Virtueller Xbox-360-Controller (XInput, ViGEmBus) | ja (nur Ausgabe nachgewiesen) | Gerät real in XInput geprüft (10/10), Start/Update/Stop per IPC (20/20); **Drift-Korrektur in einem externen Spiel nicht nachgewiesen** |
+| Original ausblenden / HidHide | teilweise | Status wird erkannt und dokumentiert; HidHide nicht mitgeliefert/installiert; ohne Filter mögliche Doppel-Eingaben |
+| Software-Kalibrierung | ja | Deadzones je Stick/X/Y, äußere Deadzone, lineare/exponentielle/Reaktionskurven, Anti-Deadzone, Mittelpunkt; roh vs. korrigiert; keine Hardware-Kalibrierung; 32 Tests |
 | Button-Test | teilweise | alle von der API gelieferten Buttons inkl. D-Pad, Sticks, Klicks, Schultertasten; Touchpad nur wenn API-gemeldet |
 | Trigger-Test | teilweise | Live-Werte, Linearität, Rückstellung, Vergleich links/rechts; geräteabhängig |
 | Vibrationstest | teilweise | Intensitäten/Sequenzen/Dauer über Gamepad-Haptics, nur wenn Gerät unterstützt (klarer Hinweis sonst) |

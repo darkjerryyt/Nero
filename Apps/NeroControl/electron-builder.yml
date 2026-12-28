@@ -8,6 +8,9 @@ files:
   - dist/**/*
   - electron/**/*
   - package.json
+extraResources:
+  - from: native/NeroViGEmBridge.exe
+    to: NeroViGEmBridge.exe
 asar: true
 win:
   target:

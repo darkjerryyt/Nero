@@ -1,8 +1,8 @@
 {
   "name": "nerocontrol",
   "productName": "NeroControl",
-  "version": "1.0.0",
-  "description": "NeroControl – Controller Toolkit (NERO GAMING).",
+  "version": "1.1.0",
+  "description": "NeroControl – Controller-Kalibrierung und systemweite Stick-Drift-Korrektur (NERO GAMING).",
   "author": {
     "name": "Nero Ecosystem"
   },
@@ -16,8 +16,9 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "sync:shared": "node ../../Tools/sync-shared.mjs .",
-    "electron": "npm run sync:shared && npm run build && electron .",
-    "dist:win": "npm run sync:shared && npm run build && electron-builder --win nsis --x64 --config electron-builder.yml"
+    "build:native": "powershell -NoProfile -ExecutionPolicy Bypass -File ../../Tools/build-vigem-bridge.ps1",
+    "electron": "npm run sync:shared && npm run build:native && npm run build && electron .",
+    "dist:win": "npm run sync:shared && npm run build:native && npm run build && electron-builder --win nsis --x64 --config electron-builder.yml"
   },
   "devDependencies": {
     "@types/node": "^22.10.2",

@@ -2,6 +2,23 @@
 
 Format angelehnt an „Keep a Changelog“. Die neuen Anwendungen folgen SemVer.
 
+## [NeroControl 1.1.0] – 2026-12-28
+
+### Hinzugefügt
+- **Systemweite Stick-Drift-Korrektur über virtuellen Xbox-360-Controller** (ViGEmBus, bereits installierter signierter Treiber; kein Treiber-Bundling, keine Adminrechte): eigener C#-Helfer `NeroViGEmBridge.exe` spricht die dokumentierten ViGEmClient-IOCTLs, Main-Prozess steuert Start/Update/Stop, Quellenfilter über XInput-Slot, Heartbeat, Watchdog und neutraler Bericht bei Stillstand.
+- **Sicherheit:** Not-Aus per Button und global `Strg+Alt+F12`, sicherer Rückfall bei Fehler/Absturz (Gerät wird entfernt, Originaleingabe direkt aktiv), Treiberstatus, HidHide-Hinweis, Deinstallation über Windows-Ablauf/App-Liste, keine Anti-Cheat-Umgehung.
+- **Erweiterte Kalibrierung:** automatische Ruhe-Kalibrierung über 2–6 Zeitabschnitte (konstante Drift, zufälliges Rauschen, X/Y-Ungleichmäßigkeit, Mischbefund), Empfehlung je Achse, dynamische Deadzone, Vorher/Nachher-Vergleich, Bewegungsbereichstest (Hub/Symmetrie/Balance), Kalibrierung als Profil speichern.
+- **Oberfläche:** Bereiche Übersicht, Drift-Diagnose, Kalibrierung, Virtueller Controller, Profile, Gerätetest, Einstellungen; zwei große Live-Diagramme (Original links, korrigiert rechts) mit Mittelpunkt, Position, Deadzone, Radius, Drift-Richtung, Verlauf und Messwerten; Kurvenvorschau.
+- Tests: 32 Kernlogik-Tests (vorher 20), Helfer/XInput-Prüfung 10/10, Electron-Smoke 20/20 (Entwicklung und verpackt). Installer `NeroControl-Setup-1.1.0.exe` (102.016.101 Bytes, SHA-256 `c1f2d216068d1fbd6dd9eab39c937d9a9cbf97af6c7cebc146470ae5ea0e2e0d`).
+
+### Nach Auditor-Prüfung behoben
+- Fenster-Drosselung: `backgroundThrottling: false` und Chromium-Schalter gegen Timer-/Renderer-Drosselung, damit Gamepad-Polling und Ausgabe auch bei verdecktem/minimiertem Fenster weiterlaufen (Smoke 20/20 ohne Kommandozeilen-Schalter).
+- Helfer: ausstehende E/A wird bei Timeout mit `CancelIoEx` abgebrochen und abgeschlossen, bevor Speicher/Event freigegeben werden; `CreateTarget` bricht bei Timeout von `WAIT_DEVICE_READY` oder Fehler von `XUSB_GET_USER_INDEX` ab und steckt den Controller ab.
+- Main-Prozess: getrennte Sitzungszustände pro Helferprozess gegen Stop/Start-Rennen; Neustart wird von einem alten Prozess nicht mehr gestört.
+
+### Einschränkungen
+- Kein physischer Controller und kein externes Spiel auf dem Test-PC: Drift-Korrektur in einem Spiel nicht nachgewiesen; HidHide nicht installiert (Doppel-Eingaben ohne Filter möglich); Stillinstallation des 1.1.0-Installers endete auf dem Test-PC mit Exit 2, 1.0.0-Installation blieb unverändert. Details: `Documentation/NEROCONTROL-1.1.0.md`.
+
 ## [NERO GAMING SUITE 1.0.0 / NERO ECOSYSTEM 2.1.0] – 2026-12-28
 
 ### Überblick

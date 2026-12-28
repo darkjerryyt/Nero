@@ -21,14 +21,14 @@ Gaming-Programme und den Launcher grün.**
 | NeroSlides | 9 | 86 | (Bestand) | unverändert |
 | NeroEdit | 3 | 67 | (Bestand) | unverändert |
 | NeroLauncher 2.1.0 | 7 | 58 | grün | grün |
-| NeroControl 1.0.0 | 1 | 20 | grün | grün |
+| NeroControl 1.1.0 | 1 | 32 | grün | grün |
 | NeroMonitor 1.0.0 | 1 | 11 | grün | grün |
 | NeroPing 1.0.0 | 2 | 22 | grün | grün |
 | NeroInput 1.0.0 | 1 | 18 | grün | grün |
 | NeroGameHub 1.0.0 | 1 | 14 | grün | grün |
 | NeroStorage 1.0.0 | 1 | 13 | grün | grün |
 | NeroReplay 1.0.0 | 1 | 16 | grün | grün |
-| **Gesamt** | **39** | **540** | | |
+| **Gesamt** | **39** | **552** | | |
 
 Hinweise:
 
@@ -41,6 +41,14 @@ Hinweise:
   Validierung, Import/Export, Zeit-/Drift-/Frametime-Berechnung, Schutzpfade, CLIP-/
   Timeline-Helfer und Launcher-Manifest/Discovery/Update-Center. Die Tests ersetzen
   keine Hardware- oder UI-Interaktionstests.
+
+## 1a. Nachtrag NeroControl 1.1.0 (28.12.2026)
+
+- **Kernlogik:** 32/32 Tests grün (20 aus 1.0.0 + 12 neue für dynamische Deadzone, Mehrzeitraum-Analyse, Vorher/Nachher, Bewegungsbereich, Altprofil-Kompatibilität, XUSB-Bericht, Quellenfilter). Typprüfung und Vite-Build grün.
+- **Virtueller Controller (real, ViGEmBus 1.22.0 auf dem Test-PC):** `Tests/smoke/vigem-bridge-check.js` **10/10** – Gerät erscheint in XInput (Slot 0), Buttons/Trigger/Achsen korrekt (`buttons=4096, lx=16384`; `buttons=8192, lt=128, rt=255, lx=-32768, ly=32767, rx=12000, ry=-12000`), Entfernung nach `stop` und nach Prozess-Kill (`connected=false, error=1167`).
+- **Electron-Smoke NeroControl 1.1.0:** **20/20** in Entwicklung und verpackter `win-unpacked`-EXE (7 Bereiche, Treiberstatus `canCreate=true`, Start/Update/Stop per IPC, Simulation, zwei Live-Diagramme, Ruhe-Kalibrierung mit Ergebnis).
+- **Nach Auditor-Prüfung:** Hintergrund-Drosselung abgeschaltet (`backgroundThrottling: false` + Chromium-Schalter), Helfer-Timeout mit `CancelIoEx`/UserIndex-Prüfung gehärtet, Stop/Start-Rennen über getrennte Sitzungen beseitigt. Danach Helfer erneut gebaut (10/10), Smoke erneut 20/20 in Entwicklung **ohne** Drosselungs-Schalter und 20/20 verpackt; Installer neu gebaut (102.016.101 Bytes, SHA-256 `c1f2d216068d1fbd6dd9eab39c937d9a9cbf97af6c7cebc146470ae5ea0e2e0d`).
+- **Grenzen:** kein physischer Controller, kein externes Spiel, keine HidHide-Installation; Drift-Korrektur in einem Spiel nicht nachgewiesen. Installer `NeroControl-Setup-1.1.0.exe` (102.016.101 Bytes) gebaut; Stillinstallation endete auf dem Test-PC mit Exit 2, 1.0.0-Installation blieb unverändert. Details: `NEROCONTROL-1.1.0.md`.
 
 ## 2. Smoke-Tests (Electron, unsichtbar, eigene temporäre Profile)
 
@@ -96,6 +104,7 @@ unsigniert).** Dateien in `Releases/Windows/`:
 
 | Datei | Bytes | SHA-256 | Produktversion |
 | --- | ---: | --- | --- |
+| `NeroControl-Setup-1.1.0.exe` | 102.016.101 | `c1f2d216068d1fbd6dd9eab39c937d9a9cbf97af6c7cebc146470ae5ea0e2e0d` | 1.1.0 |
 | `NeroControl-Setup-1.0.0.exe` | 101.993.342 | `82b60099c154a643552478e40dc2f4dd2780c7775828b3b325de97667d9c8fcd` | 1.0.0 |
 | `NeroMonitor-Setup-1.0.0.exe` | 101.980.587 | `a5f7afbae62914a95823452782c7f046d2ed929a85e931efec369b3c6a2dac2e` | 1.0.0 |
 | `NeroPing-Setup-1.0.0.exe` | 101.978.310 | `17b6ddaaad05296a53853656c9c87d38ab4878e07be892de2067c3b77e468a77` | 1.0.0 |

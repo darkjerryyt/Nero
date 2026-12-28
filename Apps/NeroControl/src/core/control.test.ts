@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
+  analyzeMovementRange,
+  analyzeRestCalibration,
   analyzeReturn,
   analyzeTriggerSamples,
+  buildVirtualReport,
+  calibrationFromAnalysis,
+  compareCorrection,
+  effectiveDeadzone,
+  filterSourcePads,
   assessDrift,
   builtinProfiles,
   buildDriftReport,
@@ -19,6 +26,8 @@ import {
   snapshotFromGamepad,
   summarizeLatency,
   validateProfile,
+  XUSB_BUTTONS,
+  type PadSnapshot,
 } from './control';
 
 const sample = (t: number, x: number, y: number) => ({ t, x, y });
@@ -228,5 +237,191 @@ describe('Trigger, Latenz und Profile', () => {
     expect(snap.connection).toContain('Bluetooth');
     expect(snap.timestamp).toBe(99);
     expect(cleanGamepadName('DualSense (Vendor: 054c)')).toBe('DualSense');
+  });
+});
+
+describe('Dynamische Deadzone und erweiterte Kalibrierung', () => {
+  it('Standardwerte enthalten die Felder der dynamischen Deadzone', () => {
+    const cfg = defaultCalibration().left;
+    expect(cfg.dynamicDeadzone).toBe(false);
+    expect(cfg.dynamicDeadzoneMax).toBeGreaterThan(0);
+    expect(cfg.noiseEstimate).toBe(0);
+  });
+
+  it('dynamicDeadzone erweitert die Deadzone um 3 × Rauschen bis zum Maximum', () => {
+    const base = { ...defaultCalibration().left, innerDeadzoneX: 0.05, innerDeadzoneY: 0.05 };
+    const dyn = { ...base, dynamicDeadzone: true, dynamicDeadzoneMax: 0.1, noiseEstimate: 0.02 };
+    expect(effectiveDeadzone(base, 'x')).toBeCloseTo(0.05, 5);
+    expect(effectiveDeadzone(dyn, 'x')).toBeCloseTo(0.11, 5);
+    expect(normalizeStick(0.1, 0, base).x).toBeGreaterThan(0);
+    expect(normalizeStick(0.1, 0, dyn).x).toBe(0);
+    const capped = { ...dyn, dynamicDeadzoneMax: 0.02 };
+    expect(effectiveDeadzone(capped, 'y')).toBeCloseTo(0.07, 5);
+  });
+
+  it('erkennt konstante Drift über mehrere Zeitabschnitte', () => {
+    const samples = [];
+    for (let p = 0; p < 3; p++) {
+      for (let i = 0; i < 40; i++) samples.push(sample(p * 2000 + i * 50, 0.05 + (i % 2 ? 0.0005 : -0.0005), 0.01));
+    }
+    const a = analyzeRestCalibration(samples, { side: 'left', periodMs: 2000 });
+    expect(a.count).toBe(120);
+    expect(a.periodCount).toBe(3);
+    expect(a.offset).toBeGreaterThan(0.04);
+    expect(a.constantDrift).toBe(true);
+    expect(a.randomNoise).toBe(false);
+    expect(a.classification).toBe('constant-drift');
+    expect(a.driftConsistency).toBeGreaterThan(0.6);
+    expect(a.recommendation.centerOffsetX).toBeCloseTo(0.05, 2);
+    expect(a.recommendation.centerOffsetY).toBeCloseTo(0.01, 2);
+    expect(a.recommendation.deadzoneX).toBeGreaterThanOrEqual(0.06);
+    expect(a.confidence).toBeGreaterThan(0.5);
+  });
+
+  it('erkennt zufälliges Rauschen und empfiehlt dynamische Deadzone', () => {
+    const samples = Array.from({ length: 120 }, (_, i) => {
+      const sign = i % 2 === 0 ? 1 : -1;
+      return sample(i * 50, sign * 0.07, sign * 0.05);
+    });
+    const a = analyzeRestCalibration(samples, { periodMs: 2000 });
+    expect(a.randomNoise).toBe(true);
+    expect(a.constantDrift).toBe(false);
+    expect(a.noiseRms).toBeGreaterThan(0.04);
+    expect(a.classification).toBe('random-noise');
+    expect(a.recommendation.dynamicDeadzone).toBe(true);
+    expect(a.recommendation.dynamicDeadzoneMax).toBeGreaterThan(0);
+    expect(a.recommendation.noiseEstimate).toBeGreaterThan(0);
+  });
+
+  it('erkennt ungleichmäßiges X/Y-Verhalten und Kombinationen', () => {
+    const unevenSamples = Array.from({ length: 120 }, (_, i) => sample(i * 50, i % 2 === 0 ? 0.03 : -0.03, 0));
+    const u = analyzeRestCalibration(unevenSamples, { periodMs: 2000 });
+    expect(u.uneven).toBe(true);
+    expect(u.unevenness).toBeGreaterThanOrEqual(1.8);
+    expect(u.classification === 'uneven' || u.classification === 'mixed').toBe(true);
+    const mixed = analyzeRestCalibration(
+      Array.from({ length: 120 }, (_, i) => sample(i * 50, 0.08 + (i % 2 ? 0.05 : -0.05), 0)),
+      { periodMs: 2000 },
+    );
+    expect(mixed.constantDrift).toBe(true);
+    expect(mixed.randomNoise).toBe(true);
+    expect(mixed.classification).toBe('mixed');
+  });
+
+  it('leere Messung liefert insufficient und sichere Werte', () => {
+    const a = analyzeRestCalibration([], { side: 'right' });
+    expect(a.side).toBe('right');
+    expect(a.classification).toBe('insufficient');
+    expect(a.count).toBe(0);
+    expect(a.recommendation.deadzone).toBe(0.08);
+  });
+
+  it('Kalibrierungsempfehlung und Vorher/Nachher-Vergleich', () => {
+    const samples = Array.from({ length: 60 }, (_, i) => sample(i * 50, 0.1 + (i % 2 ? 0.002 : -0.002), 0.05));
+    const analysis = analyzeRestCalibration(samples, { side: 'left', periodMs: 2000 });
+    const before = defaultCalibration().left;
+    const after = calibrationFromAnalysis(before, analysis);
+    expect(after.centerOffsetX).toBeCloseTo(analysis.recommendation.centerOffsetX, 4);
+    expect(after.innerDeadzoneX).toBe(analysis.recommendation.deadzoneX);
+    expect(after.innerDeadzoneY).toBe(analysis.recommendation.deadzoneY);
+    const cmp = compareCorrection(samples, before, after);
+    expect(cmp.count).toBe(60);
+    expect(cmp.before.activeRatio).toBeGreaterThan(0);
+    expect(cmp.after.offset).toBeLessThan(cmp.before.offset);
+    expect(cmp.after.activeRatio).toBeLessThanOrEqual(cmp.before.activeRatio);
+    expect(cmp.improvement.offsetReductionPct).toBeGreaterThan(0);
+    expect(cmp.improvement.outputZeroPctAfter).toBe(100);
+  });
+
+  it('analysiert Bewegungsbereich auf Hub, Symmetrie und Balance', () => {
+    const circle = Array.from({ length: 120 }, (_, i) => {
+      const a = (i / 120) * Math.PI * 2;
+      return sample(i * 40, Math.cos(a) * 0.95, Math.sin(a) * 0.95);
+    });
+    const r = analyzeMovementRange(circle);
+    expect(r.rangeOk).toBe(true);
+    expect(r.uneven).toBe(false);
+    expect(r.balance).toBeGreaterThan(0.9);
+    expect(r.rangeX).toBeGreaterThan(1.7);
+    const skewed = Array.from({ length: 120 }, (_, i) => {
+      const a = (i / 120) * Math.PI * 2;
+      return sample(i * 40, Math.cos(a) * 0.95, Math.sin(a) * 0.45);
+    });
+    const s = analyzeMovementRange(skewed);
+    expect(s.rangeOk).toBe(true);
+    expect(s.uneven).toBe(true);
+    expect(s.balance).toBeLessThan(0.7);
+    expect(analyzeMovementRange([]).labelDe).toContain('wenige');
+  });
+
+  it('alte Profile ohne neue Felder bleiben gültig und werden ergänzt', () => {
+    const p = builtinProfiles()[0];
+    const legacy = JSON.parse(JSON.stringify(p));
+    delete legacy.calibration.left.dynamicDeadzone;
+    delete legacy.calibration.left.dynamicDeadzoneMax;
+    delete legacy.calibration.left.noiseEstimate;
+    const res = validateProfile(legacy);
+    expect(res.ok).toBe(true);
+    expect(res.profile?.calibration.left.dynamicDeadzone).toBe(false);
+    expect(res.profile?.calibration.left.dynamicDeadzoneMax).toBe(0.08);
+    const bad = JSON.parse(JSON.stringify(p));
+    bad.calibration.left.dynamicDeadzoneMax = 0.9;
+    expect(validateProfile(bad).ok).toBe(false);
+  });
+});
+
+describe('Virtueller Controller: XUSB-Bericht und Quellenfilter', () => {
+  const makePad = (axes: number[], buttons: { pressed: boolean; value: number }[]): PadSnapshot => ({
+    index: 0,
+    id: 'Testpad',
+    name: 'Testpad',
+    mapping: 'standard',
+    connected: true,
+    axes,
+    buttons,
+    timestamp: 1,
+    simulated: false,
+    connection: 'USB',
+  });
+  const mkButtons = (overrides: Record<number, { pressed: boolean; value: number }> = {}) =>
+    Array.from({ length: 17 }, (_, i) => overrides[i] ?? { pressed: false, value: 0 });
+
+  it('überträgt Buttons, Trigger und invertiert die Y-Achse', () => {
+    const cal = defaultCalibration();
+    cal.left.centerOffsetX = 0.1;
+    cal.left.innerDeadzoneX = 0.05;
+    const pad = makePad([0.1, -0.5, 0.4, 0.4], mkButtons({ 0: { pressed: true, value: 1 }, 6: { pressed: true, value: 0.55 }, 12: { pressed: true, value: 1 } }));
+    const rep = buildVirtualReport(pad, cal);
+    expect(rep.buttons & XUSB_BUTTONS.A).toBe(XUSB_BUTTONS.A);
+    expect(rep.buttons & XUSB_BUTTONS.DPAD_UP).toBe(XUSB_BUTTONS.DPAD_UP);
+    expect(rep.lx).toBe(0);
+    expect(rep.ly).toBeGreaterThan(0); // Gamepad Y negativ (oben) → XInput Y positiv
+    expect(rep.ry).toBeLessThan(0); // Gamepad Y positiv (unten) → XInput Y negativ
+    expect(rep.lt).toBeGreaterThan(120);
+    expect(rep.lt).toBeLessThan(150);
+    expect(rep.rt).toBe(0);
+    expect(rep.lx).toBeGreaterThanOrEqual(-32768);
+    expect(rep.lx).toBeLessThanOrEqual(32767);
+  });
+
+  it('Deadzone unterdrückt Ruhewerte im virtuellen Bericht', () => {
+    const pad = makePad([0.01, -0.01, 0.01, 0.01], mkButtons({ 1: { pressed: true, value: 1 } }));
+    const rep = buildVirtualReport(pad, defaultCalibration());
+    expect(rep.lx).toBe(0);
+    expect(rep.ly).toBe(0);
+    expect(rep.rx).toBe(0);
+    expect(rep.ry).toBe(0);
+    expect(rep.buttons).toBe(XUSB_BUTTONS.B);
+  });
+
+  it('Quellenfilter entfernt nur den eigenen virtuellen Controller', () => {
+    const physical = { ...makePad([0, 0, 0, 0], mkButtons()), index: 0, id: 'Xbox 360 Controller (XInput)' };
+    const virtualPad = { ...makePad([0, 0, 0, 0], mkButtons()), index: 1, id: 'Xbox 360 Controller (XInput)' };
+    const sim = { ...makePad([0, 0, 0, 0], mkButtons()), index: -1, simulated: true };
+    const all = [physical, virtualPad, sim];
+    const filtered = filterSourcePads(all, { virtualActive: true, virtualUserIndex: 1 });
+    expect(filtered.map((p) => p.index)).toEqual([0, -1]);
+    expect(filterSourcePads(all, { virtualActive: false, virtualUserIndex: 1 })).toHaveLength(3);
+    expect(filterSourcePads(all, { virtualActive: true, virtualUserIndex: null })).toHaveLength(3);
   });
 });

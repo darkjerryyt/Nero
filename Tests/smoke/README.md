@@ -1,3 +1,27 @@
+# Smoke-Tests NeroControl 1.1.0 (virtueller Controller, Kalibrierung, Oberfläche)
+
+## Helfer/XInput-Test (realer ViGEmBus-Treiber)
+
+`vigem-bridge-check.js` startet `Apps/NeroControl/native/NeroViGEmBridge.exe`, erstellt einen virtuellen Xbox-360-Controller und liest den Zustand über XInput (`vigem-xinput-read.ps1`). Geprüft werden: Start, Sichtbarkeit in XInput, Buttons/Trigger/Achsen, Entfernung nach `stop` und nach Prozess-Kill (Absturzsimulation). Voraussetzung: ViGEmBus ist installiert; der Helfer wird mit `npm run build:native` in `Apps/NeroControl` gebaut (oder `Tools/build-vigem-bridge.ps1`).
+
+```bash
+cd NeroEcosystem
+node Tests/smoke/vigem-bridge-check.js
+```
+
+## Electron-Smoke NeroControl 1.1.0
+
+`nerocontrol-1.1-eval.js` prüft die gebaute/verpackte App unsichtbar (7 Bereiche, Treiberstatus, Treiber-IPC, Start/Update/Stop des virtuellen Controllers, Simulation, zwei Live-Diagramme, Ruhe-Kalibrierung mit simulierten Daten). Ergebnisdatei unter `Tests/smoke/steps/out-nerocontrol-1.1.json` (gitignoriert).
+
+```bash
+cd NeroEcosystem/Apps/NeroControl
+NERO_SMOKE_OUT="$(cd ../../Tests/smoke/steps && pwd)/out-nerocontrol-1.1.json" \
+NERO_SMOKE_EVAL_FILE="$(cd ../../Tests/smoke && pwd)/nerocontrol-1.1-eval.js" \
+../NeroTabelle/node_modules/electron/dist/electron.exe .
+```
+
+Für die verpackte EXE `../../Apps/NeroControl/release/win-unpacked/NeroControl.exe` statt des Electron-Binaries verwenden. Ergebnis: 20/20 Prüfungen (Entwicklung und verpackt). Die App setzt die Drosselungs-Schalter selbst (`backgroundThrottling: false` + Chromium-Schalter); die früher nötigen Kommandozeilen-Schalter sind nicht mehr erforderlich.
+
 # Launcher-Tests (Smoke 2.0 und Integrationstest)
 
 ## Smoke-Test NERO Launcher 2.0

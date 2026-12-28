@@ -15,7 +15,7 @@ Stand: Dezember 2026 · Version 1.0.0
 
 ## Kurzfristig (1.1.x) – nach realer Hardwareprüfung
 
-1. **NeroControl:** Tests mit realen Xbox-, DualSense-, DualShock-4-, Switch-Pro- und
+1. **NeroControl (1.1.0 umgesetzt, Nachweise offen):** virtuelle Ausgabe über ViGEmBus/XInput, Ruhe-Kalibrierung, dynamische Deadzone und Live-Diagramme sind eingebaut und automatisiert geprüft (32 Tests, Helfer/XInput 10/10, Electron-Smoke 20/20). Offen: Nachweis der Drift-Korrektur in einem externen Spiel mit realem Controller, HidHide-Ausblendung, Klärung der Installer-Stillinstallation (Exit 2). Danach Tests mit realen Xbox-, DualSense-, DualShock-4-, Switch-Pro- und
    8BitDo-Geräten; Gyro-Unterstützung dort, wo die Plattform sie liefert; belastbarere
    USB-/Bluetooth-Latenzvergleiche mit dokumentierten Messreihen; Firmware-Anzeige für
    Geräte mit standardisiertem Zugriff.

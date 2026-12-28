@@ -115,10 +115,10 @@
       "productName": "NeroControl",
       "dir": "NeroControl",
       "package": "app.nero.control",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "androidVersion": "1.0.0",
       "icon": "control",
-      "description": "Controller-Toolkit: Erkennung, Drift-Diagnose, Kalibrierung, Button-, Trigger- und Vibrationstest, Profile."
+      "description": "Controller-Kalibrierung und systemweite Stick-Drift-Korrektur: virtuelle Xbox-360-Ausgabe (ViGEmBus), Ruhe-Kalibrierung, dynamische Deadzone, Spielprofile."
     },
     {
       "id": "neromonitor",

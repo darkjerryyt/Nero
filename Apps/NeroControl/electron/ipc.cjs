@@ -1,11 +1,14 @@
 'use strict';
 // NeroControl – app-spezifische IPC-Kanäle (gemeinsame Helfer aus gaming-core.cjs).
 const { listDevices } = require('./gaming-core.cjs');
+const virtualController = require('./virtual-controller.cjs');
 
 const CONTROLLER_RE = /xbox|controller|gamepad|dualshock|dualsense|wireless controller|joy-?con|pro controller|8bitdo|logitech|steam controller|f310|f710|f510|hid-compliant game/i;
 
 exports.register = function register(ctx, _meta) {
   const { ipcMain } = ctx;
+
+  virtualController.register(ctx, _meta);
 
   ipcMain.handle('nero:gaming:control-devices', async () => {
     try {

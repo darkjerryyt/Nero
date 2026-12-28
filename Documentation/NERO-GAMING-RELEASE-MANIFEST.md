@@ -5,12 +5,13 @@ Release: **NERO GAMING SUITE 1.0.0 / NERO ECOSYSTEM 2.1.0** · Datum: 28.12.2026
 ## Windows-Installer (NSIS x64, unsigniert)
 
 Alle Dateien liegen in `Releases/Windows/`. Prüfsummen: `Releases/SHA256SUMS.txt`
-(40 Einträge, Format `<sha256> *Windows/<Datei>`).
+(41 Einträge, Format `<sha256> *Windows/<Datei>` inkl. NeroControl 1.1.0).
 
 | App-ID | Programm | Version | Installer | Bytes | SHA-256 |
 | --- | --- | --- | --- | ---: | --- |
 | `nerolauncher` | Nero Launcher | 2.1.0 | `NeroLauncher-Setup-2.1.0.exe` | 102.124.390 | `2d7d51a0526fdef3fc3a4ae50a18e56d8525e8dc02d9020d329a50b57ec75780` |
-| `nerocontrol` | NeroControl | 1.0.0 | `NeroControl-Setup-1.0.0.exe` | 101.993.342 | `82b60099c154a643552478e40dc2f4dd2780c7775828b3b325de97667d9c8fcd` |
+| `nerocontrol` | NeroControl | 1.1.0 | `NeroControl-Setup-1.1.0.exe` | 102.016.101 | `c1f2d216068d1fbd6dd9eab39c937d9a9cbf97af6c7cebc146470ae5ea0e2e0d` |
+| `nerocontrol` (Rollback) | NeroControl | 1.0.0 | `NeroControl-Setup-1.0.0.exe` | 101.993.342 | `82b60099c154a643552478e40dc2f4dd2780c7775828b3b325de97667d9c8fcd` |
 | `neromonitor` | NeroMonitor | 1.0.0 | `NeroMonitor-Setup-1.0.0.exe` | 101.980.587 | `a5f7afbae62914a95823452782c7f046d2ed929a85e931efec369b3c6a2dac2e` |
 | `neroping` | NeroPing | 1.0.0 | `NeroPing-Setup-1.0.0.exe` | 101.978.310 | `17b6ddaaad05296a53853656c9c87d38ab4878e07be892de2067c3b77e468a77` |
 | `neroinput` | NeroInput | 1.0.0 | `NeroInput-Setup-1.0.0.exe` | 101.983.029 | `19422e4c860aa02ad0c3158730339a0da0f7b756dbcb12e7c38754ac23a06cbc` |
@@ -18,7 +19,8 @@ Alle Dateien liegen in `Releases/Windows/`. Prüfsummen: `Releases/SHA256SUMS.tx
 | `nerostorage` | NeroStorage | 1.0.0 | `NeroStorage-Setup-1.0.0.exe` | 101.974.401 | `b67ac8d63c6d30bf2eba77d3e73425791bb77973114e01355b599a711b603bc5` |
 | `neroreplay` | NeroReplay | 1.0.0 | `NeroReplay-Setup-1.0.0.exe` | 101.987.521 | `c05258856ff65aa75e8dc50b3ebef1c5cddbbb9206668cd3a0ed955bd19c0020` |
 
-`CompanyName`: Nero Ecosystem · Produktversionen: 1.0.0 / 2.1.0.
+`CompanyName`: Nero Ecosystem · Produktversionen: 1.0.0 / 1.1.0 (NeroControl) / 2.1.0.
+NeroControl 1.1.0 enthält den Helfer `NeroViGEmBridge.exe` als `extraResources` (`resources/NeroViGEmBridge.exe`) und nutzt den separat installierten ViGEmBus-Treiber (nicht gebündelt).
 
 ## Unveränderte Bestandsprogramme
 
