@@ -232,7 +232,10 @@ implementiert, aber nicht automatisiert ausgeführt.
   auf Gerät geprüft.
 - **Office-Interoperabilität:** DOCX, XLSX, PPTX, ODT wurden gegen die eigene Implementierung
   getestet. Kein Abgleich mit Microsoft Word/Excel/PowerPoint oder LibreOffice. Komplexe
-  Fremddokumente können abweichen.
+  Fremddokumente können abweichen. Ergänzende Prüfung vom 28.12.2026 der NeroSwitch-Ergebnisse
+  mit Microsofts Open XML SDK (Validator) und XML-Analyse: siehe `Documentation/NEROSWITCH-OFFICE-CHECK.md`
+  (Word/Excel/PowerPoint sind auf dem Entwicklungsrechner nicht installiert; DOCX-Schemafehler
+  bei kombinierten Zeichenformaten, PPTX-Paketfehler bei Notizen, fehlende XLSX-/PPTX-Funktionen).
 - **Bewusste Funktionslücken:** kein `.doc`, `.xls`, `.ppt`, ODP; kein MP4-Export, keine Kamera-/
   Bildschirm-/Audioaufzeichnung, keine Übergangstöne; keine OCR, Handschrift-, Audio- oder
   Videoerkennung, kein Lasso/Lineal in NeroNotizen; keine Synchronisation/Echtzeit-Zusammenarbeit;
