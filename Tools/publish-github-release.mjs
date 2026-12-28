@@ -306,9 +306,8 @@ async function publish() {
   const totalBytes = packageFiles.reduce((sum, f) => sum + fs.statSync(path.join(RELEASES_DIR, f)).size, 0) + fs.statSync(MANIFEST_PATH).size;
   console.log(`Ziel: ${allNames.length} Assets (${(totalBytes / 1024 / 1024 / 1024).toFixed(2)} GiB) in Release "${TAG}" (ID ${release.id}).`);
 
-  const uploadOrder = [...packageFiles, 'updates.json'];
   let uploaded = 0;
-  for (const name of uploadOrder) {
+  async function uploadOne(name) {
     const isManifest = name === 'updates.json';
     const filePath = isManifest ? MANIFEST_PATH : path.join(RELEASES_DIR, name);
     const stat = fs.statSync(filePath);
@@ -316,10 +315,11 @@ async function publish() {
     const old = existing.get(name);
     if (old) {
       const oldDigest = String(old.digest || '').toLowerCase();
-      const same = old.size === stat.size && (!oldDigest || oldDigest === `sha256:${sha}`);
+      // Nur vollständig hochgeladene Assets mit passendem Digest überspringen ("starter" = abgebrochen).
+      const same = old.state === 'uploaded' && old.size === stat.size && (!oldDigest || oldDigest === `sha256:${sha}`);
       if (same) {
         console.log(`  = ${name} unverändert`);
-        continue;
+        return;
       }
       const del = await httpsJson('DELETE', `/repos/${REPO}/releases/assets/${old.id}`, token);
       if (del.status !== 204) throw new Error(`Altes Asset ${name} konnte nicht gelöscht werden: HTTP ${del.status}`);
@@ -330,6 +330,14 @@ async function publish() {
     console.log(`  ↑ ${name} (${(stat.size / 1024 / 1024).toFixed(1)} MB, ${secs}s, ID ${res && res.id})`);
     uploaded++;
   }
+
+  // Pakete parallel hochladen (GitHub begrenzt pro Verbindung); das Manifest zuletzt.
+  const queue = [...packageFiles];
+  const workers = Array.from({ length: Math.min(4, queue.length) }, async () => {
+    while (queue.length) await uploadOne(queue.shift());
+  });
+  await Promise.all(workers);
+  await uploadOne('updates.json');
 
   const check = await httpsJson('GET', `/repos/${REPO}/releases/${release.id}`, token);
   if (check.status !== 200) throw new Error(`Abschlussprüfung fehlgeschlagen: HTTP ${check.status}`);
