@@ -253,17 +253,14 @@ function uploadAsset(uploadUrl, filePath, token) {
   });
 }
 
-async function uploadWithRetry(url, filePath, token, tries = 3) {
-  for (let attempt = 1; attempt <= tries; attempt++) {
-    try {
-      return await uploadAsset(url, filePath, token);
-    } catch (e) {
-      if (attempt === tries) throw e;
-      console.warn(`  Upload ${path.basename(filePath)} fehlgeschlagen (${e.message}); neuer Versuch ${attempt + 1}/${tries} ...`);
-      await new Promise((r) => setTimeout(r, 3000 * attempt));
-    }
-  }
-  throw new Error('unreachable');
+function sleep(ms) {
+  return new Promise((r) => setTimeout(r, ms));
+}
+
+async function listAssets(token, releaseId) {
+  const res = await httpsJson('GET', `/repos/${REPO}/releases/${releaseId}/assets?per_page=100`, token);
+  if (res.status !== 200 || !Array.isArray(res.data)) throw new Error(`Asset-Liste fehlgeschlagen: HTTP ${res.status}`);
+  return res.data;
 }
 
 async function publish() {
@@ -300,9 +297,6 @@ async function publish() {
   }
   const release = rel.data;
 
-  const existing = new Map();
-  for (const asset of Array.isArray(release.assets) ? release.assets : []) existing.set(asset.name, asset);
-
   const totalBytes = packageFiles.reduce((sum, f) => sum + fs.statSync(path.join(RELEASES_DIR, f)).size, 0) + fs.statSync(MANIFEST_PATH).size;
   console.log(`Ziel: ${allNames.length} Assets (${(totalBytes / 1024 / 1024 / 1024).toFixed(2)} GiB) in Release "${TAG}" (ID ${release.id}).`);
 
@@ -312,23 +306,37 @@ async function publish() {
     const filePath = isManifest ? MANIFEST_PATH : path.join(RELEASES_DIR, name);
     const stat = fs.statSync(filePath);
     const sha = await sha256File(filePath);
-    const old = existing.get(name);
-    if (old) {
-      const oldDigest = String(old.digest || '').toLowerCase();
-      // Nur vollständig hochgeladene Assets mit passendem Digest überspringen ("starter" = abgebrochen).
-      const same = old.state === 'uploaded' && old.size === stat.size && (!oldDigest || oldDigest === `sha256:${sha}`);
-      if (same) {
-        console.log(`  = ${name} unverändert`);
-        return;
+    const uploadUrl = release.upload_url.replace('{?name,label}', '');
+    for (let attempt = 1; attempt <= 5; attempt++) {
+      // Vor jedem Versuch frisch prüfen: abgebrochene "starter"-Assets oder Reste eines
+      // Verbindungsabbruchs löschen, sonst antwortet GitHub mit 422 already_exists.
+      const assets = await listAssets(token, release.id);
+      const old = assets.find((a) => a.name === name);
+      if (old) {
+        const oldDigest = String(old.digest || '').toLowerCase();
+        const same = old.state === 'uploaded' && old.size === stat.size && (!oldDigest || oldDigest === `sha256:${sha}`);
+        if (same) {
+          console.log(`  = ${name} unverändert`);
+          return;
+        }
+        const del = await httpsJson('DELETE', `/repos/${REPO}/releases/assets/${old.id}`, token);
+        if (del.status !== 204 && del.status !== 404) throw new Error(`Altes Asset ${name} konnte nicht gelöscht werden: HTTP ${del.status}`);
+        await sleep(1500);
+        continue;
       }
-      const del = await httpsJson('DELETE', `/repos/${REPO}/releases/assets/${old.id}`, token);
-      if (del.status !== 204) throw new Error(`Altes Asset ${name} konnte nicht gelöscht werden: HTTP ${del.status}`);
+      try {
+        const t0 = Date.now();
+        const res = await uploadAsset(uploadUrl, filePath, token);
+        const secs = ((Date.now() - t0) / 1000).toFixed(1);
+        console.log(`  ↑ ${name} (${(stat.size / 1024 / 1024).toFixed(1)} MB, ${secs}s, ID ${res && res.id})`);
+        uploaded++;
+        return;
+      } catch (e) {
+        console.warn(`  Upload ${name} fehlgeschlagen (${e.message}); Versuch ${attempt + 1}/5 ...`);
+        await sleep(3000 * attempt);
+      }
     }
-    const t0 = Date.now();
-    const res = await uploadWithRetry(release.upload_url.replace('{?name,label}', ''), filePath, token);
-    const secs = ((Date.now() - t0) / 1000).toFixed(1);
-    console.log(`  ↑ ${name} (${(stat.size / 1024 / 1024).toFixed(1)} MB, ${secs}s, ID ${res && res.id})`);
-    uploaded++;
+    throw new Error(`Upload ${name} fehlgeschlagen nach 5 Versuchen.`);
   }
 
   // Pakete parallel hochladen (GitHub begrenzt pro Verbindung); das Manifest zuletzt.
