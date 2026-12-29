@@ -63,7 +63,7 @@ Update-Center einmal umstellen.
 **Live-Prüfung am 29.12.2026 (alles bestanden):** Manifest anonym per HTTPS abrufbar (HTTP 200, Redirect
 auf `release-assets.githubusercontent.com`, HTTPS); `parseUpdateManifest` liest 16 Apps mit 13
 Vorgängerversionen; alle 29 Paket-URLs liefern HTTP 200/206 mit passender Gesamtgröße; alle 29 Pakete
-(3.178.068.031 Bytes = 2,96 GiB) vollständig heruntergeladen, SHA-256 stimmt mit dem Manifest überein;
+(3.178.068.207 Bytes = 2,96 GiB) vollständig heruntergeladen, SHA-256 stimmt mit dem Manifest überein;
 die API-Digests aller 30 Assets (29 Pakete + `updates.json`) stimmen; der Manifest-Download ist identisch
 mit `Releases/github/updates.json`. Release-Seite und Repository sind anonym erreichbar (HTTP 200).
 
