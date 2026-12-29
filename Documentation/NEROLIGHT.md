@@ -156,6 +156,10 @@ Beide sind unsigniert (Windows SmartScreen kann nachfragen); Prüfsummen stehen 
   geprüft, aber nicht visuell durchgeklickt.
 - **Nicht installiert:** Der NeroLight-Installer und der Launcher 2.7.0 wurden nicht auf dem
   System installiert oder deinstalliert; die reale Installation bleibt unverändert.
-- **Veröffentlichung steht aus:** `Releases/github/updates.json` ist lokal mit 17 Apps und
-  13 Vorgängerversionen erzeugt; der GitHub-Release und das Portal wurden nicht aktualisiert.
-  Live sind weiterhin 16 Pakete (Launcher 2.6.0) verfügbar.
+- **Veröffentlicht (29.12.2026):** Commit `a822a8d` nach `main` gepusht; GitHub-Release `updates`
+  mit 31 Assets (17 aktuelle Pakete, 13 Vorgängerversionen, `updates.json`; 3,05 GiB) aktualisiert.
+  `NeroLight-Setup-1.0.0.exe` und `NeroLauncher-Setup-2.7.0.exe` wurden hochgeladen; das nicht mehr
+  referenzierte Alt-Asset `NeroLauncher-Setup-2.5.0.exe` wurde entfernt (Vorgängerversion des
+  Launchers ist jetzt 2.6.0). Live anonym geprüft: Manifest bytegleich mit dem lokalen Stand (auch
+  über die alte Freebuff-Adresse), Launcher-Parser liest 17 Apps mit 13 Vorgängerversionen, alle
+  30 Paket-URLs erreichbar, beide neuen Installer vollständig geladen mit passender SHA-256.
