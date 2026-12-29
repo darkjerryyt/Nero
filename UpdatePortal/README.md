@@ -6,6 +6,15 @@
 > (Worker + R2) bleibt wegen des 2-GB-Speicherlimits des Freebuff-Kontos pausiert (HTTP 429) und ist nur noch
 > Nachweis/Archiv; ihre 15 alten Pakete sind nicht erreichbar. Zum Veröffentlichen siehe „Veröffentlichen auf GitHub Releases“.
 
+> **Weiterleitung der alten Freebuff-Adresse vorbereitet, aber blockiert (29.12.2026):** `redirect/worker.js`
+> leitet `/updates.json` und `/files/<datei>` per 302 auf GitHub Releases um (lokal getestet, 2 Tests in
+> `tests/redirect.test.mjs`). So würden Launcher 2.2.0–2.5.0 ihr Update ohne Neuinstallation über die alte Adresse
+> erhalten. `sites deploy` mit `redirect/deploy.json` lehnt Freebuff derzeit mit `sites_usage_limit` ab
+> (R2 2.056.010.866 > 2.000.000.000 Bytes; Preview-Testdaten ~204 MB). Sobald der Speicher unter dem Limit
+> ist (Upgrade, Bereinigung durch Freebuff-Support oder Löschen der Site), muss der Redirect-Worker
+> veröffentlicht und danach der R2-Speicher über die alte Admin-API geleert werden; erst dann bleibt das
+> Konto dauerhaft unter dem Limit.
+
 Ursprünglich gehostete Update-Quelle für den Nero Launcher (Freebuff Sites, Cloudflare Worker + R2).
 
 - Öffentliche Seite: `/` mit allen Programmen und veröffentlichten Updates.

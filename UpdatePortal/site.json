@@ -5,6 +5,6 @@
   "productionUrl": "https://nero-update-portal-64gh6w.freebuff.site",
   "manifestPath": "NeroEcosystem/UpdatePortal/deploy.json",
   "storage": { "preview": { "kind": "r2", "binding": "FILES" }, "production": { "kind": "r2", "binding": "FILES" } },
-  "published": { "preview": false, "production": true }, "note": "Beide Environments sind seit 28.12.2026 wegen des Freebuff-Speicherlimits pausiert (HTTP 429); Preview wurde vorher unveröffentlicht. Aktive Update-Quelle seit 29.12.2026: GitHub Releases darkjerryyt/Nero, Tag updates (updates.json, 16 Pakete + 13 Vorgängerversionen); Portal nur noch Archiv.",
+  "published": { "preview": false, "production": true }, "note": "Beide Environments sind seit 28.12.2026 wegen des Freebuff-Speicherlimits pausiert (HTTP 429); Preview wurde vorher unveröffentlicht. Aktive Update-Quelle seit 29.12.2026: GitHub Releases darkjerryyt/Nero, Tag updates (updates.json, 16 Pakete + 13 Vorgängerversionen); Portal nur noch Archiv. Weiterleitung alt→GitHub als UpdatePortal/redirect/worker.js vorbereitet (lokal getestet); Deploy blockiert durch sites_usage_limit.",
   "secret": { "PORTAL_TOKEN": "liegt lokal in NeroEcosystem/UpdatePortal/.portal-token (nicht im Git)" }
 }
