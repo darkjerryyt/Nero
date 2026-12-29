@@ -23,7 +23,10 @@
 ## Früherer Portal-Worker (Archiv)
 
 Ursprünglich gehostete Update-Quelle für den Nero Launcher (Freebuff Sites, Cloudflare Worker + R2). Der folgende
-Portal-Worker (`worker.js`, `deploy.json`) ist nicht mehr deployed; seine Beschreibung bleibt als Nachweis erhalten:
+Portal-Worker (`worker.js`, `deploy.json`) ist nicht mehr deployed; seine Beschreibung bleibt als Nachweis erhalten.
+Die Angaben zu Token, R2 und Admin-API gelten nur für diesen archivierten Worker; die aktive Site hat weder
+R2-Bindung noch Secret noch Token. Die lokale Datei `.portal-token` gehört zum alten Portal und wird von der
+aktiven Site nicht verwendet:
 
 - Öffentliche Seite: `/` mit allen Programmen und veröffentlichten Updates.
 - Admin-Seite: `/admin` – Token eingeben, Programm/Version wählen, Installer hochladen; veröffentlichte Updates
