@@ -34,8 +34,9 @@ ersetzt er automatisch); sie ist im Update-Center änderbar. Launcher 2.2.0–2.
 einmal umstellen oder auf 2.6.0 wechseln. Neu veröffentlichen: `node Tools/publish-github-release.mjs --build`, Manifest committen,
 pushen, dann `node Tools/publish-github-release.mjs --publish`. Die frühere Freebuff-Seite (`UpdatePortal/`, Worker + R2)
 ist seit 28.12.2026 wegen des Freebuff-Speicherlimits pausiert (HTTP 429) und wird nicht mehr für Updates genutzt.
-Eine Weiterleitung der alten Freebuff-Adresse auf GitHub ist als `UpdatePortal/redirect/worker.js` vorbereitet und
-lokal getestet; Freebuff lehnt das Deployment derzeit wegen des Speicherlimits ab (`sites_usage_limit`).
+Eine Weiterleitung der alten Freebuff-Adresse auf GitHub ist als `UpdatePortal/redirect/worker.js` vorbereitet
+(inklusive Token-geschützter Bereinigung `POST /api/admin/purge` für den alten R2-Bucket) und lokal getestet;
+Freebuff lehnt das Deployment derzeit wegen des Speicherlimits ab (`sites_usage_limit`).
 Details in `UpdatePortal/README.md`.
 
 ## NeroRetro 1.0.0 und Nero Launcher 2.6.0 (28.12.2026)

@@ -7,13 +7,22 @@
 > Nachweis/Archiv; ihre 15 alten Pakete sind nicht erreichbar. Zum Veröffentlichen siehe „Veröffentlichen auf GitHub Releases“.
 
 > **Weiterleitung der alten Freebuff-Adresse vorbereitet, aber blockiert (29.12.2026):** `redirect/worker.js`
-> leitet `/updates.json` und `/files/<datei>` per 302 auf GitHub Releases um (lokal getestet, 2 Tests in
-> `tests/redirect.test.mjs`). So würden Launcher 2.2.0–2.5.0 ihr Update ohne Neuinstallation über die alte Adresse
+> leitet `/updates.json`, `/files/<datei>`, `/` und `/admin` per 302 auf GitHub Releases um und bietet
+> `POST /api/admin/purge` (Bearer `PORTAL_TOKEN`) zum Leeren des alten R2-Buckets. Lokal getestet, 3 Tests in
+> `tests/redirect.test.mjs`. So würden Launcher 2.2.0–2.5.0 ihr Update ohne Neuinstallation über die alte Adresse
 > erhalten. `sites deploy` mit `redirect/deploy.json` lehnt Freebuff derzeit mit `sites_usage_limit` ab
-> (R2 2.056.010.866 > 2.000.000.000 Bytes; Preview-Testdaten ~204 MB). Sobald der Speicher unter dem Limit
-> ist (Upgrade, Bereinigung durch Freebuff-Support oder Löschen der Site), muss der Redirect-Worker
-> veröffentlicht und danach der R2-Speicher über die alte Admin-API geleert werden; erst dann bleibt das
-> Konto dauerhaft unter dem Limit.
+> (R2 2.056.010.866 > 2.000.000.000 Bytes; Preview-Testdaten ~204 MB).
+>
+> Ablauf, sobald der Speicher unter dem Limit ist (z. B. Freebuff-Support löscht die ~204 MB Preview-Testdaten
+> oder ein kurzes Upgrade):
+> 1. Redirect-Worker mit `redirect/deploy.json` deployen und veröffentlichen (Bindung `FILES` und Secret
+>    `PORTAL_TOKEN` bleiben bestehen).
+> 2. `POST https://nero-update-portal-64gh6w.freebuff.site/api/admin/purge` mit
+>    `Authorization: Bearer <PORTAL_TOKEN>` aufrufen; löscht alle Objekte im alten R2-Bucket (Pakete, Teile,
+>    `portal.json`), damit das Konto dauerhaft unter dem Limit bleibt. Bei Upgrade danach herabstufen.
+> 3. Prüfen: `GET /updates.json` liefert 302 auf GitHub, R2-Belegung nahe 0.
+>
+> Die Site zu löschen ist **kein** Weg für die Weiterleitung: URL, Environments und Bindungen gehen verloren.
 
 Ursprünglich gehostete Update-Quelle für den Nero Launcher (Freebuff Sites, Cloudflare Worker + R2).
 
