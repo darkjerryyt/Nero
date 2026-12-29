@@ -1,3 +1,28 @@
+# Smoke-Test NeroLight 1.0.0
+
+`nerolight-1.0-eval.js` prüft die verpackte App unsichtbar über die echte IPC (nur lesend:
+kein `config-set`, kein voller Scan, keine Schreibzugriffe auf echte Nutzerdaten). Ergebnis: 56/56
+(inkl. echter Bildschirm-Farbprobe über `screen-sample` mit einer gemeldeten Display-ID).
+
+```bash
+cd NeroEcosystem
+rm -f "$TEMP/nerolight-smoke.json"
+NERO_SMOKE_OUT="$(cygpath -w "$TEMP/nerolight-smoke.json")" \
+NERO_SMOKE_EVAL_FILE="$(cygpath -w "$PWD/Tests/smoke/nerolight-1.0-eval.js")" \
+timeout 180 "$PWD/Apps/NeroLight/release/win-unpacked/NeroLight.exe" --user-data-dir="$(cygpath -w "$TEMP/nerolight-smoke-profile")"
+node -e "const j=require(process.env.TEMP+'/nerolight-smoke.json'); const e=j.evalResult||{}; console.log(j.ok, e.passed+'/'+(e.passed+e.failed))"; rm -rf "$TEMP/nerolight-smoke-profile" "$TEMP/nerolight-smoke.json"
+```
+
+Hinweis: Der Start legt (wie jede App der Suite) den Datenordner `%APPDATA%\NeroEcosystem`
+an, falls er fehlt; die NeroLight-Konfiguration wird vom Smoke-Test nicht geschrieben. Das
+Chromium-Profil in `%TEMP%` danach löschen.
+
+# Launcher-Smoke 2.7.0
+
+`launcher-2.0-eval.js` prüft den verpackten Launcher 2.7.0 (17 Update-Center-Einträge inkl.
+NeroLight, Selbstupdate 2.7.0). Der Aufruf ist derselbe wie unten für Launcher 2.0 beschrieben; der
+Test stellt die Launcher-Einstellungen am Ende wieder her. Ergebnis: 89/89.
+
 # Smoke-Tests NeroControl 1.1.0 (virtueller Controller, Kalibrierung, Oberfläche)
 
 ## Helfer/XInput-Test (realer ViGEmBus-Treiber)

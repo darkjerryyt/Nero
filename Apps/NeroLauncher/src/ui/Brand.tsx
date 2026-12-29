@@ -15,6 +15,7 @@ import {
   Keyboard,
   LayoutDashboard,
   Library,
+  Lightbulb,
   NotebookPen,
   Paintbrush,
   Play,
@@ -98,7 +99,9 @@ export function GlyphIcon({ iconKey, size = 22 }: { iconKey: GlyphKey; size?: nu
                                 ? Video
                                 : iconKey === 'retro'
                                   ? Joystick
-                                  : iconKey === 'launcher'
+                                  : iconKey === 'light'
+                                    ? Lightbulb
+                                    : iconKey === 'launcher'
                                   ? LayoutDashboard
                                   : AppWindow;
   return <Icon size={size} />;
@@ -159,6 +162,12 @@ export function greetingFor(date = new Date()): string {
 }
 
 export const NEWS = [
+  {
+    date: 'Dezember 2026',
+    tag: 'Neu: NeroLight',
+    title: 'NeroLight 1.0 – eine Lichtsteuerung für Govee, WLED, Hue und Home Assistant',
+    text: 'NeroLight löst die frühere Govee-Lichtsteuerung ab und steuert Leuchten vieler Hersteller gemeinsam: Govee per LAN oder Cloud, WLED, Philips Hue und alle Home-Assistant-Lichter, dazu Szenen und Bildschirm-Farbsync.',
+  },
   {
     date: 'Dezember 2026',
     tag: 'Release 2.0',

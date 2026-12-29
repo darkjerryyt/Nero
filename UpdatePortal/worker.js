@@ -44,6 +44,7 @@ const APPS = {
   nerostorage: 'NeroStorage',
   neroreplay: 'NeroReplay',
   neroretro: 'NeroRetro',
+  nerolight: 'NeroLight',
 };
 
 const STATE_KEY = 'portal.json';

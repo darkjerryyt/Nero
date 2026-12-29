@@ -1,4 +1,4 @@
-# NERO ECOSYSTEM 2.6
+# NERO ECOSYSTEM 2.7
 
 Eine vollständig lokale, offline nutzbare Premium-Software-Suite für Windows und Android.
 Gemeinsame Marke, gemeinsamer Kern, persönliche Daten bleiben auf dem Gerät: keine Pflicht-Cloud,
@@ -6,7 +6,7 @@ keine Abos, keine API-Schlüssel, keine Telemetrie.
 
 | Bestandteil | Version | Windows | Android | Art |
 | --- | --- | --- | --- | --- |
-| **Nero Launcher** | 2.6.0 (Android 2.0.0) | `NeroLauncher-Setup-2.6.0.exe` | `NeroLauncher-2.0.0-android.apk` | Zentrale Plattform: Dashboard, Programmseiten, PC-Erkennung, Update-Center (Update-Quelle GitHub Releases voreingestellt), Backup, Spiele & Programme, NeroSwitch, **GAMING** |
+| **Nero Launcher** | 2.7.0 (Android 2.0.0) | `NeroLauncher-Setup-2.7.0.exe` | `NeroLauncher-2.0.0-android.apk` | Zentrale Plattform: Dashboard, Programmseiten, PC-Erkennung, Update-Center (Update-Quelle GitHub Releases voreingestellt), Backup, Spiele & Programme, NeroSwitch, **GAMING** |
 | **NeroText** | 2.1.0 (Android 2.0.0) | `NeroText-Setup-2.1.0.exe` | `NeroText-2.0.0-android.apk` | Textverarbeitung: Abschnitte, wissenschaftliche Dokumente, Serienbrief, Design & Hintergrund, DOCX/ODT/RTF/PDF |
 | **NeroTabelle** | 2.1.0 (Android 2.0.0) | `NeroTabelle-Setup-2.1.0.exe` | `NeroTabelle-2.0.0-android.apk` | Tabellenkalkulation: 100+ Funktionen, dynamische Arrays, Analyse, Diagramme, Design & Hintergrund, XLSX/ODS |
 | **NeroNotizen** | 2.1.0 (Android 2.0.0) | `NeroNotizen-Setup-2.1.0.exe` | `NeroNotizen-2.0.0-android.apk` | Digitales Notizbuch: Aufgaben, Lernkarten, Wiki-Links, Papierkorb, Schutz, Zeichnen, Design & Hintergrund |
@@ -22,14 +22,16 @@ keine Abos, keine API-Schlüssel, keine Telemetrie.
 | **NeroStorage** | 1.1.0 | `NeroStorage-Setup-1.1.0.exe` | — (keine APK) | Speicheranalyse: Laufwerke, Ordnergrößen, Caches, Schutzpfade, Papierkorb nach Vorschau, Design & Hintergrund |
 | **NeroReplay** | 1.1.0 | `NeroReplay-Setup-1.1.0.exe` | — (keine APK) | Gameplay-Aufnahme: Bildschirm/Audio, Instant Replay, Clips, Timeline, Export, Design & Hintergrund |
 | **NeroRetro** | 1.0.0 | `NeroRetro-Setup-1.0.0.exe` | — (keine APK) | Retro-Gaming-Emulatorplattform: Spielebibliothek, Plattform-Erkennung, Systemprofile, DOSBox/86Box/QEMU/Android-Emulator, Spielstände, Kompatibilitätsdatenbank |
+| **NeroLight** | 1.0.0 | `NeroLight-Setup-1.0.0.exe` | — (keine APK) | Lichtsteuerung: Govee (LAN & Cloud), WLED, Philips Hue, Home Assistant; Mehrfachauswahl, 12 Szenen, Weißton, Bildschirm-Farbsync |
 
 Alle fertigen Pakete liegen in `Releases/Windows` und `Releases/Android`, Prüfsummen in
 `Releases/SHA256SUMS.txt`. Die früheren 1.0.0-Pakete bleiben als Rollback-Kandidaten daneben liegen.
 
 **Update-Quelle (GitHub Releases):** Die Updates werden im öffentlichen Repository
 `https://github.com/darkjerryyt/Nero` veröffentlicht. Release: `https://github.com/darkjerryyt/Nero/releases/tag/updates`,
-Manifest: `https://github.com/darkjerryyt/Nero/releases/download/updates/updates.json` (16 aktuelle Pakete und
-13 Vorgängerversionen für den Cloud-Rollback). Der Nero Launcher 2.6.0 hat diese Adresse voreingestellt (eine gespeicherte frühere Freebuff-Standardadresse
+Manifest: `https://github.com/darkjerryyt/Nero/releases/download/updates/updates.json`. Veröffentlicht sind derzeit
+16 aktuelle Pakete und 13 Vorgängerversionen für den Cloud-Rollback; der Stand 29.12.2026 (NeroLight 1.0.0, Launcher 2.7.0,
+17 Pakete) ist lokal in `Releases/github/updates.json` vorbereitet, **die Veröffentlichung steht noch aus**. Der Nero Launcher 2.7.0 hat diese Adresse voreingestellt (eine gespeicherte frühere Freebuff-Standardadresse
 ersetzt er automatisch); sie ist im Update-Center änderbar. Auch Launcher 2.2.0–2.5.0 bekommen ihre Updates ohne
 Neuinstallation: Die frühere Freebuff-Adresse `https://nero-update-portal-64gh6w.freebuff.site` leitet seit
 29.12.2026 per 302 auf GitHub Releases um. Dafür wurde die alte Freebuff-Site mit ihrem 2-GB-R2-Speicher gelöscht
@@ -38,6 +40,13 @@ veröffentlicht. Live geprüft: Manifest und Launcher-2.6.0-Installer über die 
 R2-Belegung 0 Bytes, die übrigen Freebuff-Seiten sind wieder erreichbar. Neu veröffentlichen:
 `node Tools/publish-github-release.mjs --build`, Manifest committen, pushen, dann
 `node Tools/publish-github-release.mjs --publish`. Details in `UpdatePortal/README.md`.
+
+## NeroLight 1.0.0 und Nero Launcher 2.7.0 (29.12.2026)
+
+- **NeroLight 1.0.0** löst die frühere Govee-Lichtsteuerung ab und ist die neue Lichtsteuerung im Ecosystem: Govee LAN (UDP, ohne Konto und ohne Govee Desktop) und Govee Cloud OpenAPI, WLED, Philips Hue (Bridge-Kopplung per Taste) sowie Home Assistant (alle `light.*`-Entitäten, damit auch LIFX, Nanoleaf, Tuya, Shelly, Matter, Zigbee u. a.). Mehrfachauswahl mit gemeinsamer Steuerung (Ein/Aus, Helligkeit, Farbe, Weißton), 12 Szenen, Suche/Filter, gespeicherte Auswahl sowie Bildschirm-Farbsync (Durchschnitts- oder Dominanzfarbe, lokal analysiert). Details: `Documentation/NEROLIGHT.md`.
+- **Nero Launcher 2.7.0:** NeroLight im Manifest und Update-Center (17 Einträge), Icon, Release-Notizen, Update-Portal-Metadaten; GAMING bleibt bei acht Programmkarten.
+- **Nachweisstand:** NeroLight Typprüfung/Build grün, **40/40 Vitest** (u. a. lokale Testserver für WLED, Hue, Home Assistant und Govee Cloud inkl. Scan/Steuerung, Govee-LAN-Befehlspakete, Bildschirm-Sync-Zielauswahl, Redirect-Härtung), verpackter Smoke **56/56** (inkl. echter Bildschirmprobe); Launcher 2.7.0 Typprüfung grün, **59/59 Vitest**, verpackter Smoke **89/89**; Update-Portal-Tests **10/10**. Installer (unsigniert) in `Releases/Windows/`: `NeroLight-Setup-1.0.0.exe` (101.997.192 Bytes, SHA-256 `fccb9d47cf0ff18ab75ad6cf0f8bda9589f1ed71aac3fb0c093a31899103d2e7`), `NeroLauncher-Setup-2.7.0.exe` (102.134.653 Bytes, SHA-256 `7f2b9bb1d08e5eda74497b6d3183735584b72550417bebb361d33d6c6f4a337e`), Prüfsummen in `Releases/SHA256SUMS.txt` (61 Einträge).
+- **Nicht real geprüft:** Verbindung zu echten Govee-, WLED-, Hue-Geräten oder einer echten Home-Assistant-Instanz, echte Bildschirm-Farbübertragung auf Hardware, Sichtprüfung der Oberfläche; Installer nicht installiert. **Veröffentlichung steht aus:** `Releases/github/updates.json` ist lokal mit 17 Apps und 13 Vorgängerversionen erzeugt; GitHub-Release, Portal und Push sind nicht aktualisiert (live weiterhin 16 Pakete).
 
 ## NeroRetro 1.0.0 und Nero Launcher 2.6.0 (28.12.2026)
 
@@ -112,7 +121,7 @@ R2-Belegung 0 Bytes, die übrigen Freebuff-Seiten sind wieder erreichbar. Neu ve
 
 ## Schnellstart (Windows)
 
-1. `Releases/Windows/NeroLauncher-Setup-2.6.0.exe` installieren und starten.
+1. `Releases/Windows/NeroLauncher-Setup-2.7.0.exe` installieren und starten.
 2. Beim ersten Start **PC-Erkennung** öffnen und „Scan starten“. Der Schnellscan prüft
    Windows-Installationsinformationen, bekannte Installationsordner, Desktop-/Startmenü-Verknüpfungen
    und den Release-Ordner. Ein erweiterter Laufwerksscan ist optional.
@@ -158,11 +167,12 @@ NeroEcosystem/
 │  ├─ NeroStorage/            Speicheranalyse 1.0.0
 │  ├─ NeroReplay/             Gameplay-Aufnahme und Instant Replay 1.0.0
 │  ├─ NeroRetro/              Retro-Gaming-Emulatorplattform 1.0.0 (Windows)
+│  ├─ NeroLight/              Lichtsteuerung 1.0.0 (Windows): Govee, WLED, Hue, Home Assistant
 ├─ Tools/                     APK-Builder, Icons, gemeinsame Android-Brücke, Manifest (apps.json)
 ├─ Releases/                  Fertige Installer/APKs (2.0.3 + 2.0.0/1.0.0-Bestand; Android 2.0.0) + SHA256SUMS.txt
 ├─ Documentation/             Architektur, Installation, Changelog, Testbericht, Funktionsmatrix,
 │                             NERO-GAMING-{ARCHITECTURE,ROADMAP,FEATURE-MATRIX,TEST-REPORT,
-│                             DEVICE-COMPATIBILITY,RELEASE-MANIFEST}.md, NERO-RETRO*.md
+│                             DEVICE-COMPATIBILITY,RELEASE-MANIFEST}.md, NERO-RETRO*.md, NEROLIGHT.md
 ├─ Tests/smoke/               Starttests, Launcher-2.0-Smoke, Launcher-Integrationstest
 └─ Backups/                   Quelldatei-Backups von NeroCut 0.3.1 und NeroPrint 1.1.0
 ```
@@ -178,7 +188,9 @@ ursprünglichen Orten. NeroEdit bleibt auf dem Stand 1.0.0.
 
 ## Ehrlicher Status
 
-**Aktueller Nachtrag (28.12.2026, NeroRetro 1.0.0 / Launcher 2.6.0):** NeroRetro: Typprüfung und Build grün, 52/52 Vitest, verpackter Smoke 49/49, echte Laufzeitprüfung mit WinForms-Testfenster bestanden (nur Windows-Kompatibilität; kein realer DOSBox-/86Box-/QEMU- oder Android-Spielstart, keine echten alten Spiele; Auditor-Korrekturen eingearbeitet). Launcher 2.6.0: Typprüfung grün, 58/58 Vitest, verpackter Smoke 84/84 (Build vor der Umstellung der Update-Quelle); Update-Portal-Tests 8/8. Installer unsigniert in `Releases/Windows/` (59 Prüfsummen-Einträge). **Veröffentlicht (29.12.2026):** 16 aktuelle Pakete und 13 Vorgängerversionen im GitHub-Release `updates` (`https://github.com/darkjerryyt/Nero/releases/tag/updates`), Manifest `https://github.com/darkjerryyt/Nero/releases/download/updates/updates.json`. Die frühere Freebuff-Adresse leitet auf GitHub Releases um; Portal-Tests 10/10 (2 Redirect + 8 Worker). Vollständig: `Documentation/NERO-RETRO-TEST-REPORT.md`.
+**Aktueller Nachtrag (29.12.2026, NeroLight 1.0.0 / Launcher 2.7.0):** NeroLight: Typprüfung und Build grün, **40/40 Vitest**, verpackter Smoke **56/56** (Oberfläche, IPC lesend, Bildschirmquellen inkl. echter Farbprobe); Launcher 2.7.0: Typprüfung grün, **59/59 Vitest**, verpackter Smoke **89/89**; Update-Portal-Tests **10/10**. Installer unsigniert in `Releases/Windows/` (`NeroLight-Setup-1.0.0.exe`, `NeroLauncher-Setup-2.7.0.exe`; 61 Prüfsummen-Einträge). **Nicht real geprüft:** echte Lichtgeräte/Dienste, echte Bildschirm-Farbübertragung, Sichtprüfung; Installer nicht installiert. **Veröffentlichung steht aus:** Manifest lokal mit 17 Apps und 13 Vorgängerversionen erzeugt, GitHub-Release/Portal/Push nicht aktualisiert (live weiterhin 16 Pakete). Details: `Documentation/NEROLIGHT.md`.
+
+**Nachtrag (28.12.2026, NeroRetro 1.0.0 / Launcher 2.6.0):** NeroRetro: Typprüfung und Build grün, 52/52 Vitest, verpackter Smoke 49/49, echte Laufzeitprüfung mit WinForms-Testfenster bestanden (nur Windows-Kompatibilität; kein realer DOSBox-/86Box-/QEMU- oder Android-Spielstart, keine echten alten Spiele; Auditor-Korrekturen eingearbeitet). Launcher 2.6.0: Typprüfung grün, 58/58 Vitest, verpackter Smoke 84/84 (Build vor der Umstellung der Update-Quelle); Update-Portal-Tests 8/8. Installer unsigniert in `Releases/Windows/` (59 Prüfsummen-Einträge). **Veröffentlicht (29.12.2026):** 16 aktuelle Pakete und 13 Vorgängerversionen im GitHub-Release `updates` (`https://github.com/darkjerryyt/Nero/releases/tag/updates`), Manifest `https://github.com/darkjerryyt/Nero/releases/download/updates/updates.json`. Die frühere Freebuff-Adresse leitet auf GitHub Releases um; Portal-Tests 10/10 (2 Redirect + 8 Worker). Vollständig: `Documentation/NERO-RETRO-TEST-REPORT.md`.
 
 **Stand 2.1.0 (historisch):**
 

@@ -78,12 +78,13 @@ function sdSegment(px, py, ax, ay, bx, by) {
 
 /**
  * Zeichnet das Icon. Alle Koordinaten sind relativ (0..1).
- * motif: 'launcher' | 'text' | 'table' | 'notes' | 'slides'
+ * motif: 'launcher' | 'text' | 'table' | 'notes' | 'slides' | 'light' | ...
  */
 function renderIcon(size, motif) {
   const buf = Buffer.alloc(size * size * 4);
-  const accent = [0, 255, 0];
-  const glow = [0, 255, 120];
+  // NeroLight erhält eine warme Lichtfarbe, alle anderen Motive bleiben im Nero-Neongrün.
+  const accent = motif === 'light' ? [255, 196, 84] : [0, 255, 0];
+  const glow = motif === 'light' ? [255, 170, 60] : [0, 255, 120];
   const px = 1 / size;
 
   const over = (x, y, r, g, b, a) => {
@@ -240,6 +241,18 @@ function renderIcon(size, motif) {
         const led = clamp01(0.5 - (Math.hypot(u - 0.61, v - 0.45) - 0.035) / aa);
         const c = Math.max(outline, line, led);
         if (c > 0) over(x, y, accent[0], accent[1], accent[2], c);
+      } else if (motif === 'light') {
+        // Glühbirne mit Sockel und Lichtstrahlen
+        const bulb = clamp01(0.5 - (Math.abs(Math.hypot(u - 0.5, v - 0.43) - 0.145) - thick * 0.5) / aa);
+        const neckL = covLine(sdSegment(u, v, 0.43, 0.585, 0.445, 0.66));
+        const neckR = covLine(sdSegment(u, v, 0.57, 0.585, 0.555, 0.66));
+        const base1 = covLine(sdSegment(u, v, 0.435, 0.68, 0.565, 0.68));
+        const base2 = covLine(sdSegment(u, v, 0.46, 0.735, 0.54, 0.735));
+        const rayTop = covLine(sdSegment(u, v, 0.5, 0.225, 0.5, 0.175));
+        const rayL = covLine(sdSegment(u, v, 0.355, 0.285, 0.315, 0.245));
+        const rayR = covLine(sdSegment(u, v, 0.645, 0.285, 0.685, 0.245));
+        const c = Math.max(bulb, neckL, neckR, base1, base2, rayTop, rayL, rayR);
+        if (c > 0) over(x, y, accent[0], accent[1], accent[2], c);
       } else if (motif === 'replay') {
         // Ring mit Play-Symbol
         const ring = clamp01(0.5 - (Math.abs(Math.hypot(u - 0.5, v - 0.5) - 0.2) - thick * 0.5) / aa);
@@ -279,7 +292,7 @@ const MIPMAPS = [
   ['xxxhdpi', 192],
 ];
 
-for (const app of [...cfg.apps, ...(cfg.gaming || [])]) {
+for (const app of [...cfg.apps, ...(cfg.home || []), ...(cfg.gaming || [])]) {
   const png256 = encodePng(256, 256, renderIcon(256, app.icon));
   const ico = encodeIco(png256, 256);
 

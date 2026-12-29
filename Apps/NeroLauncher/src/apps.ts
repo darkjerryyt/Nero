@@ -11,7 +11,7 @@ export interface AppDefinition {
   extensions: string[];
   portable: boolean;
   description: string;
-  iconKey: 'text' | 'table' | 'notes' | 'slides' | 'edit' | 'cut' | 'print' | 'control' | 'monitor' | 'ping' | 'input' | 'gamehub' | 'storage' | 'replay' | 'retro';
+  iconKey: 'text' | 'table' | 'notes' | 'slides' | 'edit' | 'cut' | 'print' | 'control' | 'monitor' | 'ping' | 'input' | 'gamehub' | 'storage' | 'replay' | 'retro' | 'light';
   accent: string;
 }
 
@@ -242,6 +242,21 @@ export const APPS: AppDefinition[] = [
     description: 'Retro-Gaming-Emulatorplattform – Spielebibliothek, Plattform-Erkennung, Systemprofile, DOSBox/86Box/QEMU/Android-Emulator, Spielstände und Kompatibilitätsdatenbank.',
     iconKey: 'retro',
     accent: '#00FF00',
+  },
+  {
+    id: 'nerolight',
+    name: 'NeroLight',
+    productName: 'NeroLight',
+    packageName: 'app.nero.light',
+    version: '1.0.0',
+    androidVersion: '',
+    installer: 'NeroLight-Setup-1.0.0.exe',
+    apk: '',
+    extensions: [],
+    portable: false,
+    description: 'Lichtsteuerung – Govee (LAN und Cloud), WLED, Philips Hue und Home Assistant: Mehrfachauswahl, Szenen, Weißton und Bildschirm-Farbsync.',
+    iconKey: 'light',
+    accent: '#FFC24D',
   },
 ];
 

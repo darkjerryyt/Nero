@@ -1,6 +1,6 @@
 # Installation und Bedienung – NERO ECOSYSTEM 2.0
 
-> **Nero Launcher 2.6.0 (aktuell):** `Releases/Windows/NeroLauncher-Setup-2.6.0.exe` (102.133.924 Bytes, SHA-256 `746206e1374ee93e3a801975655eaafcb5a04fb4b1bcb5ccd46193ff083cf660`). Die Update-Quelle ist voreingestellt: GitHub Releases, `https://github.com/darkjerryyt/Nero/releases/download/updates/updates.json` (Release `https://github.com/darkjerryyt/Nero/releases/tag/updates`). Dort sind 16 aktuelle Installer und 13 Vorgängerversionen veröffentlicht; fehlende Programme lassen sich im Update-Center herunterladen. Launcher 2.2.0 bis 2.5.0 nutzten die frühere Freebuff-Adresse (`https://nero-update-portal-64gh6w.freebuff.site/updates.json`); sie leitet seit 29.12.2026 auf GitHub Releases um, deshalb erhalten auch diese Launcher ihre Updates ohne Neuinstallation. Launcher 2.6.0 ersetzt eine gespeicherte alte Freebuff-Standardadresse automatisch. Installer sind unsigniert – SmartScreen ggf. über „Weitere Informationen“ → „Trotzdem ausführen“ bestätigen.
+> **Nero Launcher 2.7.0 (aktuell, lokal vorbereitet):** `Releases/Windows/NeroLauncher-Setup-2.7.0.exe` (102.134.653 Bytes, SHA-256 `7f2b9bb1d08e5eda74497b6d3183735584b72550417bebb361d33d6c6f4a337e`). Im selben Stand neu: **NeroLight 1.0.0** (`Releases/Windows/NeroLight-Setup-1.0.0.exe`, 101.997.192 Bytes, SHA-256 `fccb9d47cf0ff18ab75ad6cf0f8bda9589f1ed71aac3fb0c093a31899103d2e7`) – Lichtsteuerung für Govee (LAN und Cloud), WLED, Philips Hue und Home Assistant, Details `Documentation/NEROLIGHT.md`. Der lokale Update-Stand umfasst 17 Pakete und 13 Vorgängerversionen (`Releases/github/updates.json`); **die Veröffentlichung auf GitHub Releases steht noch aus** (live dort weiterhin 16 Pakete mit Launcher 2.6.0). Die Update-Quelle bleibt voreingestellt: GitHub Releases, `https://github.com/darkjerryyt/Nero/releases/download/updates/updates.json` (Release `https://github.com/darkjerryyt/Nero/releases/tag/updates`); fehlende Programme lassen sich im Update-Center herunterladen. Launcher 2.2.0 bis 2.5.0 nutzten die frühere Freebuff-Adresse (`https://nero-update-portal-64gh6w.freebuff.site/updates.json`); sie leitet seit 29.12.2026 auf GitHub Releases um, deshalb erhalten auch diese Launcher ihre Updates ohne Neuinstallation. Ab 2.6.0 ersetzt der Launcher eine gespeicherte alte Freebuff-Standardadresse automatisch. Installer sind unsigniert – SmartScreen ggf. über „Weitere Informationen“ → „Trotzdem ausführen“ bestätigen.
 >
 > **NeroControl 1.1.0:** `Releases/Windows/NeroControl-Setup-1.1.0.exe` (102.016.101 Bytes, SHA-256 `c1f2d216068d1fbd6dd9eab39c937d9a9cbf97af6c7cebc146470ae5ea0e2e0d`) ersetzt 1.0.0. Für den virtuellen Controller ist der separat installierte ViGEmBus-Treiber nötig (nicht gebündelt; Status und Deinstallation zeigt NeroControl unter „Virtueller Controller“). HidHide ist optional und nicht mitgeliefert.
 >
@@ -24,7 +24,7 @@ Windows 10/11 x64. Keine Internetverbindung nötig.
 
 ### Empfohlener Weg über den Nero Launcher
 
-1. `Releases/Windows/NeroLauncher-Setup-2.6.0.exe` doppelt anklicken. Der Installer installiert
+1. `Releases/Windows/NeroLauncher-Setup-2.7.0.exe` doppelt anklicken. Der Installer installiert
    ohne Rückfragen nach `%LOCALAPPDATA%\Programs\nerolauncher` und legt Verknüpfungen auf Desktop
    und im Startmenü an. (Die Installer sind nicht mit einem gekauften Zertifikat signiert; Windows
    SmartScreen kann deshalb nachfragen → „Weitere Informationen“ → „Trotzdem ausführen“.)
@@ -82,6 +82,7 @@ bleiben unverändert.
 | Gemeinsame Einstellungen, Verlauf, Autosaver | `%APPDATA%\NeroEcosystem\platform.json`, `kv\` |
 | Launcher-Einstellungen, Update-Verlauf | `%APPDATA%\NeroEcosystem\launcher.json`, `update-log.json` |
 | Spiele & Programme | `%APPDATA%\NeroEcosystem\extras.json` |
+| NeroLight-Konfiguration (Zugangsdaten, Hosts, Auswahl) | `%APPDATA%\NeroEcosystem\NeroLight\config.json` |
 | Neue Dokumente (Standardvorschlag beim Speichern) | `Dokumente\NeroEcosystem\<App>` |
 | Backups des Launchers | `Dokumente\NeroEcosystem\Backups\` |
 | Daten von NeroCut / NeroPrint | unverändert an ihren bisherigen Orten |

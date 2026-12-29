@@ -197,4 +197,17 @@ module.exports = [
     portable: false,
     description: 'Retro-Gaming-Emulatorplattform – Spielebibliothek, Plattform-Erkennung, Systemprofile, DOSBox/86Box/QEMU/Android-Emulator, Spielstände und Kompatibilitätsdatenbank.',
   },
+  {
+    id: 'nerolight',
+    name: 'NeroLight',
+    productName: 'NeroLight',
+    packageName: 'app.nero.light',
+    version: '1.0.0',
+    androidVersion: '',
+    installer: 'NeroLight-Setup-1.0.0.exe',
+    apk: '',
+    extensions: [],
+    portable: false,
+    description: 'Lichtsteuerung – Govee (LAN und Cloud), WLED, Philips Hue und Home Assistant: Mehrfachauswahl, Szenen, Weißton und Bildschirm-Farbsync.',
+  },
 ];

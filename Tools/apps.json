@@ -6,7 +6,7 @@
       "productName": "NeroLauncher",
       "dir": "NeroLauncher",
       "package": "app.nero.launcher",
-      "version": "2.6.0",
+      "version": "2.7.0",
       "androidVersion": "2.0.0",
       "versionCode": 200,
       "apk": "NeroLauncher-2.0.0-android.apk",
@@ -102,6 +102,20 @@
         "neroedit"
       ],
       "description": "Bildbearbeitung – Ebenen, Auswahl, Pinsel, Filter, .neroedit."
+    }
+  ],
+  "home": [
+    {
+      "id": "nerolight",
+      "name": "NeroLight",
+      "productName": "NeroLight",
+      "dir": "NeroLight",
+      "package": "app.nero.light",
+      "version": "1.0.0",
+      "androidVersion": "",
+      "icon": "light",
+      "extensions": [],
+      "description": "Lichtsteuerung für Govee (LAN & Cloud), WLED, Philips Hue und Home Assistant: Mehrfachauswahl, Szenen, Bildschirm-Farbsync."
     }
   ],
   "existing": [

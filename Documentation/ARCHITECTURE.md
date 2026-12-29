@@ -8,6 +8,14 @@
 > deren Status über `%APPDATA%/NeroEcosystem/gaming/state/<appId>.json`. Vollständige Details:
 > `Documentation/NERO-GAMING-ARCHITECTURE.md`.
 
+> **Erweiterung 2.7.0 – NeroLight 1.0.0:** Eigene Electron-App `Apps/NeroLight` (App-ID
+> `app.nero.light`, Windows) auf Basis derselben Fabrik. Der Hauptprozess kapselt alle
+> Netzwerkzugriffe (Govee LAN UDP, Govee Cloud OpenAPI, WLED JSON, Hue v1, Home Assistant REST,
+> Bildschirmfarbe über `desktopCapturer`) hinter IPC-Kanälen `nero:light:*`; die
+> Renderer-Oberfläche hat eine strikte CSP ohne externe Verbindungen. Konfiguration in
+> `%APPDATA%/NeroEcosystem/NeroLight/config.json`, Eintrag in `Tools/apps.json` unter `home`.
+> Details: `Documentation/NEROLIGHT.md`.
+
 ## 1. Überblick
 
 Alle neuen Anwendungen folgen demselben Muster:

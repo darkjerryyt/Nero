@@ -25,7 +25,7 @@ const REPO = 'darkjerryyt/Nero';
 const TAG = 'updates';
 const RELEASE_NAME = 'Nero Updates – Update-Quelle';
 const RELEASE_BODY =
-  'Aktuelle Windows-Installer für das Nero Ecosystem: 16 Pakete (Nero Launcher 2.6.0, NeroRetro 1.0.0, NeroControl 1.2.0, ' +
+  'Aktuelle Windows-Installer für das Nero Ecosystem: 17 Pakete (Nero Launcher 2.7.0, NeroLight 1.0.0, NeroRetro 1.0.0, NeroControl 1.2.0, ' +
   'NeroMonitor 1.2.0, NeroText/NeroTabelle/NeroNotizen/NeroSlides 2.1.0, NeroEdit 1.1.0, ' +
   'NeroPing/NeroInput/NeroGameHub/NeroStorage/NeroReplay 1.1.0, NeroCut 0.3.1, NeroPrint 1.1.0) sowie 13 Vorgängerversionen ' +
   'für den Rollback. Der Nero Launcher liest `updates.json`; jede Datei wird vor der Installation per SHA-256 geprüft. ' +
@@ -47,7 +47,7 @@ const EXPECTED_APPS = 1 + launcherApps.length;
 
 /** Vorgängerversionen für den Cloud-Rollback (müssen in Releases/Windows/ liegen). */
 const PREVIOUS = {
-  nerolauncher: { version: '2.5.0', file: 'NeroLauncher-Setup-2.5.0.exe' },
+  nerolauncher: { version: '2.6.0', file: 'NeroLauncher-Setup-2.6.0.exe' },
   nerotext: { version: '2.0.3', file: 'NeroText-Setup-2.0.3.exe' },
   nerotabelle: { version: '2.0.3', file: 'NeroTabelle-Setup-2.0.3.exe' },
   neronotizen: { version: '2.0.0', file: 'NeroNotizen-Setup-2.0.0.exe' },

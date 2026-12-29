@@ -15,7 +15,7 @@ if (process.argv[2]) {
   const arg = path.resolve(process.cwd(), process.argv[2]);
   targets = [arg];
 } else {
-  targets = [...cfg.apps, ...(cfg.gaming || [])].map((a) => path.join(root, 'Apps', a.dir));
+  targets = [...cfg.apps, ...(cfg.home || []), ...(cfg.gaming || [])].map((a) => path.join(root, 'Apps', a.dir));
 }
 
 for (const appDir of targets) {

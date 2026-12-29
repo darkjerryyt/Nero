@@ -4,6 +4,17 @@
 module.exports = {
   nerolauncher: [
     {
+      version: '2.7.0',
+      date: 'Dezember 2026',
+      title: 'Nero Launcher 2.7.0 – NeroLight integriert',
+      notes: [
+        'NeroLight 1.0.0 ist neu im Ecosystem: Lichtsteuerung für Govee (LAN und Cloud), WLED, Philips Hue und Home Assistant – mit Mehrfachauswahl, Szenen und Bildschirm-Farbsync.',
+        'Die frühere Govee-Lichtsteuerung geht in NeroLight auf; Govee-Geräte werden per LAN (ohne Govee Desktop) oder über die Govee Cloud OpenAPI angesteuert.',
+        'NeroLight erscheint als eigenständiges Windows-Programm (kein Android-APK) im Launcher und Update-Center.',
+        'Enthält alle Funktionen aus 2.6.0 (NeroRetro integriert) unverändert.',
+      ],
+    },
+    {
       version: '2.6.0',
       date: 'Dezember 2026',
       title: 'Nero Launcher 2.6.0 – NeroRetro integriert',
@@ -135,6 +146,20 @@ module.exports = {
         'Spielstände und Snapshots: Dateisicherungen, QEMU-qcow2-Snapshots, Android-AVD-Snapshots, Sicherung vor Wiederherstellung und Profiländerung.',
         'Lokale Kompatibilitätsdatenbank mit Emulatorversion, Ergebnis, Fehlerbericht und Alternativvorschlägen; Eingabe- und Controllerübersicht.',
         'Grenzen: Windows-Installationsmedien und Android-Systemabbilder werden nicht mitgeliefert; DOSBox/86Box/QEMU-Startwege sind ohne echte Spiele getestet (Unit-Tests und Laufzeitprüfung der Fensterverwaltung).',
+      ],
+    },
+  ],
+  nerolight: [
+    {
+      version: '1.0.0',
+      date: 'Dezember 2026',
+      title: 'NeroLight 1.0.0 – Lichtsteuerung für viele Geräte',
+      notes: [
+        'Govee LAN (UDP-Suche und Steuerung ohne Konto, kein Govee Desktop nötig) und Govee Cloud OpenAPI mit automatischer Fähigkeitserkennung und Ratenlimits.',
+        'WLED, Philips Hue (Bridge-Kopplung per Taste, Lichtgruppen als Raum) und Home Assistant (alle light.*-Entitäten, damit auch LIFX, Nanoleaf, Tuya, Shelly, Matter und Zigbee).',
+        'Mehrfachauswahl und gemeinsame Steuerung (Ein/Aus, Helligkeit, Farbe, Weißton), 12 Szenen, Suche und Filter nach Quelle, gespeicherte Auswahl.',
+        'Bildschirm-Farbsync: Durchschnitts- oder Dominanzfarbe des Bildschirms wird live an farbfähige Geräte gesendet (lokal analysiert, einstellbares Intervall).',
+        'Grenzen: Reale Geräte, WLED-Controller, Hue-Bridges und Home-Assistant-Instanzen wurden nicht im Testnetz angesprochen; die Quellen sind über lokale Testserver und Parser-Unit-Tests geprüft. Kein Android-APK, keine LIFX-/Nanoleaf-Direktprotokolle (über Home Assistant).',
       ],
     },
   ],

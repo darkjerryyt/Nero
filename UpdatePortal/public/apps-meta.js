@@ -112,4 +112,11 @@ export const APPS = [
     accent: '#00ff00',
     glyph: 'RR',
   },
+  {
+    id: 'nerolight',
+    name: 'NeroLight',
+    description: 'Lichtsteuerung: Govee (LAN/Cloud), WLED, Philips Hue und Home Assistant – Mehrfachauswahl, Szenen, Bildschirm-Farbsync.',
+    accent: '#ffc24d',
+    glyph: 'LI',
+  },
 ];

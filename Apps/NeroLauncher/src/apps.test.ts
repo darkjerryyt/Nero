@@ -6,7 +6,7 @@ const require = createRequire(import.meta.url);
 const electronManifest = require('../electron/apps.cjs') as Array<Record<string, unknown>>;
 
 describe('Launcher-Manifest', () => {
-  it('enthält die sieben Office-/Bestandsprogramme und die acht Gaming-Programme', () => {
+  it('enthält die sieben Office-/Bestandsprogramme, NeroLight und die acht Gaming-Programme', () => {
     expect(APPS.map((a) => a.id)).toEqual([
       'nerotext',
       'nerotabelle',
@@ -23,7 +23,18 @@ describe('Launcher-Manifest', () => {
       'nerostorage',
       'neroreplay',
       'neroretro',
+      'nerolight',
     ]);
+  });
+
+  it('führt NeroLight als eigenes Windows-Programm (nicht als Gaming-App)', () => {
+    const app = APP_BY_ID.nerolight;
+    expect(app).toBeTruthy();
+    expect(app.version).toBe('1.0.0');
+    expect(app.packageName).toBe('app.nero.light');
+    expect(app.installer).toBe('NeroLight-Setup-1.0.0.exe');
+    expect(app.apk).toBe('');
+    expect(app.extensions).toEqual([]);
   });
 
   it('führt die Gaming-Programme mit passenden Versionen und Installern', () => {
@@ -60,7 +71,8 @@ describe('Launcher-Manifest', () => {
   it('hat eindeutige IDs, Paketnamen und APK-Dateien', () => {
     expect(new Set(APPS.map((a) => a.id)).size).toBe(APPS.length);
     expect(new Set(APPS.map((a) => a.packageName)).size).toBe(APPS.length);
-    expect(new Set(APPS.map((a) => a.apk)).size).toBe(APPS.length);
+    const apks = APPS.map((a) => a.apk).filter(Boolean);
+    expect(new Set(apks).size).toBe(apks.length);
   });
 
   it('ordnet Dateiendungen der richtigen App zu', () => {

@@ -57,3 +57,5 @@ a42fb0ff56ebe51893cad7581fa304ae1f0f43f9e7a2aa07d6292d68ea3fa14b *Windows/NeroPi
 708dc63840d8d3e6a009702f81bca23a4cd563abbccd3b186008dfba2b2bd1c6 *Windows/NeroLauncher-Setup-2.5.0.exe
 4da27d8c9fadbf8c0b3d7090de721df7b2c80a4fb1470a13ea00556b15fd4311 *Windows/NeroRetro-Setup-1.0.0.exe
 746206e1374ee93e3a801975655eaafcb5a04fb4b1bcb5ccd46193ff083cf660 *Windows/NeroLauncher-Setup-2.6.0.exe
+fccb9d47cf0ff18ab75ad6cf0f8bda9589f1ed71aac3fb0c093a31899103d2e7 *Windows/NeroLight-Setup-1.0.0.exe
+7f2b9bb1d08e5eda74497b6d3183735584b72550417bebb361d33d6c6f4a337e *Windows/NeroLauncher-Setup-2.7.0.exe

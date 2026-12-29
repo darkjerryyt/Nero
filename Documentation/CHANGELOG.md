@@ -2,6 +2,32 @@
 
 Format angelehnt an „Keep a Changelog“. Die neuen Anwendungen folgen SemVer.
 
+## [NeroLight 1.0.0 / Nero Launcher 2.7.0] – 2026-12-29
+
+### Hinzugefügt
+- **NeroLight 1.0.0 – Lichtsteuerung:** Neue eigenständige Windows-App (`app.nero.light`) auf Basis der gemeinsamen Plattform; löst die frühere Govee-Lichtsteuerung ab. Quellen: Govee LAN (UDP-Suche, Steuerung, manuelle IPs; **kein Govee Desktop nötig**), Govee Cloud OpenAPI (Fähigkeitserkennung, Ratenlimits), WLED (JSON-API), Philips Hue (Bridge-Kopplung per Taste, SSDP-Suche, Lichtgruppen als Raum) und Home Assistant (alle `light.*`-Entitäten, damit auch LIFX, Nanoleaf, Tuya, Shelly, Matter, Zigbee u. a.).
+- **Bedienung:** Mehrfachauswahl mit gemeinsamer Steuerung (Ein/Aus, Helligkeit, Farbe, Weißton), 12 Szenen, Suche und Quellenfilter, gespeicherte Auswahl, Quellenstatus, ehrliche Anzeige nicht erreichbarer Geräte, „Design & Hintergrund“-Dialog.
+- **Bildschirm-Farbsync:** Durchschnitts- oder Dominanzfarbe eines Bildschirms (160×90-Vorschau, BGRA-Analyse) wird live an ausgewählte farbfähige Geräte gesendet; Modus, Bildschirm und Intervall (250–2000 ms) wählbar, Senden nur bei Farbänderung, automatischer Stopp ohne Ziele.
+- **Nero Launcher 2.7.0:** NeroLight im Manifest und Update-Center (17 Einträge), Icon (`light`, Warmgelb), Release-Notizen, News-Eintrag, Update-Portal-Metadaten; GAMING bleibt bei acht Programmkarten. Version 2.7.0 in `Tools/apps.json`, Launcher-Paket und Manifest-Skript.
+- **Werkzeuge:** `Tools/apps.json` um Liste `home` erweitert; `sync-shared.mjs` und `make-icons.mjs` berücksichtigen `home`, neues Icon-Motiv `light`; `publish-github-release.mjs` mit 17 Paketen und Vorgänger Launcher 2.6.0; `Tests/smoke/nerolight-1.0-eval.js`.
+- **Dokumentation:** `Documentation/NEROLIGHT.md`.
+
+### Geprüft
+- NeroLight: Typprüfung und Vite-Build grün; Vitest **40/40** (Farblogik, Geräte-Helfer, Konfiguration, BGRA-Farbanalyse, Bildschirmquellen-Attrappen, Govee-LAN-Befehlspakete, Govee-Cloud-Parser inkl. Ratenlimit sowie kompletter Scan-/Steuerungsablauf gegen lokalen Testserver, Bildschirm-Sync-Zielauswahl, WLED/Hue/Home-Assistant-Parser, IPC-Integration gegen lokale Testserver für WLED, Hue inkl. Kopplung und Home Assistant inkl. Tokenprüfung, HTTP-Redirect-Härtung); verpackter Smoke **56/56** (Oberfläche, vier Bereiche, Quellenformulare, IPC lesend mit leerem Scan, Bildschirmquellen inkl. echter Farbprobe `#838C87` und Ablehnung unbekannter Display-IDs).
+- **Sicherheit/Funktion (nach Prüfung gehärtet):** HTTP-Weiterleitungen an einen anderen Ursprung entfernen Zugangsdaten-Header (`Authorization`, `Govee-API-Key`, `Cookie` u. a.), andere Schemata als http/https werden abgelehnt. Bildschirm-Sync merkt sich pro Gerät die zuletzt erfolgreich gesendete Farbe: neue Geräte und zuvor fehlgeschlagene Ziele erhalten die aktuelle Farbe auch bei ruhigem Bildschirm; abgewählte Geräte werden vergessen. Govee-LAN meldet „0 Geräte“ nicht mehr als Erfolg; Farbe sendet nur noch nach tatsächlicher Änderung; toter Code entfernt.
+- Launcher 2.7.0: Typprüfung grün, Vitest **59/59**, verpackter Smoke **89/89** (17 Update-Center-Einträge, NeroLight-Eintrag mit Installer und Prüfsumme, PC-Erkennung mit NeroLight, Selbstupdate 2.7.0 aktuell).
+- Update-Portal-Tests **10/10** (Worker- und App-Liste um NeroLight ergänzt).
+- Manifest `Releases/github/updates.json` mit `--build` erzeugt: 17 Apps, 13 mit Vorgängerversion (Launcher-Vorgänger 2.6.0), SHA-256 gegen `Releases/SHA256SUMS.txt` geprüft.
+
+### Installer (unsigniert, nicht installiert)
+- `NeroLight-Setup-1.0.0.exe`: 101.997.192 Bytes, SHA-256 `fccb9d47cf0ff18ab75ad6cf0f8bda9589f1ed71aac3fb0c093a31899103d2e7`.
+- `NeroLauncher-Setup-2.7.0.exe`: 102.134.653 Bytes, SHA-256 `7f2b9bb1d08e5eda74497b6d3183735584b72550417bebb361d33d6c6f4a337e`.
+- Beide in `Releases/Windows/`, Prüfsummen in `Releases/SHA256SUMS.txt` (61 Einträge: 48 Windows-Installer, 13 Android-APKs).
+
+### Nicht geprüft / offen
+- Keine realen Lichtgeräte oder Dienste angesprochen (Govee LAN/Cloud, WLED, Hue, Home Assistant); Govee Cloud über Parser-, Ratenlimit- und lokalen HTTP-Testserver-Tests, kein echter API-Aufruf mit Schlüssel. UDP-Suche (Govee LAN, Hue SSDP) nicht mit echten Geräten geprüft. Bildschirm-Farbsync: echte Farbprobe in der verpackten App geprüft, aber keine Farbübertragung auf echte Hardware; Oberfläche nicht visuell durchgeklickt; Installer nicht installiert/deinstalliert. Details: `Documentation/NEROLIGHT.md`.
+- **Veröffentlichung steht aus (29.12.2026):** `Releases/github/updates.json` ist lokal vorbereitet; GitHub-Release, Portal und Push wurden nicht aktualisiert. Live sind weiterhin 16 Pakete (Launcher 2.6.0, ohne NeroLight) verfügbar.
+
 ## [NeroRetro 1.0.0 / Nero Launcher 2.6.0] – 2026-12-28
 
 ### Hinzugefügt
