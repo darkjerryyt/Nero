@@ -2,29 +2,28 @@
 
 > **Aktive Update-Quelle ist seit 29.12.2026 GitHub Releases** (`https://github.com/darkjerryyt/Nero/releases/tag/updates`),
 > Manifest `https://github.com/darkjerryyt/Nero/releases/download/updates/updates.json` mit 16 aktuellen Paketen und
-> 13 Vorgängerversionen (2,96 GiB). Der Launcher 2.6.0 hat diese Adresse voreingestellt. Diese Freebuff-Seite
-> (Worker + R2) bleibt wegen des 2-GB-Speicherlimits des Freebuff-Kontos pausiert (HTTP 429) und ist nur noch
-> Nachweis/Archiv; ihre 15 alten Pakete sind nicht erreichbar. Zum Veröffentlichen siehe „Veröffentlichen auf GitHub Releases“.
+> 13 Vorgängerversionen (2,96 GiB). Der Launcher 2.6.0 hat diese Adresse voreingestellt. Zum Veröffentlichen siehe
+> „Veröffentlichen auf GitHub Releases“.
 
-> **Weiterleitung der alten Freebuff-Adresse vorbereitet, aber blockiert (29.12.2026):** `redirect/worker.js`
-> leitet `/updates.json`, `/files/<datei>`, `/` und `/admin` per 302 auf GitHub Releases um und bietet
-> `POST /api/admin/purge` (Bearer `PORTAL_TOKEN`) zum Leeren des alten R2-Buckets. Lokal getestet, 3 Tests in
-> `tests/redirect.test.mjs`. So würden Launcher 2.2.0–2.5.0 ihr Update ohne Neuinstallation über die alte Adresse
-> erhalten. `sites deploy` mit `redirect/deploy.json` lehnt Freebuff derzeit mit `sites_usage_limit` ab
-> (R2 2.056.010.866 > 2.000.000.000 Bytes; Preview-Testdaten ~204 MB).
->
-> Ablauf, sobald der Speicher unter dem Limit ist (z. B. Freebuff-Support löscht die ~204 MB Preview-Testdaten
-> oder ein kurzes Upgrade):
-> 1. Redirect-Worker mit `redirect/deploy.json` deployen und veröffentlichen (Bindung `FILES` und Secret
->    `PORTAL_TOKEN` bleiben bestehen).
-> 2. `POST https://nero-update-portal-64gh6w.freebuff.site/api/admin/purge` mit
->    `Authorization: Bearer <PORTAL_TOKEN>` aufrufen; löscht alle Objekte im alten R2-Bucket (Pakete, Teile,
->    `portal.json`), damit das Konto dauerhaft unter dem Limit bleibt. Bei Upgrade danach herabstufen.
-> 3. Prüfen: `GET /updates.json` liefert 302 auf GitHub, R2-Belegung nahe 0.
->
-> Die Site zu löschen ist **kein** Weg für die Weiterleitung: URL, Environments und Bindungen gehen verloren.
+> **Alte Freebuff-Adresse leitet seit 29.12.2026 auf GitHub um (live):** Die frühere Freebuff-Site mit R2-Speicher
+> (Site `1c6e45d4-2bfb-47c3-968a-f6ac7d310a31`, 15 Pakete, 2,05 GB) wurde am 29.12.2026 gelöscht, weil das
+> Freebuff-Speicherlimit das Konto und alle Seiten pausiert hatte (HTTP 429). Die neue Freebuff-Site
+> `0b2995c7-c75b-430a-bc9f-e1403c2152a5` („Nero Update Portal“) hat keine Speicherbindung und läuft unter der alten
+> Production-Adresse `https://nero-update-portal-64gh6w.freebuff.site` mit `redirect/worker.js`. Der Worker leitet
+> `/updates.json`, `/files/<datei>`, `/` und `/admin` per 302 auf GitHub Releases um (nur `GET`/`HEAD`; andere
+> Methoden 405, unbekannte Pfade 404). Damit erhalten auch Launcher 2.2.0–2.5.0 ihr Update ohne Neuinstallation.
+> Freebuff-R2-Belegung seitdem: 0 Bytes; die übrigen Freebuff-Seiten des Kontos sind wieder erreichbar.
 
-Ursprünglich gehostete Update-Quelle für den Nero Launcher (Freebuff Sites, Cloudflare Worker + R2).
+> **Live-Prüfung (29.12.2026):** `GET /updates.json` → 302 auf das GitHub-Manifest; Manifest über die alte Adresse
+> gelesen (16 Apps); `NeroLauncher-Setup-2.6.0.exe` über `/files/...` geladen (HTTP 200, 102.133.924 Bytes, SHA-256
+> stimmt mit dem Manifest); `/files/NeroCut-0.3.1-win-x64.exe` → 302; `/` und `/admin` → 302 auf die Release-Seite;
+> `/files/schlecht.txt` und `/foo` → 404. Tests: `tests/redirect.test.mjs` (2) und `tests/worker.test.mjs` (8),
+> zusammen 10/10.
+
+## Früherer Portal-Worker (Archiv)
+
+Ursprünglich gehostete Update-Quelle für den Nero Launcher (Freebuff Sites, Cloudflare Worker + R2). Der folgende
+Portal-Worker (`worker.js`, `deploy.json`) ist nicht mehr deployed; seine Beschreibung bleibt als Nachweis erhalten:
 
 - Öffentliche Seite: `/` mit allen Programmen und veröffentlichten Updates.
 - Admin-Seite: `/admin` – Token eingeben, Programm/Version wählen, Installer hochladen; veröffentlichte Updates
@@ -47,12 +46,13 @@ Ursprünglich gehostete Update-Quelle für den Nero Launcher (Freebuff Sites, Cl
 ## Lokal testen
 
 ```bash
-node --test NeroEcosystem/UpdatePortal/tests/worker.test.mjs
+node --test NeroEcosystem/UpdatePortal/tests/redirect.test.mjs NeroEcosystem/UpdatePortal/tests/worker.test.mjs
 ```
 
-Die 8 Tests nutzen einen In-Memory-R2-Speicher und prüfen Manifest, Upload, Download, Prüfsummen,
-Token-Schutz, Vorgängerversion, `keepPrevious:false` (Ersetzen ohne Vorgängerversion), Rollback-Tausch,
-Aufräumen und die Kompatibilität mit `Apps/NeroLauncher/electron/discovery.cjs`.
+Die 2 Redirect-Tests prüfen die Weiterleitung (Manifest, Dateien, kodierte Dateinamen, Seiten, Fehlerfälle,
+Methoden, Launcher-Kompatibilität). Die 8 Portal-Tests nutzen einen In-Memory-R2-Speicher und prüfen den
+archivierten Worker (Manifest, Upload, Download, Prüfsummen, Token-Schutz, Vorgängerversion, `keepPrevious:false`,
+Rollback-Tausch, Aufräumen und Kompatibilität mit `Apps/NeroLauncher/electron/discovery.cjs`).
 
 ## Veröffentlichen auf GitHub Releases
 
@@ -75,8 +75,8 @@ ausdrücklichen Schalter `--make-public` öffentlich gestellt; sonst bricht das 
 werden zuerst vollständig unter temporärem Namen hochgeladen, dann wird das alte Asset gelöscht und das
 neue umbenannt – die laufende Datei fehlt also nie während des Uploads. Nach dem Upload wird jedes Asset
 per API auf Name, Status `uploaded` und Größe geprüft. Der Launcher 2.6.0 ersetzt eine gespeicherte alte
-Freebuff-Standardadresse automatisch durch die GitHub-Adresse; Launcher 2.2.0–2.5.0 müssen die Quelle im
-Update-Center einmal umstellen.
+Freebuff-Standardadresse automatisch durch die GitHub-Adresse; Launcher 2.2.0–2.5.0 nutzten die frühere
+Freebuff-Adresse, die seit 29.12.2026 auf GitHub umgeleitet wird und weiter funktioniert.
 
 **Live-Prüfung am 29.12.2026 (alles bestanden):** Manifest anonym per HTTPS abrufbar (HTTP 200, Redirect
 auf `release-assets.githubusercontent.com`, HTTPS); `parseUpdateManifest` liest 16 Apps mit 13
@@ -85,35 +85,24 @@ Vorgängerversionen; alle 29 Paket-URLs liefern HTTP 200/206 mit passender Gesam
 die API-Digests aller 30 Assets (29 Pakete + `updates.json`) stimmen; der Manifest-Download ist identisch
 mit `Releases/github/updates.json`. Release-Seite und Repository sind anonym erreichbar (HTTP 200).
 
-## Veröffentlichen (Sites, archiviert)
+## Freebuff-Sites (Weiterleitung, Stand 29.12.2026)
 
-Deploy-Manifest: `NeroEcosystem/UpdatePortal/deploy.json` (Worker `worker.js`, Assets `public/`).
-Environments: `preview` (eigenes R2-Bucket) und `production` (eigenes R2-Bucket), daher müssen
-Updates für die Produktionsseite dort erneut hochgeladen werden.
+Deploy-Manifest: `NeroEcosystem/UpdatePortal/redirect/deploy.json` (nur Worker `redirect/worker.js`, keine
+Speicherbindung, kein Secret). Die alte Site `1c6e45d4-2bfb-47c3-968a-f6ac7d310a31` (Portal-Worker + R2 in Preview
+und Production, zusammen 2.056.010.866 Bytes) wurde am 29.12.2026 gelöscht; damit waren 15 alte Pakete und
+~204 MB Preview-Testdaten weg. Die Pakete und Vorgängerversionen liegen auf GitHub Releases.
 
 | Environment | Status | URL |
 | --- | --- | --- |
-| Preview | vorübergehend nicht veröffentlicht (Speicherlimit); R2 `FILES` + Secret `PORTAL_TOKEN` eingerichtet; R2-Bucket enthält noch Testdaten (~204 MB) | `https://nero-update-portal-64gh6w-preview.freebuff.site` |
-| Production | vorübergehend pausiert (HTTP 429): Freebuff-Konto über dem 2-GB-Objektspeicherlimit; gespeichert sind 15 Pakete: NeroLauncher 2.2.0 (Vorgänger 2.1.0), NeroControl 1.1.0, sechs Gaming-Programme 1.0.0, NeroText/NeroTabelle 2.0.3, NeroNotizen 2.0.0, NeroSlides 2.0.3, NeroEdit 1.0.0, NeroCut 0.3.1, NeroPrint 1.1.0; Worker-Stand ohne NeroRetro und ohne `keepPrevious:false` | `https://nero-update-portal-64gh6w.freebuff.site` |
+| Preview | veröffentlicht, Redirect-Worker | `https://nero-update-portal-tmnabv-preview.freebuff.site` |
+| Production | veröffentlicht, Redirect-Worker, Freebuff-Adresse `nero-update-portal-64gh6w` | `https://nero-update-portal-64gh6w.freebuff.site` (Generated: `https://nero-update-portal-tmnabv.freebuff.site`) |
 
-Site-ID: `1c6e45d4-2bfb-47c3-968a-f6ac7d310a31` (siehe `site.json`).
+Site-ID: `0b2995c7-c75b-430a-bc9f-e1403c2152a5` (siehe `site.json`).
 
-## Speicherlimit und geplanter Upload (Stand 28.12.2026)
+## Geschichte: Speicherlimit (28./29.12.2026)
 
-Das Freebuff-Konto darf 2.000.000.000 Bytes R2-Objektspeicher nutzen; belegt sind 2.056.010.866 Bytes
-(Production 1.852.002.585; Preview-Testdaten als Differenz 204.008.281; Paketsummen, `portal.json` nicht mitgerechnet). Deshalb sind alle Sites des Kontos pausiert
-(HTTP 429 "hosting allowance"); auch Admin-API und die Storage-Ansicht sind gesperrt. Unveröffentlichen
-löscht keine Daten. Zum Fortsetzen muss der Kontospeicher unter das Limit (z. B. Tarif-Upgrade mit
-5x-Limit oder Bereinigung durch Freebuff). Danach in dieser Reihenfolge:
-
-1. Worker + `public/` (NeroRetro in `APPS`, `keepPrevious:false`) nach Preview und Production deployen.
-2. NeroRetro 1.0.0 und die zwölf aktualisierten Programme mit `keepPrevious:false` hochladen (ersetzt die
-   alten Versionen ohne Vorgängerversion; **die zwölf Programme verlieren damit ihren Cloud-Rollback**, nur
-   der Launcher behält 2.5.0 als Vorgänger).
-3. Launcher 2.6.0 mit `keepPrevious:false` hochladen, danach Launcher 2.5.0 mit Vorgängerversion hochladen,
-   danach `POST /api/admin/rollback {appId:"nerolauncher"}` → aktuell 2.6.0, Vorgänger 2.5.0.
-4. Preview-Testdaten entfernen (Preview kurz veröffentlichen, Einträge per Admin-API entfernen), damit das
-   Konto unter 2 GB bleibt.
-
-Geplante Endbelegung: 1.954.141.072 Bytes (45,86 MB Reserve); während eines Uploads höchstens
-~1,954 GB (102-MB-Puffer).
+Das Freebuff-Konto durfte 2.000.000.000 Bytes R2-Objektspeicher nutzen; belegt waren 2.056.010.866 Bytes
+(Production 1.852.002.585; Preview-Testdaten 204.008.281). Deshalb waren alle Sites des Kontos pausiert
+(HTTP 429). Nach dem Löschen der alten Site fiel die Belegung auf 0 Bytes; das Konto ist wieder aktiv
+(`quota.state = active`). Die frühere geplante schlanke Portal-Veröffentlichung wurde nicht ausgeführt, weil
+GitHub Releases alle Pakete inklusive Rollback ohne dieses Limit bereitstellt.

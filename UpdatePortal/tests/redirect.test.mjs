@@ -54,39 +54,3 @@ test('Weiterleitung: Launcher akzeptiert die HTTPS-Umleitung auf GitHub', () => 
   assert.equal(parsed.ok, true);
   assert.equal(parsed.apps[0].url, `${DOWNLOAD}NeroLauncher-Setup-2.6.0.exe`);
 });
-
-test('Aufräumen: POST /api/admin/purge löscht den alten R2-Bucket nur mit Token', async () => {
-  const store = new Map([
-    ['portal.json', '{}'],
-    ['u/alt/0', 'x'],
-    ['files/alt', 'y'],
-  ]);
-  const env = {
-    PORTAL_TOKEN: 'geheim-123',
-    FILES: {
-      async list() {
-        return { objects: [...store.keys()].map((key) => ({ key })), truncated: false };
-      },
-      async delete(keys) {
-        for (const key of keys) store.delete(key);
-      },
-    },
-  };
-  const url = `${ORIGIN}/api/admin/purge`;
-
-  assert.equal((await worker.fetch(new Request(url, { method: 'GET' }), env)).status, 405);
-  assert.equal((await worker.fetch(new Request(url, { method: 'POST' }), env)).status, 401);
-  assert.equal(
-    (await worker.fetch(new Request(url, { method: 'POST', headers: { authorization: 'Bearer falsch' } }), env)).status,
-    401,
-  );
-  assert.equal(
-    (await worker.fetch(new Request(url, { method: 'POST', headers: { authorization: 'Bearer geheim-123' } }), { PORTAL_TOKEN: 'geheim-123' })).status,
-    503,
-  );
-
-  const res = await worker.fetch(new Request(url, { method: 'POST', headers: { authorization: 'Bearer geheim-123' } }), env);
-  assert.equal(res.status, 200);
-  assert.deepEqual(await res.json(), { ok: true, deleted: 3 });
-  assert.equal(store.size, 0);
-});

@@ -29,9 +29,9 @@ const RELEASE_BODY =
   'NeroMonitor 1.2.0, NeroText/NeroTabelle/NeroNotizen/NeroSlides 2.1.0, NeroEdit 1.1.0, ' +
   'NeroPing/NeroInput/NeroGameHub/NeroStorage/NeroReplay 1.1.0, NeroCut 0.3.1, NeroPrint 1.1.0) sowie 13 Vorgängerversionen ' +
   'für den Rollback. Der Nero Launcher liest `updates.json`; jede Datei wird vor der Installation per SHA-256 geprüft. ' +
-  'Launcher 2.2.0–2.5.0 nutzten die frühere Freebuff-Adresse: dort im Update-Center die neue Quelle eintragen oder ' +
-  'Launcher 2.6.0 installieren (eine gespeicherte alte Freebuff-Standardadresse wird automatisch ersetzt). ' +
-  'Die Installer sind unsigniert (SmartScreen kann nachfragen).';
+  'Die frühere Freebuff-Adresse wird seit 29.12.2026 auf GitHub Releases umgeleitet; Launcher 2.2.0–2.5.0 holen ' +
+  'ihre Updates deshalb automatisch hier. Eine gespeicherte alte Freebuff-Standardadresse ersetzt Launcher 2.6.0 ' +
+  'automatisch. Die Installer sind unsigniert (SmartScreen kann nachfragen).';
 const DOWNLOAD_BASE = `https://github.com/${REPO}/releases/download/${TAG}/`;
 const MANIFEST_PATH = path.join(ROOT, 'Releases', 'github', 'updates.json');
 const RELEASES_DIR = path.join(ROOT, 'Releases', 'Windows');

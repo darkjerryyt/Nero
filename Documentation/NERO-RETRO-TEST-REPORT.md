@@ -89,8 +89,8 @@ Erzeugung und die Sitzungsbeendigung mit einem echten Windows-Programm. Sie bele
   (`https://github.com/darkjerryyt/Nero/releases/tag/updates`); Manifest:
   `https://github.com/darkjerryyt/Nero/releases/download/updates/updates.json`. Der Launcher 2.6.0
   wurde für die neue Standard-Update-Adresse neu gebaut (102.133.924 Bytes, SHA-256
-  `746206e1374ee93e3a801975655eaafcb5a04fb4b1bcb5ccd46193ff083cf660`). Das Freebuff-Portal bleibt
-  wegen des Speicherlimits pausiert (HTTP 429; Details: `UpdatePortal/README.md`).
+  `746206e1374ee93e3a801975655eaafcb5a04fb4b1bcb5ccd46193ff083cf660`). Die frühere Freebuff-Site wurde am 29.12.2026 gelöscht;
+  die neue Freebuff-Site leitet die alte Adresse auf GitHub Releases um (Details: `UpdatePortal/README.md`).
 
 ## Nach der Auditor-Prüfung behoben (28.12.2026)
 
@@ -137,10 +137,10 @@ Erzeugung und die Sitzungsbeendigung mit einem echten Windows-Programm. Sie bele
   IPC-Funktionen, nicht jede Schaltfläche visuell.
 - **Keine echten Controller** an der Gamepad-Übersicht.
 - **Unsigned Installer:** SmartScreen/Defender-Hinweise sind möglich; SHA-256 prüfen.
-- **Veröffentlicht (29.12.2026) statt im pausierten Freebuff-Portal:** Launcher 2.6.0 und
-  NeroRetro 1.0.0 wurden mit den übrigen 14 aktuellen Paketen und 13 Vorgängerversionen im
-  öffentlichen GitHub-Release `updates` veröffentlicht. Das Freebuff-Konto bleibt über dem
-  2-GB-Objektspeicherlimit; alle Freebuff-Sites sind pausiert (HTTP 429), die bisherigen 15
-  Portal-Pakete (Launcher 2.2.0 mit Vorgänger 2.1.0) sind nicht erreichbar.
+- **Veröffentlicht (29.12.2026):** Launcher 2.6.0 und NeroRetro 1.0.0 wurden mit den übrigen
+  14 aktuellen Paketen und 13 Vorgängerversionen im öffentlichen GitHub-Release `updates`
+  veröffentlicht. Das alte Freebuff-Portal mit R2-Speicher (15 Pakete) wurde gelöscht; die neue
+  Freebuff-Site leitet die alte Adresse auf GitHub Releases um (Live: Manifest und
+  Launcher-Setup 2.6.0 über die alte Adresse geladen, SHA-256 stimmt; R2 0 Bytes, Konto aktiv).
 - Der Launcher zeigt für NeroRetro bewusst **kein Android-APK** an (`apk: ''`,
   `androidVersion: ''`); es wurde keine Android-App gebaut.
